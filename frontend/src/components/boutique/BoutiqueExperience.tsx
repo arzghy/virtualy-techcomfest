@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Armchair, ArrowLeft, Box, DoorOpen, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
 import { Logo } from "@/components/logo";
@@ -41,14 +42,32 @@ function mergeReports(reports: readonly AssetLoadReport[]): AssetLoadReport {
   };
 }
 
+export interface BoutiqueStoreContext {
+  id: string;
+  name: string;
+  ratingLabel: string;
+  isOwner: boolean;
+}
+
 type BoutiqueExperienceProps = {
   embedded?: boolean;
   onExit?: () => void;
   onReady?: () => void;
+  /** Toko dari peta dashboard. Tanpa toko, halaman berjalan sebagai simulasi contoh. */
+  store?: BoutiqueStoreContext;
+  openStudioOnReady?: boolean;
 };
 
-export function BoutiqueExperience({ embedded = false, onExit, onReady }: BoutiqueExperienceProps = {}) {
+export function BoutiqueExperience({
+  embedded = false,
+  onExit,
+  onReady,
+  store,
+  openStudioOnReady = false,
+}: BoutiqueExperienceProps = {}) {
   const router = useRouter();
+  const storeId = store?.id;
+  const canEdit = !store || store.isOwner;
   const viewportRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<BoutiqueEngine | null>(null);
   const onReadyRef = useRef(onReady);
@@ -90,8 +109,8 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
         engineRef.current = engine;
         setLoadingSamples(true);
 
-        const stored = loadStoredProducts();
-        const cleared = isStoreCleared() && stored.length === 0;
+        const stored = loadStoredProducts(storeId);
+        const cleared = storeId ? true : isStoreCleared() && stored.length === 0;
         const reports: AssetLoadReport[] = [];
         if (!cleared) {
           reports.push(await engine.loadSampleCollection());
@@ -128,7 +147,11 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
       engine?.dispose();
       if (engineRef.current === engine) engineRef.current = null;
     };
-  }, []);
+  }, [storeId]);
+
+  useEffect(() => {
+    if (openStudioOnReady && canEdit && !loadingSamples) setStudioOpen(true);
+  }, [openStudioOnReady, canEdit, loadingSamples]);
 
   const reloadSamples = useCallback(async () => {
     const engine = engineRef.current;
@@ -168,7 +191,7 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
     if (!engine) throw new Error("Mesin butik belum siap. Muat ulang halaman lalu coba lagi.");
     const displayed = await engine.addUploadedProduct(product);
     setStoreCleared(false);
-    const saved = appendStoredProduct(displayed);
+    const saved = appendStoredProduct(displayed, storeId);
     const total = engine.getProductCount();
     const categoryLabel = CATEGORY_BY_ID[displayed.category].label;
     setProductCount(total);
@@ -179,7 +202,7 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
         ? `${displayed.name} telah dipajang di rak ${categoryLabel} dan tersimpan.`
         : `${displayed.name} telah dipajang di rak ${categoryLabel}. ${saved.message}`,
     );
-  }, []);
+  }, [storeId]);
 
   const goToMain = useCallback(() => {
     engineRef.current?.flyToMain();
@@ -241,22 +264,35 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
       />
 
       <header className="boutique-header">
-        <div className="boutique-brand">
-          {onExit ? (
-            <button
-              type="button"
-              onClick={onExit}
-              className="action-button"
-              aria-label="Kembali ke landing page"
-              title="Kembali ke landing page"
-            >
+        {store ? (
+          <div className="boutique-brand">
+            <Link href={`/dashboard?toko=${encodeURIComponent(store.id)}`} className="boutique-back" aria-label="Kembali ke peta dashboard">
               <ArrowLeft aria-hidden="true" />
-              <span className="action-button__label">Kembali</span>
-            </button>
-          ) : null}
-          <Logo />
-          <span className="boutique-brand__descriptor">Butik danau · Fase 1</span>
-        </div>
+              <span className="action-button__label">Peta</span>
+            </Link>
+            <span className="boutique-storefront">
+              <strong>{store.name}</strong>
+              <small>{store.ratingLabel}</small>
+            </span>
+          </div>
+        ) : (
+          <div className="boutique-brand">
+            {onExit ? (
+              <button
+                type="button"
+                onClick={onExit}
+                className="action-button"
+                aria-label="Kembali ke landing page"
+                title="Kembali ke landing page"
+              >
+                <ArrowLeft aria-hidden="true" />
+                <span className="action-button__label">Kembali</span>
+              </button>
+            ) : null}
+            <Logo />
+            <span className="boutique-brand__descriptor">Butik danau · Fase 1</span>
+          </div>
+        )}
         <div className="boutique-actions">
           <button
             className="action-button cart-toggle"
@@ -269,10 +305,13 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
             <span className="action-button__label">Keranjang</span>
             <span className="cart-count">{cartItems.length}</span>
           </button>
+          {store ? null : (
           <button className="action-button" type="button" onClick={reloadSamples} disabled={loadingSamples}>
             <RefreshCw className={loadingSamples ? "is-spinning" : ""} aria-hidden="true" />
             <span className="action-button__label">{loadingSamples ? "Memuat koleksi" : "Muat contoh"}</span>
           </button>
+          )}
+          {store ? null : (
           <button
             className="action-button action-button--danger"
             type="button"
@@ -283,6 +322,8 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
             <Trash2 aria-hidden="true" />
             <span className="action-button__label">Kosongkan toko</span>
           </button>
+          )}
+          {canEdit ? (
           <button
             className="action-button action-button--primary"
             type="button"
@@ -293,6 +334,7 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
             <Plus aria-hidden="true" />
             <span className="action-button__label">Tambah produk</span>
           </button>
+          ) : null}
           <ThemeToggle />
         </div>
       </header>
@@ -303,7 +345,15 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
         ) : productCount > 0 ? (
           <><Armchair aria-hidden="true" /><span>{productCount} produk di 10 rak · maksimal {MAX_PRODUCTS_PER_CATEGORY} per kategori</span></>
         ) : (
-          <><Armchair aria-hidden="true" /><span>Toko kosong · 10 rak kategori siap diisi</span></>
+          <>
+            <Armchair aria-hidden="true" />
+            <span>{store ? "Toko ini belum memajang produk apa pun" : "Toko kosong · 10 rak kategori siap diisi"}</span>
+            {store?.isOwner ? (
+              <button type="button" className="status-cta" onClick={() => setStudioOpen(true)}>
+                <Plus aria-hidden="true" /> Tambah produk pertama ke rak
+              </button>
+            ) : null}
+          </>
         )}
       </section>
 
@@ -390,10 +440,11 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
           </button>
           <button
             className="text-button text-button--danger"
+            hidden={!canEdit}
             type="button"
             onClick={() => {
               engineRef.current?.removeProduct(selected.id);
-              if (!selected.isSample) removeStoredProduct(selected.id);
+              if (!selected.isSample) removeStoredProduct(selected.id, storeId);
               const remainingCount = engineRef.current?.getProductCount() ?? 0;
               setProductCount(remainingCount);
               setReport((current) => (current ? { ...current, loaded: remainingCount } : current));

@@ -1,0 +1,165 @@
+/* Pin toko berbentuk label harga gantung: tag, lubang tali, dan tali ke titik lokasi. */
+.store-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+}
+
+.store-tag__body {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px 6px 6px 6px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(29, 53, 87, 0.14);
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.store-tag__hole {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  opacity: 0.45;
+}
+
+.store-tag__string {
+  width: 1.5px;
+  height: 12px;
+  background: var(--color-muted);
+  opacity: 0.7;
+}
+
+.store-tag__string::after {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: 10px 0 0 -2.75px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  border: 1.5px solid var(--color-canvas);
+}
+
+.store-tag.is-new .store-tag__body {
+  color: var(--color-muted);
+}
+
+.store-tag:hover .store-tag__body {
+  border-color: var(--color-cornflower);
+}
+
+.store-tag.is-selected .store-tag__body {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.store-tag.is-selected .store-tag__string::after {
+  background: var(--color-primary);
+}
+
+.store-tag:focus-visible {
+  outline: none;
+}
+
+.store-tag:focus-visible .store-tag__body {
+  outline: 2px solid var(--color-cornflower);
+  outline-offset: 2px;
+}
+
+.user-dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 6px rgba(65, 105, 225, 0.18);
+}
+
+.picker-pin {
+  display: block;
+  width: 20px;
+  height: 28px;
+  cursor: grab;
+  background: no-repeat center / contain
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath d='M10 27s8-9.3 8-16A8 8 0 0 0 2 11c0 6.7 8 16 8 16z' fill='%234169E1' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='10' cy='11' r='3' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+/* Popup toko memakai kartu React sendiri; kosongkan gaya bawaan MapLibre. */
+.store-popup .maplibregl-popup-content {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.store-popup .maplibregl-popup-tip {
+  display: none;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 8px !important;
+  box-shadow: 0 2px 6px rgba(29, 53, 87, 0.12) !important;
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-group {
+  background: var(--color-surface);
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-group button + button {
+  border-top-color: var(--color-line);
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(0.9);
+}
+
+/* Transisi masuk ke butik: kamera menyelam ke pin, lalu layar memudar ke papan nama toko. */
+.teleport-veil {
+  opacity: 0;
+  transition: opacity 700ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.teleport-veil.is-active {
+  opacity: 1;
+  transition-delay: 550ms;
+}
+
+.drawer-backdrop {
+  animation: dashboard-fade 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.drawer-panel {
+  animation: dashboard-slide 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dialog-panel {
+  animation: dashboard-rise 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes dashboard-fade {
+  from { opacity: 0; }
+}
+
+@keyframes dashboard-slide {
+  from { transform: translateX(24px); opacity: 0; }
+}
+
+@keyframes dashboard-rise {
+  from { transform: translateY(8px); opacity: 0; }
+}

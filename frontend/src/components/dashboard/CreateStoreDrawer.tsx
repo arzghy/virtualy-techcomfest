@@ -1,0 +1,382 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import type { Map as MapLibreMap, Marker } from "maplibre-gl";
+import { ImagePlus, LocateFixed, MapPin, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { reverseGeocode, searchPlaces, type GeocodeResult } from "@/dashboard/geocode";
+import { formatCoordinates, isValidLngLat, roundCoord, toGeoPoint, type LngLat } from "@/dashboard/spatial";
+import { createStore, prepareStoreImage, type StoreRecord } from "@/dashboard/stores";
+import { BANDUNG_CENTER, mapStyle } from "./StoreMap";
+
+interface CreateStoreDrawerProps {
+  open: boolean;
+  ownerId: string;
+  theme: "light" | "dark";
+  initialPosition: LngLat | null;
+  onClose: () => void;
+  onCreated: (store: StoreRecord) => void;
+}
+
+const fieldClass =
+  "w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink placeholder:text-muted transition-colors focus:border-cornflower focus:outline-none";
+
+export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClose, onCreated }: CreateStoreDrawerProps) {
+  const formId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const markerRef = useRef<Marker | null>(null);
+  const geocodeAbort = useRef<AbortController | null>(null);
+
+  const [name, setName] = useState("");
+  const [image, setImage] = useState<string | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [position, setPosition] = useState<LngLat | null>(null);
+  const [address, setAddress] = useState("");
+  const [addressBusy, setAddressBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<GeocodeResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Reset form setiap kali drawer dibuka.
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setImage(null);
+    setPosition(null);
+    setAddress("");
+    setQuery("");
+    setResults([]);
+    setError(null);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    window.setTimeout(() => nameRef.current?.focus(), 50);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, onClose]);
+
+  const placePin = (next: LngLat, options: { fly?: boolean; lookup?: boolean } = {}) => {
+    const rounded = { lng: roundCoord(next.lng), lat: roundCoord(next.lat) };
+    if (!isValidLngLat(rounded)) return;
+    setPosition(rounded);
+    markerRef.current?.setLngLat([rounded.lng, rounded.lat]);
+    if (options.fly) mapRef.current?.flyTo({ center: [rounded.lng, rounded.lat], zoom: 16.5, duration: 900 });
+    if (options.lookup === false) return;
+    geocodeAbort.current?.abort();
+    const controller = new AbortController();
+    geocodeAbort.current = controller;
+    setAddressBusy(true);
+    void reverseGeocode(rounded, controller.signal).then((label) => {
+      if (controller.signal.aborted) return;
+      setAddressBusy(false);
+      if (label) setAddress(label);
+    });
+  };
+  const placePinRef = useRef(placePin);
+  placePinRef.current = placePin;
+
+  // Peta mini pemilih lokasi.
+  useEffect(() => {
+    if (!open) return;
+    const container = pickerRef.current;
+    if (!container) return;
+    let disposed = false;
+    const start = initialPosition ?? BANDUNG_CENTER;
+
+    void import("maplibre-gl").then((maplibre) => {
+      if (disposed) return;
+      const map = new maplibre.Map({
+        container,
+        style: mapStyle(theme),
+        center: [start.lng, start.lat],
+        zoom: initialPosition ? 15 : 12.5,
+        attributionControl: { compact: true },
+      });
+      map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+      const element = document.createElement("span");
+      element.className = "picker-pin";
+      const marker = new maplibre.Marker({ element, draggable: true, anchor: "bottom" })
+        .setLngLat([start.lng, start.lat]);
+      marker.on("dragend", () => {
+        const { lng, lat } = marker.getLngLat();
+        placePinRef.current({ lng, lat });
+      });
+      map.on("click", (event) => {
+        if (!markerRef.current?.getElement().isConnected) marker.addTo(map);
+        placePinRef.current({ lng: event.lngLat.lng, lat: event.lngLat.lat });
+      });
+      markerRef.current = marker;
+      mapRef.current = map;
+      if (initialPosition) {
+        marker.addTo(map);
+        placePinRef.current(initialPosition);
+      }
+    });
+
+    return () => {
+      disposed = true;
+      geocodeAbort.current?.abort();
+      markerRef.current?.remove();
+      markerRef.current = null;
+      mapRef.current?.remove();
+      mapRef.current = null;
+    };
+    // Peta dibuat sekali per pembukaan drawer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Pencarian alamat dengan jeda ketik.
+  useEffect(() => {
+    if (!open || query.trim().length < 3) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      void searchPlaces(query, controller.signal).then((found) => {
+        if (controller.signal.aborted) return;
+        setResults(found);
+        setSearching(false);
+      });
+    }, 450);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query, open]);
+
+  const ensureMarker = () => {
+    const map = mapRef.current;
+    const marker = markerRef.current;
+    if (map && marker && !marker.getElement().isConnected) marker.addTo(map);
+  };
+
+  const useMyLocation = () => {
+    if (!("geolocation" in navigator)) {
+      setError("Browser ini tidak mendukung lokasi perangkat.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (result) => {
+        setLocating(false);
+        ensureMarker();
+        placePin({ lng: result.coords.longitude, lat: result.coords.latitude }, { fly: true });
+      },
+      () => {
+        setLocating(false);
+        setError("Lokasi perangkat tidak diizinkan. Pilih titik toko langsung di peta.");
+      },
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  };
+
+  const onImage = async (file: File | undefined) => {
+    if (!file) return;
+    setImageBusy(true);
+    setError(null);
+    try {
+      setImage(await prepareStoreImage(file));
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    if (!name.trim()) {
+      setError("Isi nama toko.");
+      nameRef.current?.focus();
+      return;
+    }
+    if (!position) {
+      setError("Tentukan lokasi toko di peta, lewat pencarian alamat, atau lokasi Anda.");
+      return;
+    }
+    if (!address.trim()) {
+      setError("Isi alamat toko.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const store = createStore({ ownerId, name, imageUrl: image, address, position });
+      onCreated(store);
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-labelledby={`${formId}-title`}>
+      <button type="button" className="drawer-backdrop absolute inset-0 bg-[rgba(13,24,41,0.4)]" aria-label="Tutup" onClick={onClose} />
+      <form
+        onSubmit={submit}
+        className="drawer-panel relative flex h-full w-full max-w-[520px] flex-col border-l border-line bg-canvas"
+        noValidate
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+          <div>
+            <h2 id={`${formId}-title`} className="font-display text-2xl font-semibold tracking-[-0.02em]">
+              Buat toko
+            </h2>
+            <p className="mt-1 text-sm text-muted">Toko langsung muncul di peta setelah disimpan</p>
+          </div>
+          <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas-soft hover:text-ink" aria-label="Tutup">
+            <X className="size-[18px]" strokeWidth={1.5} />
+          </button>
+        </header>
+
+        <div className="flex-1 space-y-8 overflow-y-auto px-6 py-6">
+          <section className="space-y-2">
+            <label className="text-sm font-medium" htmlFor={`${formId}-image`}>Foto toko</label>
+            <label
+              htmlFor={`${formId}-image`}
+              className="group relative grid aspect-video cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-line bg-canvas-soft transition-colors hover:border-cornflower"
+            >
+              {image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={image} alt="Pratinjau foto toko" className="size-full object-cover" />
+              ) : (
+                <span className="flex flex-col items-center gap-2 text-sm text-muted">
+                  <ImagePlus className="size-[18px]" strokeWidth={1.5} />
+                  {imageBusy ? "Memproses foto" : "Pilih foto tampak depan, JPG, PNG, atau WebP"}
+                </span>
+              )}
+            </label>
+            <input
+              id={`${formId}-image`}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={(event) => void onImage(event.target.files?.[0])}
+            />
+            <p className="text-xs text-muted">Opsional. Tanpa foto, peta memakai ilustrasi fasad toko</p>
+          </section>
+
+          <section className="space-y-2">
+            <label className="text-sm font-medium" htmlFor={`${formId}-name`}>Nama toko</label>
+            <input
+              ref={nameRef}
+              id={`${formId}-name`}
+              className={fieldClass}
+              value={name}
+              maxLength={150}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Contoh: Batik Sekar Arum"
+              autoComplete="off"
+            />
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-sm font-medium">Lokasi toko</span>
+              <button
+                type="button"
+                onClick={useMyLocation}
+                disabled={locating}
+                className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-primary transition-colors hover:bg-canvas-soft disabled:opacity-50"
+              >
+                <LocateFixed className="size-4" strokeWidth={1.5} />
+                {locating ? "Mencari lokasi" : "Gunakan lokasi saya"}
+              </button>
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" strokeWidth={1.5} />
+              <input
+                className={`${fieldClass} pl-9`}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Cari alamat"
+                aria-label="Cari alamat toko"
+              />
+              {query.trim().length >= 3 ? (
+                <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-60 overflow-y-auto rounded-lg border border-line bg-canvas py-1 shadow-[0_8px_24px_rgba(29,53,87,0.12)]">
+                  {searching ? <li className="px-3 py-2 text-sm text-muted">Mencari</li> : null}
+                  {!searching && results.length === 0 ? (
+                    <li className="px-3 py-2 text-sm text-muted">Alamat tidak ditemukan</li>
+                  ) : null}
+                  {results.map((result) => (
+                    <li key={`${result.lng},${result.lat}`}>
+                      <button
+                        type="button"
+                        className="flex w-full items-start gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-canvas-soft"
+                        onClick={() => {
+                          ensureMarker();
+                          placePin(result, { fly: true, lookup: false });
+                          setAddress(result.label);
+                          setQuery("");
+                        }}
+                      >
+                        <MapPin className="mt-0.5 size-4 shrink-0 text-muted" strokeWidth={1.5} />
+                        <span className="line-clamp-2">{result.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+
+            <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-line">
+              <div ref={pickerRef} className="size-full" />
+              {!position ? (
+                <p className="pointer-events-none absolute inset-x-3 top-3 rounded-lg bg-canvas px-3 py-2 text-xs text-muted shadow-sm">
+                  Klik peta untuk menaruh pin, lalu geser untuk merapikan titiknya
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor={`${formId}-address`}>Alamat</label>
+              <textarea
+                id={`${formId}-address`}
+                className={`${fieldClass} min-h-[72px] resize-y`}
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+                placeholder={addressBusy ? "Mencari alamat dari titik peta" : "Alamat terisi otomatis dari titik peta"}
+              />
+            </div>
+
+            {position ? (
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg bg-canvas-soft px-3 py-3 font-mono text-xs text-muted">
+                <dt>Koordinat</dt>
+                <dd className="text-ink tabular-nums">{formatCoordinates(position)}</dd>
+                <dt>GeoJSON</dt>
+                <dd className="break-all text-ink tabular-nums">{JSON.stringify(toGeoPoint(position))}</dd>
+              </dl>
+            ) : null}
+          </section>
+
+          <p className="text-xs text-muted">Toko baru dimulai tanpa rating dan ulasan. Pengunjung bisa menilai setelah toko tampil di peta</p>
+        </div>
+
+        <footer className="flex items-center justify-between gap-4 border-t border-line px-6 py-4">
+          <p role="alert" className="min-h-5 text-sm text-danger">{error}</p>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="ghost" onClick={onClose} className="rounded-lg">Batal</Button>
+            <Button type="submit" isLoading={saving} className="rounded-lg">Simpan toko</Button>
+          </div>
+        </footer>
+      </form>
+    </div>
+  );
+}
