@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { createBoutiqueScene, type ThemeMode } from "./boutique-scene";
+import type { createBoutiqueScene, ThemeMode } from "./boutique-scene";
 
 function ThemeToggle({ mode, onToggle }: { mode: ThemeMode; onToggle: () => void }) {
   const dark = mode === "dark";
@@ -42,16 +42,35 @@ export default function Hero({ mode, onToggleMode }: { mode: ThemeMode; onToggle
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const initialTheme: ThemeMode = document.documentElement.dataset.theme === "dark" ? "dark" : modeRef.current;
+    let cancelled = false;
     let scene: ReturnType<typeof createBoutiqueScene> | undefined;
-    try {
-      scene = createBoutiqueScene(host, { reducedMotion, theme: initialTheme, onReady: () => setReady(true) });
-      sceneRef.current = scene;
-    } catch {
-      setFailed(true);
-    }
+    // Let the browser paint the header and shell before loading and compiling the 3D scene.
+    const rafId = window.requestAnimationFrame(() => {
+      void import("./boutique-scene")
+        .then(({ createBoutiqueScene }) => {
+          if (cancelled || !hostRef.current) return;
+          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const initialTheme: ThemeMode =
+            document.documentElement.dataset.theme === "dark" ? "dark" : modeRef.current;
+          scene = createBoutiqueScene(hostRef.current, {
+            reducedMotion,
+            theme: initialTheme,
+            onReady: () => {
+              if (!cancelled) setReady(true);
+            },
+          });
+          sceneRef.current = scene;
+          if (modeRef.current !== initialTheme) {
+            scene.setTheme(modeRef.current);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setFailed(true);
+        });
+    });
     return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
       scene?.dispose();
       sceneRef.current = undefined;
     };
@@ -69,7 +88,7 @@ export default function Hero({ mode, onToggleMode }: { mode: ThemeMode; onToggle
       <div
         ref={hostRef}
         aria-hidden="true"
-        className={`absolute inset-0 transition-opacity duration-[1400ms] ease-out motion-reduce:transition-none ${
+        className={`absolute inset-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
           ready ? "opacity-100" : "opacity-0"
         }`}
       />

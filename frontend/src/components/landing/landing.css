@@ -1,4 +1,27 @@
-/* Vivi: still by default; a click makes the raised wing wave goodbye */
+/* One continuous sky sits behind FAQ and teleport, so their shared edge is invisible. */
+.landing-atmosphere {
+  background: linear-gradient(
+    180deg,
+    #f8fcfd 0%,
+    #f8fcfd 27%,
+    #dff5f8 46%,
+    #9dd5f6 74%,
+    #6fa8e8 100%
+  );
+}
+
+.landing-atmosphere--dark {
+  background: linear-gradient(
+    180deg,
+    #0d1829 0%,
+    #0d1829 27%,
+    #132544 46%,
+    #1d3557 74%,
+    #274878 100%
+  );
+}
+
+/* Virty: still by default; a click makes the raised wing wave goodbye */
 @keyframes vivi-wave {
   0% {
     transform: rotate(0deg);
@@ -31,8 +54,131 @@
   animation: vivi-wave 2s cubic-bezier(0.4, 0, 0.3, 1) both;
 }
 
+/* Slow, independent drift keeps the procedural clouds from moving as one flat sheet. */
+@keyframes cloud-drift-left {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-0.4deg);
+  }
+  50% {
+    transform: translate3d(-14px, -5px, 0) rotate(0.6deg);
+  }
+}
+
+@keyframes cloud-drift-right {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0.4deg);
+  }
+  50% {
+    transform: translate3d(16px, -7px, 0) rotate(-0.5deg);
+  }
+}
+
+.cloud-drift-left {
+  animation: cloud-drift-left 13s ease-in-out infinite;
+}
+
+.cloud-drift-right {
+  animation: cloud-drift-right 15s ease-in-out infinite;
+}
+
+/* Peripheral shading gives the fly-through depth without a glowing portal. */
+.teleport-vignette {
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    transparent 24%,
+    rgba(54, 83, 101, 0.16) 66%,
+    rgba(28, 52, 70, 0.5) 100%
+  );
+}
+
+.teleport-vignette--dark {
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    transparent 20%,
+    rgba(6, 17, 32, 0.24) 64%,
+    rgba(5, 14, 27, 0.72) 100%
+  );
+}
+
+/* Static soft vapor keeps the scene swap calm and avoids hidden infinite animation. */
+.teleport-veil {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.teleport-veil__vapor {
+  position: absolute;
+  width: 95vw;
+  height: 75vh;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 30% 40%, rgba(255, 255, 255, 0.28), transparent 48%),
+    radial-gradient(ellipse at 65% 60%, rgba(211, 226, 232, 0.34), transparent 55%),
+    radial-gradient(ellipse at 52% 20%, rgba(255, 255, 255, 0.18), transparent 44%);
+  opacity: 0.58;
+}
+
+.teleport-veil--dark .teleport-veil__vapor {
+  opacity: 0.2;
+}
+
+.teleport-veil__vapor--one {
+  top: -18%;
+  left: -28%;
+  transform: rotate(-7deg);
+}
+
+.teleport-veil__vapor--two {
+  right: -30%;
+  bottom: -20%;
+  transform: rotate(6deg);
+}
+
+.teleport-loader {
+  position: absolute;
+  bottom: max(40px, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  width: min(280px, calc(100vw - 48px));
+  transform: translateX(-50%);
+  color: #17364d;
+  text-align: center;
+}
+
+.teleport-veil--dark .teleport-loader {
+  color: #e2ebf0;
+}
+
+.teleport-loader__status {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.teleport-loader__track {
+  height: 2px;
+  overflow: hidden;
+  background: rgba(23, 54, 77, 0.2);
+}
+
+.teleport-veil--dark .teleport-loader__track {
+  background: rgba(226, 235, 240, 0.22);
+}
+
+.teleport-loader__progress {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: currentColor;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .vivi-wave {
+  .vivi-wave,
+  .cloud-drift-left,
+  .cloud-drift-right {
     animation: none;
   }
 }

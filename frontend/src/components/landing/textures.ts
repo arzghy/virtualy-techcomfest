@@ -348,36 +348,42 @@ export function createPileTexture() {
 
 /** Ice-blue wool rug with a navy and cornflower double border. */
 export function createRugTexture() {
-  const w = 1024
-  const h = 704
+  const scale = 0.75
+  const baseW = 1024
+  const baseH = 704
+  const w = Math.round(baseW * scale)
+  const h = Math.round(baseH * scale)
   const el = document.createElement('canvas')
   el.width = w
   el.height = h
   const ctx = el.getContext('2d')!
+  ctx.save()
+  ctx.scale(scale, scale)
   ctx.fillStyle = '#DCEFF1'
-  ctx.fillRect(0, 0, w, h)
+  ctx.fillRect(0, 0, baseW, baseH)
 
   // quiet diamond lattice in the field
   ctx.strokeStyle = 'rgba(111,168,232,0.22)'
   ctx.lineWidth = 3
   const step = 88
-  for (let x = -h; x < w + h; x += step) {
+  for (let x = -baseH; x < baseW + baseH; x += step) {
     ctx.beginPath()
     ctx.moveTo(x, 0)
-    ctx.lineTo(x + h, h)
-    ctx.moveTo(x, h)
-    ctx.lineTo(x + h, 0)
+    ctx.lineTo(x + baseH, baseH)
+    ctx.moveTo(x, baseH)
+    ctx.lineTo(x + baseH, 0)
     ctx.stroke()
   }
 
   const border = (inset: number, width: number, color: string) => {
     ctx.strokeStyle = color
     ctx.lineWidth = width
-    ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2)
+    ctx.strokeRect(inset, inset, baseW - inset * 2, baseH - inset * 2)
   }
   border(22, 34, '#1D3557')
   border(58, 8, '#6FA8E8')
   border(78, 3, '#1D3557')
+  ctx.restore()
 
   const img = ctx.getImageData(0, 0, w, h)
   for (let i = 0; i < img.data.length; i += 4) {
@@ -422,16 +428,16 @@ export function createWeaveTexture() {
 
 /** Pebbled leather grain: soft cellular bumps, used as a bump map on bags and shoes. */
 export function createGrainTexture() {
-  const size = 256
+  const size = 128
   const el = document.createElement('canvas')
   el.width = el.height = size
   const ctx = el.getContext('2d')!
   ctx.fillStyle = '#808080'
   ctx.fillRect(0, 0, size, size)
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < 400; i++) {
     const x = Math.random() * size
     const y = Math.random() * size
-    const r = 2 + Math.random() * 4
+    const r = 1 + Math.random() * 2
     const g = ctx.createRadialGradient(x, y, 0, x, y, r)
     g.addColorStop(0, 'rgba(255,255,255,0.45)')
     g.addColorStop(1, 'rgba(255,255,255,0)')
