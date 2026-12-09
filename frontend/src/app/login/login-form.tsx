@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { CircleAlert } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 
 function GoogleMark() {
   return (
@@ -29,11 +31,67 @@ function GoogleMark() {
 }
 
 export function LoginForm({ initialError }: { initialError?: string }) {
-  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState(initialError);
 
+  const busy = isSubmitting || isGoogleLoading;
+
+  async function handleCredentialLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const identifier = username.trim();
+    if (!identifier || !password) {
+      setError("Isi username atau email serta password terlebih dahulu.");
+      return;
+    }
+    if (!hasSupabaseConfig()) {
+      setError("Autentikasi Supabase belum dikonfigurasi di frontend/.env.local.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(undefined);
+
+    try {
+      const supabase = createClient();
+      const loginEmail = identifier.includes("@") ? identifier : `${identifier}@virtualy.id`;
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password,
+      });
+
+      if (authError) {
+        if (!identifier.includes("@")) {
+          throw new Error(
+            "Username tersebut belum tertaut ke akun email. Masukkan email terdaftar atau masuk dengan Google.",
+          );
+        }
+        throw authError;
+      }
+
+      router.replace("/dashboard");
+      router.refresh();
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Username atau password belum cocok. Periksa kembali lalu coba lagi.",
+      );
+      setIsSubmitting(false);
+    }
+  }
+
   async function handleGoogleLogin() {
-    setIsLoading(true);
+    if (!hasSupabaseConfig()) {
+      setError("Autentikasi Supabase belum dikonfigurasi di frontend/.env.local.");
+      return;
+    }
+
+    setIsGoogleLoading(true);
     setError(undefined);
 
     try {
@@ -52,7 +110,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
           ? caughtError.message
           : "Google tidak dapat dihubungkan. Periksa koneksi lalu coba lagi.",
       );
-      setIsLoading(false);
+      setIsGoogleLoading(false);
     }
   }
 
@@ -61,27 +119,93 @@ export function LoginForm({ initialError }: { initialError?: string }) {
       {error ? (
         <div
           role="alert"
-          className="mb-6 flex items-start gap-3 border-l-2 border-danger bg-surface px-4 py-3 text-sm leading-6 text-danger"
+          className="mb-6 flex items-start gap-3 rounded-lg border border-danger bg-canvas-soft px-4 py-3 text-sm leading-6 text-danger"
         >
           <CircleAlert className="mt-1 size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
           <p>{error}</p>
         </div>
       ) : null}
 
-      <Button
-        size="lg"
-        isLoading={isLoading}
-        onClick={handleGoogleLogin}
-        className="w-full"
-      >
-        {!isLoading ? <GoogleMark /> : null}
-        {isLoading ? "Menghubungkan ke Google" : "Masuk dengan Google"}
-      </Button>
+      <form onSubmit={handleCredentialLogin} className="space-y-5" noValidate>
+        <div>
+          <label htmlFor="login-username" className="block text-sm font-semibold text-ink">
+            Username
+          </label>
+          <input
+            id="login-username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            required
+            disabled={busy}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="username atau email@contoh.id"
+            className="mt-2 block w-full rounded-lg border border-line bg-canvas-soft px-4 py-3 text-sm text-ink transition-colors placeholder:text-muted placeholder:opacity-75 focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-cornflower/30 disabled:opacity-60"
+          />
+        </div>
 
-      <p className="mt-5 text-pretty text-xs leading-5 text-navy dark:text-ice">
-        Dengan melanjutkan, Anda menggunakan akun Google untuk autentikasi aman
-        melalui Supabase. Virtualy tidak meminta atau menyimpan kata sandi Google Anda.
-      </p>
+        <div>
+          <label htmlFor="login-password" className="block text-sm font-semibold text-ink">
+            Password
+          </label>
+          <div className="relative mt-2">
+            <input
+              id="login-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              disabled={busy}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Masukkan password"
+              className="block w-full rounded-lg border border-line bg-canvas-soft py-3 pl-4 pr-11 text-sm text-ink transition-colors placeholder:text-muted placeholder:opacity-75 focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-cornflower/30 disabled:opacity-60"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              disabled={busy}
+              aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
+              className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower"
+            >
+              {showPassword ? (
+                <EyeOff className="size-4" strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Eye className="size-4" strokeWidth={1.8} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        <Button
+          type="submit"
+          size="lg"
+          isLoading={isSubmitting}
+          disabled={busy}
+          className="w-full rounded-lg"
+        >
+          {isSubmitting ? "Memeriksa akun" : "Masuk"}
+        </Button>
+      </form>
+
+      <div className="my-6 flex items-center gap-4" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" />
+        <span className="text-xs font-medium text-muted">atau</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
+
+      <Button
+        variant="secondary"
+        size="lg"
+        isLoading={isGoogleLoading}
+        disabled={busy}
+        onClick={handleGoogleLogin}
+        className="w-full rounded-lg"
+      >
+        {!isGoogleLoading ? <GoogleMark /> : null}
+        {isGoogleLoading ? "Menghubungkan ke Google" : "Masuk dengan Google"}
+      </Button>
     </div>
   );
 }
