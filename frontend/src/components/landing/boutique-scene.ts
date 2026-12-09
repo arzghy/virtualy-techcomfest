@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
+import letters from './wordmark-outlines.json'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
@@ -544,10 +546,6 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   shelf(1.75, 2.42, 1.0)
   bag(1.6, 2.445, SZ, palette.navy, 0.8, -0.2)
   place(perfume(kit, true), 2.02, 2.445, SZ)
-  shelf(0, 1.98, 2.1)
-  folded(-0.6, 2.005, SZ, [palette.ice, palette.white])
-  place(shoes(kit, pump, palette.white), 0.02, 2.005, SZ)
-  folded(0.6, 2.005, SZ, [palette.white, palette.white])
   shelf(-1.75, 1.5, 1.0)
   bag(-1.95, 1.525, SZ, palette.navy, 0.7, 0.15)
   place(shoes(kit, pump, palette.navy), -1.48, 1.525, SZ)
@@ -1018,6 +1016,25 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   })
 
   // ---------- camera and pointer parallax ----------
+  // Extrude the local Bitter Bold outlines in font coordinates (Y up).
+  const sign = new THREE.Group()
+  const artwork = letters.map(({ x, path }) => `<path transform="translate(${x} 0)" d="${path}"/>`).join('')
+  const paths = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg">${artwork}</svg>`).paths
+  const faces = [palette.white, palette.sky].map(color => new THREE.MeshStandardMaterial({
+    color, roughness: 0.55, emissive: color, emissiveIntensity: 0.14,
+  }))
+  paths.forEach((path, index) => {
+    const geometry = new THREE.ExtrudeGeometry(SVGLoader.createShapes(path), {
+      depth: 38, bevelEnabled: true, bevelSize: 2, bevelThickness: 2, bevelSegments: 1, curveSegments: 5,
+    })
+    const letter = new THREE.Mesh(geometry, faces[Number(index === paths.length - 1)])
+    letter.castShadow = letter.receiveShadow = true
+    sign.add(letter)
+  })
+  sign.scale.setScalar(0.00060)
+  const center = new THREE.Box3().setFromObject(sign).getCenter(new THREE.Vector3())
+  sign.position.set(-center.x, 2.29 - center.y, B + 0.006)
+  scene.add(sign)
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 60)
   const rest = new THREE.Vector3(0, 1.75, 7.8)
   const lookBase = new THREE.Vector3(0, 1.6, B)
