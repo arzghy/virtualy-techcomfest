@@ -30,7 +30,6 @@ import {
   createDamaskTextures,
   createDotTexture,
   createEdgeShadowTexture,
-  createGlowTexture,
   createPileTexture,
   createRugTexture,
   createGrainTexture,
@@ -83,7 +82,7 @@ function rng(seed: number) {
 
 /** Draped curtain: a plane folded with layered sine pleats. */
 function curtainGeometry(w: number, h: number) {
-  const geo = new THREE.PlaneGeometry(w, h, 64, 8)
+  const geo = new THREE.PlaneGeometry(w, h, 40, 4)
   const pos = geo.attributes.position as THREE.BufferAttribute
   const uv = geo.attributes.uv as THREE.BufferAttribute
   for (let i = 0; i < pos.count; i++) {
@@ -117,15 +116,15 @@ const hdr = (hex: string, intensity: number) => new THREE.Color(hex).multiplySca
 
 export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onReady, theme = 'light' }: SceneOptions) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35))
   // Neutral tone mapping keeps the brand blues close to their hex values.
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 0.96
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
-  // Furniture stays put (only cloth sways a few millimetres): draw shadow maps once.
-  renderer.shadowMap.autoUpdate = false
-  renderer.shadowMap.needsUpdate = true
+  // Each shadow-casting light manages its own autoUpdate=false cache, so spot shadows
+  // render once and theme transitions only update the moving sun/moon directional light.
+  renderer.shadowMap.autoUpdate = true
   renderer.domElement.style.display = 'block'
   renderer.domElement.style.width = '100%'
   renderer.domElement.style.height = '100%'
@@ -145,10 +144,9 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   // ---------- textures ----------
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8)
   const wallTex = createDamaskTextures({ base: palette.sky, light: palette.ice, shade: palette.cornflower }, anisotropy)
-  const ceilingTex = createDamaskTextures({ base: palette.sky, light: palette.ice, shade: palette.cornflower }, anisotropy)
-  const windowTex = createWindowViewTexture('day')
-  const windowNightTex = createWindowViewTexture('night')
-  const glowTex = createGlowTexture()
+  // Generate only the active mode's window texture on startup; build the opposite lazily when idle or toggled.
+  let windowTex: THREE.CanvasTexture | null = theme === 'light' ? createWindowViewTexture('day') : null
+  let windowNightTex: THREE.CanvasTexture | null = theme === 'dark' ? createWindowViewTexture('night') : null
   const blobTex = createContactShadowTexture()
   const edgeTex = createEdgeShadowTexture()
   const dotTex = createDotTexture()
@@ -162,14 +160,9 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   pileTex.repeat.set(26, 20)
   const rugPile = pileTex.clone()
   rugPile.repeat.set(14, 10)
-  const textures = [
+  const textures: THREE.Texture[] = [
     wallTex.map,
     wallTex.bumpMap,
-    ceilingTex.map,
-    ceilingTex.bumpMap,
-    windowTex,
-    windowNightTex,
-    glowTex,
     blobTex,
     edgeTex,
     dotTex,
@@ -179,6 +172,8 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     weaveTex,
     grainTex,
   ]
+  if (windowTex) textures.push(windowTex)
+  if (windowNightTex) textures.push(windowNightTex)
 
   // ---------- materials ----------
   const wallMat = new THREE.MeshStandardMaterial({
@@ -197,8 +192,8 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     side: THREE.DoubleSide,
   })
   const ceilingMat = new THREE.MeshStandardMaterial({
-    map: ceilingTex.map,
-    bumpMap: ceilingTex.bumpMap,
+    map: wallTex.map,
+    bumpMap: wallTex.bumpMap,
     bumpScale: 0.8,
     color: '#DCE8EF',
     roughness: 0.95,
@@ -226,7 +221,6 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   const leafMat = new THREE.MeshStandardMaterial({ roughness: 0.5, side: THREE.DoubleSide })
   const cavityMat = new THREE.MeshStandardMaterial({ color: '#DDE6EC', metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide })
   const lensMat = new THREE.MeshBasicMaterial({ color: hdr('#FFF4E4', 2.6) })
-  const ledMat = new THREE.MeshBasicMaterial({ color: hdr('#FFFFFF', 2.8) })
   // bell pendants: painted metal shades with a glowing white interior
   const paint = (color: string) =>
     isWhite(color)
@@ -262,13 +256,6 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   })
   // hanging garments: diffuse cloth, so white shirts never pick up a glossy sheen
   const fabricMat = new THREE.MeshLambertMaterial()
-  const glowMat = new THREE.MeshBasicMaterial({
-    map: glowTex,
-    transparent: true,
-    opacity: 0.07,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  })
   const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.6 })
   const edgeMat = new THREE.MeshBasicMaterial({
     map: edgeTex,
@@ -432,9 +419,9 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   const downlightPositions: [number, number][] = []
   for (let x = -6.6; x <= 6.6; x += 1.65) for (let z = -3.2; z <= 4.5; z += 1.55) downlightPositions.push([x, z])
   const n = downlightPositions.length
-  const lenses = new THREE.InstancedMesh(new THREE.CircleGeometry(0.05, 24), lensMat, n)
-  const cans = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.078, 0.06, 0.05, 28, 1, true), cavityMat, n)
-  const trims = new THREE.InstancedMesh(new THREE.RingGeometry(0.075, 0.098, 32), chromeMat, n)
+  const lenses = new THREE.InstancedMesh(new THREE.CircleGeometry(0.05, 16), lensMat, n)
+  const cans = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.078, 0.06, 0.05, 16, 1, true), cavityMat, n)
+  const trims = new THREE.InstancedMesh(new THREE.RingGeometry(0.075, 0.098, 20), chromeMat, n)
   const o = new THREE.Object3D()
   downlightPositions.forEach(([x, z], i) => {
     o.rotation.set(Math.PI / 2, 0, 0)
@@ -462,17 +449,33 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   const viewMat = new THREE.MeshBasicMaterial({ map: windowTex, color: hdr('#FFFFFF', 1.08) })
   const view = new THREE.Mesh(new THREE.PlaneGeometry(10, 7), viewMat)
   view.position.set(6.2, 2.5, B - 3.2)
+  view.visible = Boolean(windowTex)
   scene.add(view)
   const nightViewMat = new THREE.MeshBasicMaterial({
     map: windowNightTex,
     color: hdr('#FFFFFF', 1.05),
     transparent: true,
-    opacity: 0,
+    opacity: theme === 'dark' ? 1 : 0,
     depthWrite: false,
   })
   const nightView = new THREE.Mesh(new THREE.PlaneGeometry(10, 7), nightViewMat)
   nightView.position.set(6.2, 2.5, B - 3.19)
+  nightView.visible = Boolean(windowNightTex) && theme === 'dark'
   scene.add(nightView)
+  const ensureDayWindow = () => {
+    if (windowTex) return
+    windowTex = createWindowViewTexture('day')
+    textures.push(windowTex)
+    viewMat.map = windowTex
+    viewMat.needsUpdate = true
+  }
+  const ensureNightWindow = () => {
+    if (windowNightTex) return
+    windowNightTex = createWindowViewTexture('night')
+    textures.push(windowNightTex)
+    nightViewMat.map = windowNightTex
+    nightViewMat.needsUpdate = true
+  }
   const mullion = (w: number, h: number, x: number, y: number) =>
     add(new THREE.BoxGeometry(w, h, 0.12), frameMat, x, y, B, true)
   for (const x of [3.66, 5.1, 6.54, 7.95]) mullion(0.09, 3.3, x, 2.35)
@@ -670,6 +673,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   const unit = new THREE.Vector3(1, 1, 1)
   const clothIndex = { top: 0, dress: 0, pants: 0 }
   const hangerIndex = { wood: 0, wire: 0, bar: 0 }
+  const animatedInstancedMeshes = [...Object.values(clothMeshes), ...Object.values(hangerMeshes)]
   const updateGarments = (t: number) => {
     clothIndex.top = clothIndex.dress = clothIndex.pants = 0
     hangerIndex.wood = hangerIndex.wire = hangerIndex.bar = 0
@@ -682,10 +686,10 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
       tmpM.compose(h.p, tmpQ, unit)
       hangerMeshes[h.hanger].setMatrixAt(hangerIndex[h.hanger]++, tmpM)
     }
-    for (const m of [...Object.values(clothMeshes), ...Object.values(hangerMeshes)]) m.instanceMatrix.needsUpdate = true
+    for (const m of animatedInstancedMeshes) m.instanceMatrix.needsUpdate = true
   }
   updateGarments(0)
-  for (const m of [...Object.values(clothMeshes), ...Object.values(hangerMeshes)]) m.computeBoundingSphere()
+  for (const m of animatedInstancedMeshes) m.computeBoundingSphere()
 
   // ---------- rug and glass vitrine ----------
   const VW = 3.8
@@ -738,7 +742,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   add(new RoundedBoxGeometry(0.8, 0.025, 0.44, 2, 0.01), chromeMat, VX + 1.25, 1.03, VZ + 0.15)
   folded(VX + 1.25, 1.04, VZ + 0.15, [palette.cornflower], 0.1)
   bag(VX - 1.3, 1.02, VZ, palette.white, 0.95, 0.35)
-  add(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 40), chromeMat, VX, 1.026, VZ - 0.1)
+  add(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 28), chromeMat, VX, 1.026, VZ - 0.1)
   place(perfume(kit, true), VX - 0.06, 1.032, VZ - 0.12)
   place(perfume(kit), VX + 0.07, 1.032, VZ - 0.06)
   place(perfume(kit), VX + 0.02, 1.032, VZ - 0.2, 0.4)
@@ -750,8 +754,8 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   blob(2.45, -1.8, 1.2, 1.2, 0.55)
 
   const plinth = (x: number, z: number, r: number, h: number) => {
-    add(new THREE.CylinderGeometry(r, r, h, 48), trimMat, x, h / 2, z)
-    add(new THREE.CylinderGeometry(r + 0.012, r + 0.012, 0.018, 48), trimMat, x, h + 0.009, z)
+    add(new THREE.CylinderGeometry(r, r, h, 32), trimMat, x, h / 2, z)
+    add(new THREE.CylinderGeometry(r + 0.012, r + 0.012, 0.018, 32), trimMat, x, h + 0.009, z)
     blob(x, z, r * 4, r * 4, 0.5)
     return h + 0.018
   }
@@ -875,26 +879,30 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   const key = new THREE.DirectionalLight('#FFD9A6', 3)
   key.target.position.set(1.5, 0, 1.5)
   key.castShadow = true
-  key.shadow.mapSize.set(2048, 2048)
-  Object.assign(key.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 45 })
+  key.shadow.mapSize.set(1024, 1024)
+  Object.assign(key.shadow.camera, { left: -9.5, right: 9.5, top: 8, bottom: -7, near: 1, far: 38 })
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.normalBias = 0.02
   key.shadow.bias = -0.0002
   key.shadow.radius = 1.6
   key.shadow.intensity = 0.95
+  key.shadow.autoUpdate = false
+  key.shadow.needsUpdate = true
   scene.add(key, key.target)
 
   const lamps: { light: THREE.SpotLight; base: number }[] = []
-  /** Spot shadows are drawn once (the shadow map is static), so soft 1024 maps are cheap. */
+  /** Spot shadows are rendered once on startup and cached permanently via shadow.autoUpdate = false. */
   const castSpotShadow = (s: THREE.SpotLight, far: number) => {
     s.castShadow = true
-    s.shadow.mapSize.set(1024, 1024)
+    s.shadow.mapSize.set(512, 512)
     s.shadow.camera.near = 0.3
     s.shadow.camera.far = far
     s.shadow.bias = -0.0004
     s.shadow.normalBias = 0.02
     s.shadow.radius = 3
     s.shadow.intensity = 0.8
+    s.shadow.autoUpdate = false
+    s.shadow.needsUpdate = true
   }
   const spot = (x: number, z: number, tx: number, ty: number, tz: number, intensity: number, angle = 0.6) => {
     const s = new THREE.SpotLight('#FFF6EC', intensity, 0, angle, 1, 2)
@@ -911,11 +919,11 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   spot(-5.5, B + 2.1, -5.5, 1.2, B + 0.7, 15)
 
   // Real light behind the ceiling downlights, used at night so the room is lit by its lamps
-  // and not just by glowing dots. Intensity is driven by the theme blend (zero in daytime).
+  // and not just by glowing dots. Four broad soft cones cover the room with half the shader cost.
   const downSpots: THREE.SpotLight[] = []
-  for (const x of [-4.95, -1.65, 1.65, 4.95]) {
+  for (const x of [-3.5, 3.5]) {
     for (const z of [-0.2, 3.0]) {
-      const d = new THREE.SpotLight('#FFE6C8', 0, 0, 0.95, 1, 2)
+      const d = new THREE.SpotLight('#FFE6C8', 0, 0, 1.18, 1, 2)
       d.position.set(x, H - 0.06, z)
       d.target.position.set(x, 0, z - 0.4)
       scene.add(d, d.target)
@@ -933,6 +941,80 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     lamps.push({ light: cone, base: 7 })
   }
 
+  // ---------- static batching & transform freezing ----------
+  // Merge static opaque meshes sharing a material + shadow flags into single draw calls,
+  // then freeze static object matrices so Three.js skips recomposing them every frame.
+  scene.updateMatrixWorld(true)
+  const dynamicObjects = new Set<THREE.Object3D>([key])
+  for (const p of pendants) {
+    p.traverse((obj) => dynamicObjects.add(obj))
+  }
+  type Batch = {
+    material: THREE.Material
+    castShadow: boolean
+    receiveShadow: boolean
+    hasUv: boolean
+    meshes: THREE.Mesh[]
+  }
+  const batches = new Map<string, Batch>()
+  scene.traverse((obj) => {
+    if (dynamicObjects.has(obj)) return
+    const mesh = obj as THREE.Mesh
+    if (!mesh.isMesh || (obj as THREE.InstancedMesh).isInstancedMesh) return
+    if (Array.isArray(mesh.material)) return
+    const mat = mesh.material
+    if (mat.transparent || !mat.colorWrite) return
+    if (mesh === view || mesh === nightView) return
+    const hasUv = Boolean(mesh.geometry.attributes.uv)
+    const keyId = `${mat.uuid}:${mesh.castShadow ? 1 : 0}:${mesh.receiveShadow ? 1 : 0}:${hasUv ? 1 : 0}`
+    let batch = batches.get(keyId)
+    if (!batch) {
+      batch = { material: mat, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, hasUv, meshes: [] }
+      batches.set(keyId, batch)
+    }
+    batch.meshes.push(mesh)
+  })
+  const replacedGeos = new Set<THREE.BufferGeometry>()
+  for (const batch of batches.values()) {
+    if (batch.meshes.length < 2) continue
+    const baked: THREE.BufferGeometry[] = []
+    for (const mesh of batch.meshes) {
+      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
+      for (const attrName of Object.keys(g.attributes)) {
+        if (attrName !== 'position' && attrName !== 'normal' && !(batch.hasUv && attrName === 'uv')) {
+          g.deleteAttribute(attrName)
+        }
+      }
+      if (!g.attributes.normal) g.computeVertexNormals()
+      g.applyMatrix4(mesh.matrixWorld)
+      baked.push(g)
+    }
+    const mergedGeo = BufferGeometryUtils.mergeGeometries(baked, false)
+    baked.forEach((g) => g.dispose())
+    if (!mergedGeo) continue
+    const mergedMesh = new THREE.Mesh(mergedGeo, batch.material)
+    mergedMesh.castShadow = batch.castShadow
+    mergedMesh.receiveShadow = batch.receiveShadow
+    scene.add(mergedMesh)
+    for (const mesh of batch.meshes) {
+      replacedGeos.add(mesh.geometry)
+      mesh.parent?.remove(mesh)
+    }
+  }
+  const activeGeos = new Set<THREE.BufferGeometry>()
+  scene.traverse((obj) => {
+    const mesh = obj as THREE.Mesh
+    if (mesh.geometry) activeGeos.add(mesh.geometry)
+  })
+  for (const g of replacedGeos) {
+    if (!activeGeos.has(g)) g.dispose()
+  }
+  scene.updateMatrixWorld(true)
+  scene.traverse((obj) => {
+    if (obj === scene || dynamicObjects.has(obj)) return
+    obj.matrixAutoUpdate = false
+  })
+
   // ---------- camera and pointer parallax ----------
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 60)
   const rest = new THREE.Vector3(0, 1.75, 7.8)
@@ -945,11 +1027,20 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   // ---------- post: bloom on light sources, a gentle lens vignette ----------
   const composer = new EffectComposer(
     renderer,
-    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
+    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 }),
   )
   composer.addPass(new RenderPass(scene, camera))
   // tight radius: a halo around each lamp, not a haze over the whole room
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.28, 0.12, 2.2)
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.28, 0.28, 2.2)
+  // Taper each separable Gaussian tail near zero so bright point lamps produce round halos instead of square boxes.
+  for (const mat of bloom.separableBlurMaterials) {
+    const coeffs = mat.uniforms.gaussianCoefficients?.value as number[] | undefined
+    if (!coeffs?.length) continue
+    const sigma = Math.max(0.85, (coeffs.length - 1) / 2.4)
+    for (let i = 0; i < coeffs.length; i++) {
+      coeffs[i] = Math.exp((-0.5 * i * i) / (sigma * sigma))
+    }
+  }
   composer.addPass(bloom)
   const vignette = new ShaderPass(VignetteShader)
   // VignetteShader mixes toward (1 - darkness): darkness 1 darkens to black instead of lifting to grey
@@ -1050,6 +1141,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   let blend = theme === 'dark' ? 1 : 0
   let blendGoal = blend
   let appliedBlend = -1
+  let lastKeyShadowBlend = blend
 
   const applyBlend = (t: number) => {
     appliedBlend = t
@@ -1070,17 +1162,24 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     )
     const lampK = mixN(L.lamp, D.lamp, t)
     for (const l of lamps) l.light.intensity = l.base * lampK
-    for (const d of downSpots) d.intensity = 14 * t
+    for (const d of downSpots) d.intensity = 22 * t
     lensMat.color.copy(hdr('#FFF4E4', mixN(L.lens, D.lens, t)))
     diffuserMat.color.copy(hdr('#FFF6EA', mixN(L.diffuser, D.diffuser, t)))
     shadeInnerMat.color.copy(hdr('#FFF4E6', mixN(L.inner, D.inner, t)))
     bloom.strength = mixN(L.bloom, D.bloom, t)
     vignette.uniforms.offset.value = mixN(L.vignette, D.vignette, t)
     dustMat.opacity = 0.55 * mixN(L.dust, D.dust, t)
+    if (t < 1) ensureDayWindow()
+    if (t > 0) ensureNightWindow()
+    view.visible = t < 1
+    nightView.visible = t > 0
     nightViewMat.opacity = t
     crownMat.color.copy(crownDay).lerp(crownNight, t)
-    // the sun/moon moved: redraw the (otherwise static) shadow maps
-    renderer.shadowMap.needsUpdate = true
+    // Only redraw the moving sun/moon shadow map (throttled during smooth fades); spot shadows stay cached.
+    if (Math.abs(t - lastKeyShadowBlend) >= 0.05 || t === blendGoal) {
+      key.shadow.needsUpdate = true
+      lastKeyShadowBlend = t
+    }
   }
   applyBlend(blend)
 
@@ -1136,6 +1235,27 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   })
   io.observe(container)
 
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+    cancelIdleCallback?: (id: number) => void
+  }
+  let idleHandle: number | undefined
+  let idleUsingRic = false
+  const scheduleOppositeWindowWarmup = () => {
+    const warm = () => {
+      if (disposed) return
+      if (!windowTex) ensureDayWindow()
+      if (!windowNightTex) ensureNightWindow()
+    }
+    if (win.requestIdleCallback) {
+      idleUsingRic = true
+      idleHandle = win.requestIdleCallback(warm, { timeout: 2500 })
+    } else {
+      idleUsingRic = false
+      idleHandle = window.setTimeout(warm, 1200)
+    }
+  }
+
   renderer
     .compileAsync(scene, camera)
     .catch(() => undefined)
@@ -1145,14 +1265,22 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
       frameLoop()
       sync()
       onReady?.()
+      scheduleOppositeWindowWarmup()
     })
 
   return {
     setTheme(mode: ThemeMode) {
+      if (mode === 'dark') ensureNightWindow()
+      else ensureDayWindow()
       blendGoal = mode === 'dark' ? 1 : 0
     },
     dispose() {
       disposed = true
+      if (idleHandle !== undefined) {
+        if (idleUsingRic) win.cancelIdleCallback?.(idleHandle)
+        else window.clearTimeout(idleHandle)
+        idleHandle = undefined
+      }
       renderer.setAnimationLoop(null)
       io.disconnect()
       resizeObserver.disconnect()

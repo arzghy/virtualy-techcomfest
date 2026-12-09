@@ -93,6 +93,9 @@ export class BoutiqueEngine {
   private pitch = 0;
   private frameId = 0;
   private disposed = false;
+  private warmupResolve: (() => void) | null = null;
+  private warmupStableFrames = 0;
+  private lastTickAt = 0;
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks) {
     this.container = container;
@@ -543,6 +546,27 @@ export class BoutiqueEngine {
     return this.products.size;
   }
 
+  // Compile shaders in parallel, upload textures/shadow maps with one hidden
+  // frame, then wait until the live render loop sustains smooth frames. The
+  // veil lifts on measured evidence, not on a timer or a gimmick animation.
+  async warmup(): Promise<void> {
+    if (this.disposed) return;
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if (this.disposed) return;
+    this.renderer.render(this.scene, this.camera);
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        window.clearTimeout(cap);
+        this.warmupResolve = null;
+        this.warmupStableFrames = 0;
+        resolve();
+      };
+      // Safety cap so a slow device never traps the user behind the veil.
+      const cap = window.setTimeout(finish, 4000);
+      this.warmupResolve = finish;
+    });
+  }
+
   addProductToCart(productId: string): void {
     const product = this.products.get(productId);
     if (!product) throw new Error("Produk tidak ditemukan di rak.");
@@ -669,12 +693,20 @@ export class BoutiqueEngine {
     this.basket.update(now);
     this.scenic.update(now / 1000, this.reducedMotion);
     this.renderer.render(this.scene, this.camera);
+    if (this.warmupResolve) {
+      const frameMs = this.lastTickAt ? now - this.lastTickAt : Infinity;
+      this.warmupStableFrames = frameMs <= 25 ? this.warmupStableFrames + 1 : 0;
+      // Ten consecutive smooth frames (~1/6 s) prove the scene renders fluidly.
+      if (this.warmupStableFrames >= 10) this.warmupResolve();
+    }
+    this.lastTickAt = now;
     this.frameId = requestAnimationFrame(this.tick);
   };
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.warmupResolve?.();
     cancelAnimationFrame(this.frameId);
     this.frameId = 0;
     this.resizeObserver.disconnect();

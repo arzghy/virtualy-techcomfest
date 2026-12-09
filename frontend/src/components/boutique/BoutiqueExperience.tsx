@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Armchair, Box, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
+import { Armchair, ArrowLeft, Box, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BoutiqueEngine } from "@/store3d/BoutiqueEngine";
@@ -38,9 +38,17 @@ function mergeReports(reports: readonly AssetLoadReport[]): AssetLoadReport {
   };
 }
 
-export function BoutiqueExperience() {
+type BoutiqueExperienceProps = {
+  embedded?: boolean;
+  onExit?: () => void;
+  onReady?: () => void;
+};
+
+export function BoutiqueExperience({ embedded = false, onExit, onReady }: BoutiqueExperienceProps = {}) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<BoutiqueEngine | null>(null);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
   const [report, setReport] = useState<AssetLoadReport | null>(null);
   const [productCount, setProductCount] = useState(0);
   const [loadingSamples, setLoadingSamples] = useState(true);
@@ -81,13 +89,18 @@ export function BoutiqueExperience() {
         }
 
         if (!active) return;
+        // Warm the GPU behind the teleport veil so the reveal is already smooth.
+        await engine.warmup();
+        if (!active) return;
         const merged = reports.length ? mergeReports(reports) : { loaded: 0, failed: [] };
         setReport(merged);
         setProductCount(engine.getProductCount());
         setLoadingSamples(false);
+        onReadyRef.current?.();
       } catch (reason: unknown) {
         if (!active) return;
         setLoadingSamples(false);
+        onReadyRef.current?.();
         setError(
           `Butik 3D tidak dapat dimulai. Pastikan browser mengaktifkan WebGL dan perangkat keras grafis. ${
             reason instanceof Error ? reason.message : String(reason)
@@ -192,8 +205,10 @@ export function BoutiqueExperience() {
       .values(),
   );
 
+  const ShellTag = embedded ? "div" : "main";
+
   return (
-    <main className="boutique-shell">
+    <ShellTag className="boutique-shell">
       <div
         ref={viewportRef}
         className="boutique-viewport"
@@ -204,6 +219,18 @@ export function BoutiqueExperience() {
 
       <header className="boutique-header">
         <div className="boutique-brand">
+          {onExit ? (
+            <button
+              type="button"
+              onClick={onExit}
+              className="action-button"
+              aria-label="Kembali ke landing page"
+              title="Kembali ke landing page"
+            >
+              <ArrowLeft aria-hidden="true" />
+              <span className="action-button__label">Kembali</span>
+            </button>
+          ) : null}
           <Logo />
           <span className="boutique-brand__descriptor">Butik danau · Fase 1</span>
         </div>
@@ -373,6 +400,6 @@ export function BoutiqueExperience() {
       </nav>
 
       <ProductStudio open={studioOpen} onClose={closeStudio} onDisplay={displayProduct} />
-    </main>
+    </ShellTag>
   );
 }

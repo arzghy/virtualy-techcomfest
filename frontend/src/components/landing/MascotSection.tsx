@@ -19,7 +19,7 @@ function Arrow() {
 }
 
 export default function MascotSection({ dark }: { dark: boolean }) {
-  // Vivi stands still. Each click: the wing waves goodbye, the eyes turn into a smile, the greeting changes.
+  // Virty stands still. Each click: the wing waves goodbye, the eyes turn into a smile, the greeting changes.
   const [taps, setTaps] = useState(0);
   const [happy, setHappy] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -74,14 +74,14 @@ export default function MascotSection({ dark }: { dark: boolean }) {
             <button
               type="button"
               onClick={greet}
-              aria-label="Sapa Vivi"
+              aria-label="Sapa Virty"
               className="absolute inset-[8%] cursor-pointer rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cornflower"
             >
               {/* three same-size layers: body, waving wing (pivots at the shoulder), smiling eyes */}
               <div className="relative mx-auto aspect-[1851/1919] h-full">
                 <img
                   src="/images/landing/vivi-base.webp"
-                  alt="Vivi, maskot burung beo biru virtualy"
+                  alt="Virty, maskot burung beo biru virtualy"
                   className="absolute inset-0 h-full w-full select-none"
                   draggable={false}
                 />
@@ -105,7 +105,7 @@ export default function MascotSection({ dark }: { dark: boolean }) {
           </div>
 
           <p className={`mt-6 flex items-center gap-2 text-sm ${dark ? "text-white/60" : "text-navy/60"}`}>
-            Klik Vivi untuk menyapa <Arrow />
+            Klik Virty untuk menyapa <Arrow />
           </p>
         </div>
 
@@ -115,7 +115,7 @@ export default function MascotSection({ dark }: { dark: boolean }) {
             Teman kecil, untuk gaya besar
           </p>
           <h2 id="mascot-title" className="mt-6 font-display text-5xl font-bold leading-[1.05] tracking-[-0.025em] sm:text-6xl lg:text-7xl">
-            Kenalan, aku <span className={dark ? "text-sky" : "text-primary"}>Vivi.</span>
+            Kenalan, aku <span className={dark ? "text-sky" : "text-primary"}>Virty.</span>
           </h2>
           <div className={`mt-8 max-w-xl space-y-6 text-lg leading-[1.9] ${dark ? "text-white/70" : "text-navy/70"}`}>
             <p>

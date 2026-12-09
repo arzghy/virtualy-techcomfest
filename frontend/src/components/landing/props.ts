@@ -62,8 +62,8 @@ function extrudeCloth(shape: THREE.Shape) {
     bevelEnabled: true,
     bevelThickness: 0.02,
     bevelSize: 0.014,
-    bevelSegments: 3,
-    curveSegments: 14,
+    bevelSegments: 2,
+    curveSegments: 10,
   })
   geo.translate(0, 0, -0.014)
   return softened(geo)
@@ -114,13 +114,13 @@ export function dressGeometry() {
 export function hangerGeometry(tube = 0.006, bar = false) {
   // a wide, shallow arc so the shoulders span the garment
   const arc = 0.85
-  const shoulder = new THREE.TorusGeometry(0.5, tube, 6, 28, arc)
+  const shoulder = new THREE.TorusGeometry(0.5, tube, 5, 18, arc)
   shoulder.rotateZ(Math.PI / 2 - arc / 2)
   shoulder.translate(0, -0.525, 0)
-  const hook = new THREE.TorusGeometry(0.022, 0.0035, 6, 14, Math.PI * 1.3)
+  const hook = new THREE.TorusGeometry(0.022, 0.0035, 5, 10, Math.PI * 1.3)
   const neck = new THREE.CylinderGeometry(0.003, 0.003, 0.03, 6).translate(0, -0.02, 0)
   const parts: THREE.BufferGeometry[] = [shoulder, hook, neck]
-  if (bar) parts.push(new THREE.CylinderGeometry(tube, tube, 0.41, 8).rotateZ(Math.PI / 2).translate(0, -0.07, 0))
+  if (bar) parts.push(new THREE.CylinderGeometry(tube, tube, 0.41, 6).rotateZ(Math.PI / 2).translate(0, -0.07, 0))
   const merged = BufferGeometryUtils.mergeGeometries(parts)!
   parts.forEach((g) => g.dispose())
   return merged
@@ -158,7 +158,7 @@ export function mannequin(kit: PropKit, dressColor: string, beltColor: string) {
     [0.045, 1.58],
     [0.0, 1.6],
   ].map(([r, y]) => new THREE.Vector2(r, y))
-  const torso = mesh(new THREE.LatheGeometry(new THREE.SplineCurve(body).getPoints(40), 48), kit.cloth(dressColor))
+  const torso = mesh(new THREE.LatheGeometry(new THREE.SplineCurve(body).getPoints(28), 32), kit.cloth(dressColor))
   torso.scale.z = 0.74
   group.add(torso)
 
@@ -170,7 +170,7 @@ export function mannequin(kit: PropKit, dressColor: string, beltColor: string) {
     [0.4, 0.25],
     [0.45, 0.05],
   ].map(([r, y]) => new THREE.Vector2(r, y))
-  const skirtGeo = new THREE.LatheGeometry(new THREE.SplineCurve(skirtProfile).getPoints(30), 96)
+  const skirtGeo = new THREE.LatheGeometry(new THREE.SplineCurve(skirtProfile).getPoints(22), 56)
   const p = skirtGeo.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i)
@@ -184,15 +184,15 @@ export function mannequin(kit: PropKit, dressColor: string, beltColor: string) {
   skirtGeo.computeVertexNormals()
   group.add(mesh(skirtGeo, kit.cloth(dressColor)))
 
-  const belt = mesh(new THREE.TorusGeometry(0.139, 0.012, 8, 48), kit.leather(beltColor), 0, 1.14, 0)
+  const belt = mesh(new THREE.TorusGeometry(0.139, 0.012, 8, 32), kit.leather(beltColor), 0, 1.14, 0)
   belt.rotation.x = Math.PI / 2
   belt.scale.y = 0.76
   group.add(belt)
 
-  group.add(mesh(new THREE.CylinderGeometry(0.048, 0.05, 0.05, 24), kit.wood, 0, 1.62, 0))
-  group.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 12), kit.chrome, 0, 1.67, 0))
-  group.add(mesh(new THREE.SphereGeometry(0.022, 16, 12), kit.wood, 0, 1.71, 0))
-  group.add(mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.025, 40), kit.chrome, 0, 0.0125, 0))
+  group.add(mesh(new THREE.CylinderGeometry(0.048, 0.05, 0.05, 18), kit.wood, 0, 1.62, 0))
+  group.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 10), kit.chrome, 0, 1.67, 0))
+  group.add(mesh(new THREE.SphereGeometry(0.022, 12, 10), kit.wood, 0, 1.71, 0))
+  group.add(mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.025, 28), kit.chrome, 0, 0.0125, 0))
   return castAll(group)
 }
 
@@ -214,12 +214,12 @@ export function maleMannequin(kit: PropKit, shirt: string, trousers: string, sho
     [0.056, 1.63],
     [0.0, 1.65],
   ].map(([r, y]) => new THREE.Vector2(r, y))
-  const torso = mesh(new THREE.LatheGeometry(new THREE.SplineCurve(chest).getPoints(44), 48), kit.cloth(shirt))
+  const torso = mesh(new THREE.LatheGeometry(new THREE.SplineCurve(chest).getPoints(30), 32), kit.cloth(shirt))
   torso.scale.z = 0.66
   group.add(torso)
 
   // shirt collar and placket
-  const collar = mesh(new THREE.TorusGeometry(0.064, 0.014, 8, 32), kit.cloth(shirt), 0, 1.565, 0)
+  const collar = mesh(new THREE.TorusGeometry(0.064, 0.014, 8, 24), kit.cloth(shirt), 0, 1.565, 0)
   collar.rotation.x = Math.PI / 2
   collar.scale.y = 0.85
   group.add(collar)
@@ -227,31 +227,31 @@ export function maleMannequin(kit: PropKit, shirt: string, trousers: string, sho
 
   // sleeves hanging from the shoulders, wooden hands
   for (const side of [-1, 1]) {
-    const sleeve = mesh(new THREE.CapsuleGeometry(0.048, 0.5, 6, 16), kit.cloth(shirt), side * 0.245, 1.2, 0)
+    const sleeve = mesh(new THREE.CapsuleGeometry(0.048, 0.5, 4, 12), kit.cloth(shirt), side * 0.245, 1.2, 0)
     sleeve.rotation.z = side * 0.07
     group.add(sleeve)
-    group.add(mesh(new THREE.CapsuleGeometry(0.034, 0.07, 6, 12), kit.wood, side * 0.262, 0.89, 0.01))
+    group.add(mesh(new THREE.CapsuleGeometry(0.034, 0.07, 4, 10), kit.wood, side * 0.262, 0.89, 0.01))
   }
 
   // trousers: waistband, seat and two tapered legs
-  const belted = mesh(new THREE.TorusGeometry(0.168, 0.016, 8, 48), kit.leather(belt), 0, 0.985, 0)
+  const belted = mesh(new THREE.TorusGeometry(0.168, 0.016, 8, 32), kit.leather(belt), 0, 0.985, 0)
   belted.rotation.x = Math.PI / 2
   belted.scale.y = 0.66
   group.add(belted)
-  const seat = mesh(new THREE.CylinderGeometry(0.17, 0.165, 0.2, 40), kit.cloth(trousers), 0, 0.88, 0)
+  const seat = mesh(new THREE.CylinderGeometry(0.17, 0.165, 0.2, 28), kit.cloth(trousers), 0, 0.88, 0)
   seat.scale.z = 0.7
   group.add(seat)
   for (const side of [-1, 1]) {
-    const leg = mesh(new THREE.CylinderGeometry(0.085, 0.068, 0.76, 28), kit.cloth(trousers), side * 0.085, 0.42, 0)
+    const leg = mesh(new THREE.CylinderGeometry(0.085, 0.068, 0.76, 20), kit.cloth(trousers), side * 0.085, 0.42, 0)
     leg.scale.z = 0.9
     group.add(leg)
     group.add(mesh(new RoundedBoxGeometry(0.1, 0.06, 0.26, 2, 0.025), kit.leather(shoe), side * 0.09, 0.035, 0.04))
   }
 
-  group.add(mesh(new THREE.CylinderGeometry(0.05, 0.052, 0.04, 24), kit.wood, 0, 1.665, 0))
+  group.add(mesh(new THREE.CylinderGeometry(0.05, 0.052, 0.04, 18), kit.wood, 0, 1.665, 0))
   // support rod into the calf and a round base plate
   group.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 8), kit.chrome, 0.085, 0.16, -0.08))
-  group.add(mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.012, 48), kit.glass, 0, 0.006, 0))
+  group.add(mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.012, 32), kit.glass, 0, 0.006, 0))
   return castAll(group)
 }
 
@@ -264,7 +264,7 @@ function leafGeometry() {
   s.bezierCurveTo(0.08, 0.3, 0.03, 0.33, 0, 0.34)
   s.bezierCurveTo(-0.03, 0.33, -0.08, 0.3, -0.1, 0.24)
   s.bezierCurveTo(-0.13, 0.14, -0.09, 0.03, 0, 0)
-  const geo = new THREE.ShapeGeometry(s, 10)
+  const geo = new THREE.ShapeGeometry(s, 7)
   const p = geo.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i)
@@ -286,8 +286,8 @@ export function plant(kit: PropKit) {
     [0.235, 0.5],
     [0.21, 0.5],
   ].map(([r, y]) => new THREE.Vector2(r, y))
-  group.add(mesh(new THREE.LatheGeometry(potProfile, 48), kit.ceramic))
-  group.add(mesh(new THREE.CircleGeometry(0.21, 32).rotateX(-Math.PI / 2), kit.soil, 0, 0.47, 0))
+  group.add(mesh(new THREE.LatheGeometry(potProfile, 28), kit.ceramic))
+  group.add(mesh(new THREE.CircleGeometry(0.21, 20).rotateX(-Math.PI / 2), kit.soil, 0, 0.47, 0))
 
   const trunk = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.45, 0),
@@ -295,7 +295,7 @@ export function plant(kit: PropKit) {
     new THREE.Vector3(-0.03, 1.4, 0.02),
     new THREE.Vector3(0.01, 1.95, 0),
   ])
-  group.add(mesh(new THREE.TubeGeometry(trunk, 24, 0.018, 8), kit.wood))
+  group.add(mesh(new THREE.TubeGeometry(trunk, 16, 0.018, 6), kit.wood))
 
   const count = 46
   const leaves = new THREE.InstancedMesh(leafGeometry(), kit.leaf, count)
@@ -340,7 +340,7 @@ function pumpGeometry() {
     bevelThickness: 0.01,
     bevelSize: 0.006,
     bevelSegments: 2,
-    curveSegments: 10,
+    curveSegments: 7,
   })
   geo.translate(-0.12, 0, -0.025)
   return geo
@@ -367,9 +367,9 @@ export function perfume(kit: PropKit, tall = false) {
 
 export function hatBox(kit: PropKit, color: string, bandColor: string) {
   const group = new THREE.Group()
-  group.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.16, 40), kit.cloth(color), 0, 0.08, 0))
-  group.add(mesh(new THREE.CylinderGeometry(0.157, 0.157, 0.035, 40), kit.cloth(color), 0, 0.165, 0))
-  group.add(mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.02, 40), kit.cloth(bandColor), 0, 0.11, 0))
+  group.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.16, 28), kit.cloth(color), 0, 0.08, 0))
+  group.add(mesh(new THREE.CylinderGeometry(0.157, 0.157, 0.035, 28), kit.cloth(color), 0, 0.165, 0))
+  group.add(mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.02, 28), kit.cloth(bandColor), 0, 0.11, 0))
   return castAll(group)
 }
 
@@ -384,9 +384,9 @@ export function hydrangeaVase(kit: PropKit, florets: string[]) {
     [0.05, 0.27],
     [0.06, 0.3],
   ].map(([r, y]) => new THREE.Vector2(r, y))
-  group.add(mesh(new THREE.LatheGeometry(new THREE.SplineCurve(vaseProfile).getPoints(24), 40), kit.ceramic))
+  group.add(mesh(new THREE.LatheGeometry(new THREE.SplineCurve(vaseProfile).getPoints(16), 28), kit.ceramic))
 
-  const count = 90
+  const count = 72
   const bloom = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.026, 1), kit.cloth('#FFFFFF'), count)
   const o = new THREE.Object3D()
   const c = new THREE.Color()
@@ -424,7 +424,7 @@ export function bellPendant(kit: PropKit, drop: number, style: PendantStyle) {
   pivot.add(lamp)
 
   // ceiling canopy and cord, in the shade colour
-  pivot.add(mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 40), style.shade, 0, -0.015, 0))
+  pivot.add(mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 28), style.shade, 0, -0.015, 0))
   pivot.add(mesh(new THREE.CylinderGeometry(0.003, 0.003, drop - 0.16, 6), style.shade, 0, -(drop - 0.16) / 2, 0))
 
   const profile = [
@@ -436,18 +436,18 @@ export function bellPendant(kit: PropKit, drop: number, style: PendantStyle) {
     [0.222, -0.318],
     [0.226, -0.33],
   ].map(([r, y]) => new THREE.Vector2(r, y))
-  const curve = new THREE.SplineCurve(profile).getPoints(28)
-  lamp.add(mesh(new THREE.LatheGeometry(curve, 72), style.shade))
+  const curve = new THREE.SplineCurve(profile).getPoints(20)
+  lamp.add(mesh(new THREE.LatheGeometry(curve, 36), style.shade))
   // closed at the top so the glowing interior cannot leak through the stem opening
   const innerCurve = [new THREE.Vector2(0, -0.012), ...curve.slice(1).map((v) => new THREE.Vector2(v.x * 0.965, v.y - 0.006))]
-  lamp.add(mesh(new THREE.LatheGeometry(innerCurve, 72), style.inner))
-  lamp.add(mesh(new THREE.CircleGeometry(0.2, 48).rotateX(Math.PI / 2), style.diffuser, 0, -0.3, 0))
+  lamp.add(mesh(new THREE.LatheGeometry(innerCurve, 36), style.inner))
+  lamp.add(mesh(new THREE.CircleGeometry(0.2, 32).rotateX(Math.PI / 2), style.diffuser, 0, -0.3, 0))
 
   // stem and saddle strap
-  lamp.add(mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.035, 24), style.shade, 0, 0.012, 0))
-  lamp.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 10), style.shade, 0, 0.1, 0))
+  lamp.add(mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.035, 16), style.shade, 0, 0.012, 0))
+  lamp.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), style.shade, 0, 0.1, 0))
   // painted, not chrome: a mirror finish here reflects the environment's light panels into a hotspot
-  const junction = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 24), style.shade, 0, 0.13, 0)
+  const junction = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 16), style.shade, 0, 0.13, 0)
   junction.rotation.x = Math.PI / 2
   lamp.add(junction)
   for (const side of [-1, 1]) {
