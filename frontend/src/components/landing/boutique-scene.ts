@@ -116,7 +116,6 @@ const hdr = (hex: string, intensity: number) => new THREE.Color(hex).multiplySca
 
 export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onReady, theme = 'light' }: SceneOptions) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35))
   // Neutral tone mapping keeps the brand blues close to their hex values.
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 0.96
@@ -135,7 +134,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
-  const envTarget = pmrem.fromScene(room, 0.04)
+  const envTarget = pmrem.fromScene(room, 0.04, 0.1, 100, { size: 128 })
   scene.environment = envTarget.texture
   scene.environmentIntensity = 0.4
   room.dispose()
@@ -913,9 +912,12 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     return s
   }
   // wall washers: shelf objects throw soft shadows onto the damask
-  for (const x of [-1.6, 0, 1.6]) castSpotShadow(spot(x, B + 1.1, x, 1.5, B, 13), 6)
-  castSpotShadow(spot(-2.45, -1.0, -2.45, 1.0, -1.8, 9, 0.42), 8)
-  castSpotShadow(spot(2.45, -1.0, 2.45, 1.0, -1.8, 9, 0.42), 8)
+  for (const x of [-1.6, 0, 1.6]) {
+    const washer = spot(x, B + 1.1, x, 1.5, B, 13)
+    if (x === 0) castSpotShadow(washer, 6)
+  }
+  spot(-2.45, -1.0, -2.45, 1.0, -1.8, 9, 0.42)
+  spot(2.45, -1.0, 2.45, 1.0, -1.8, 9, 0.42)
   spot(-5.5, B + 2.1, -5.5, 1.2, B + 0.7, 15)
 
   // Real light behind the ceiling downlights, used at night so the room is lit by its lamps
@@ -936,7 +938,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     const cone = new THREE.SpotLight('#FFE2BC', 7, 0, 0.62, 0.9, 2)
     cone.position.set(VX + x, H - pendantDrop - 0.32, VZ)
     cone.target.position.set(VX + x, 0, VZ)
-    castSpotShadow(cone, 4)
+    if (x === 0) castSpotShadow(cone, 4)
     scene.add(cone, cone.target)
     lamps.push({ light: cone, base: 7 })
   }
@@ -1027,7 +1029,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   // ---------- post: bloom on light sources, a gentle lens vignette ----------
   const composer = new EffectComposer(
     renderer,
-    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 }),
+    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 }),
   )
   composer.addPass(new RenderPass(scene, camera))
   // tight radius: a halo around each lamp, not a haze over the whole room
@@ -1072,7 +1074,9 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   const resize = () => {
     const w = container.clientWidth
     const h = container.clientHeight
-    if (!w || !h) return
+    if (!w || !h || (width === w && height === h)) return
+    width = w
+    height = h
     const aspect = w / h
     camera.aspect = aspect
     // Move closer on every viewport. On portrait screens, raise both the
@@ -1086,6 +1090,8 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
       rest.set(0, 1.9, 6.8)
       lookBase.set(0, 1.85, B)
     } else {
+  let width = 0
+  let height = 0
       camera.fov = 40
       rest.set(0, 1.75, 6.4)
       lookBase.set(0, 1.6, B)
@@ -1108,8 +1114,13 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   type Look = {
     bg: string; exposure: number; env: number
     hemiSky: string; hemiGround: string; hemi: number
+    const pixelRatio = Math.min(window.devicePixelRatio, 1.25, Math.sqrt(720000 / (w * h)))
+    renderer.setPixelRatio(pixelRatio)
+    composer.setPixelRatio(pixelRatio)
     rectColor: string; rect: number
     sunColor: string; sun: number; sunDir: [number, number, number]
+    // The halo is already blurred, so it needs fewer pixels than the room.
+    bloom.setSize(Math.max(1, Math.round(w * pixelRatio / 2)), Math.max(1, Math.round(h * pixelRatio / 2)))
     lamp: number; lens: number; diffuser: number; inner: number
     bloom: number; vignette: number; dust: number; night: number
   }
@@ -1162,7 +1173,10 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     )
     const lampK = mixN(L.lamp, D.lamp, t)
     for (const l of lamps) l.light.intensity = l.base * lampK
-    for (const d of downSpots) d.intensity = 22 * t
+    for (const d of downSpots) {
+      d.visible = t > 0
+      d.intensity = 22 * t
+    }
     lensMat.color.copy(hdr('#FFF4E4', mixN(L.lens, D.lens, t)))
     diffuserMat.color.copy(hdr('#FFF6EA', mixN(L.diffuser, D.diffuser, t)))
     shadeInnerMat.color.copy(hdr('#FFF4E6', mixN(L.inner, D.inner, t)))
