@@ -1,0 +1,38 @@
+/* Vivi: still by default; a click makes the raised wing wave goodbye */
+@keyframes vivi-wave {
+  0% {
+    transform: rotate(0deg);
+  }
+  14% {
+    transform: rotate(-24deg);
+  }
+  30% {
+    transform: rotate(-6deg);
+  }
+  46% {
+    transform: rotate(-26deg);
+  }
+  62% {
+    transform: rotate(-6deg);
+  }
+  78% {
+    transform: rotate(-24deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.vivi-wing {
+  transform-origin: 69.7% 45.9%; /* the shoulder joint, as a share of the image */
+}
+
+.vivi-wave {
+  animation: vivi-wave 2s cubic-bezier(0.4, 0, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vivi-wave {
+    animation: none;
+  }
+}
