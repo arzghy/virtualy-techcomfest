@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { LoginForm } from "@/app/login/login-form";
-import { SiteHeader } from "@/components/site-header";
-import { Container } from "@/components/ui/container";
+import { LoginHero2D } from "@/app/login/login-hero-2d";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
   title: "Masuk",
-  description: "Masuk ke ruang Virtualy Anda dengan akun Google.",
+  description: "Masuk ke ruang Virtualy Anda dengan username, password, atau akun Google.",
 };
 
 const loginErrors: Record<string, string> = {
@@ -29,51 +28,46 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const initialError = errorCode ? loginErrors[errorCode] : undefined;
 
   return (
-    <div className="min-h-screen">
-      <SiteHeader
-        action={
-          <Link
-            href="/"
-            className="hidden items-center gap-2 rounded-sm text-sm font-semibold text-muted transition-colors duration-200 hover:text-primary sm:inline-flex"
+    <main className="grid min-h-[100dvh] lg:grid-cols-12">
+      {/* Left section: 2D Hero boutique + interactive Virty mascot */}
+      <div className="lg:col-span-7">
+        <LoginHero2D />
+      </div>
+
+      {/* Right section: Clean auth form (no navbar) */}
+      <section
+        aria-labelledby="login-heading"
+        className="relative flex flex-col justify-between border-t border-line bg-canvas px-6 pb-8 pt-16 sm:px-10 sm:pb-10 sm:pt-20 lg:col-span-5 lg:border-l lg:border-t-0 lg:px-14 lg:py-12"
+      >
+        <div className="absolute right-6 top-6 sm:right-10 sm:top-8 lg:right-12 lg:top-10">
+          <ThemeToggle />
+        </div>
+
+        <div className="mx-auto my-auto w-full max-w-[390px] py-6">
+          <h2
+            id="login-heading"
+            className="font-display text-3xl font-bold tracking-[-0.03em] text-ink sm:text-[2.15rem]"
           >
-            <ArrowLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            Beranda
+            Masuk ke Virtualy
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-muted">
+            Gunakan username akun Anda atau lanjutkan langsung dengan Google.
+          </p>
+
+          <div className="mt-8">
+            <LoginForm initialError={initialError} />
+          </div>
+        </div>
+
+        <div className="mx-auto flex w-full max-w-[390px] items-center justify-between gap-4 border-t border-line pt-6 text-xs text-muted">
+          <Link href="/" className="font-medium underline-offset-4 hover:text-ink hover:underline">
+            Kembali ke beranda
           </Link>
-        }
-      />
-
-      <main>
-        <Container className="grid lg:min-h-[calc(100svh_-_6rem)] lg:grid-cols-12 lg:gap-0">
-          <section className="flex flex-col justify-center border-b border-line py-16 sm:py-24 lg:col-span-7 lg:border-b-0 lg:border-r lg:py-20 lg:pr-16 xl:pr-24">
-            <p className="mb-8 max-w-md text-sm leading-6 text-muted">
-              Satu akun untuk ruang butik dan perjalanan belanja Anda.
-            </p>
-            <h1 className="text-balance font-display text-[clamp(3.4rem,7vw,7.6rem)] font-semibold leading-[0.96] tracking-[-0.055em]">
-              Kembali ke
-              <br />
-              ruang Anda.
-            </h1>
-            <p className="mt-8 max-w-lg text-pretty text-base leading-7 text-muted sm:mt-10">
-              Masuk untuk melanjutkan ke Virtualy. Autentikasi yang tenang,
-              sederhana, dan siap menjadi pintu menuju pengalaman butik berikutnya.
-            </p>
-          </section>
-
-          <section className="flex items-center py-14 sm:py-20 lg:col-span-5 lg:py-20 lg:pl-14 xl:pl-20">
-            <div className="w-full border-y border-line bg-panel px-6 py-10 sm:px-10 sm:py-12 lg:-mr-12 lg:px-10 xl:px-12">
-              <div className="mb-10 border-b border-navy pb-6 dark:border-cornflower">
-                <h2 className="font-display text-2xl font-semibold tracking-[-0.025em] text-navy dark:text-white">
-                  Selamat datang kembali
-                </h2>
-                <p className="mt-3 text-sm leading-6 text-navy dark:text-ice">
-                  Gunakan Google untuk masuk dengan aman dan melanjutkan sesi Anda.
-                </p>
-              </div>
-              <LoginForm initialError={initialError} />
-            </div>
-          </section>
-        </Container>
-      </main>
-    </div>
+          <Link href="/simulation" className="font-medium text-primary underline-offset-4 hover:underline">
+            Coba butik 3D
+          </Link>
+        </div>
+      </section>
+    </main>
   );
 }
