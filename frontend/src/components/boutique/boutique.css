@@ -179,7 +179,7 @@
 }
 
 .asset-notice strong {
-  font-family: var(--font-bitter), Georgia, serif;
+  font-family: var(--font-poppins), sans-serif;
   font-size: 17px;
 }
 
@@ -251,7 +251,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--color-muted);
-  font: 600 11px var(--font-jakarta), sans-serif;
+  font: 600 11px var(--font-poppins), sans-serif;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -319,7 +319,7 @@
 .product-card h2 {
   margin-top: 14px;
   padding-right: 12px;
-  font-family: var(--font-bitter), Georgia, serif;
+  font-family: var(--font-poppins), sans-serif;
   font-size: 25px;
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -409,7 +409,7 @@
 }
 
 .cart-panel__header strong {
-  font-family: var(--font-bitter), Georgia, serif;
+  font-family: var(--font-poppins), sans-serif;
   font-size: 18px;
 }
 
@@ -597,7 +597,7 @@
 
 .studio-header h2 {
   margin-top: 7px;
-  font-family: var(--font-bitter), Georgia, serif;
+  font-family: var(--font-poppins), sans-serif;
   font-size: 28px;
   line-height: 1.15;
   letter-spacing: -0.035em;
@@ -644,7 +644,7 @@
   border-radius: 6px;
   background: var(--color-canvas);
   color: var(--color-ink);
-  font: 400 13px var(--font-jakarta), sans-serif;
+  font: 400 13px var(--font-poppins), sans-serif;
 }
 
 .upload-field {
@@ -764,7 +764,7 @@
 
 .garment-preview__status--error strong {
   color: var(--color-ink);
-  font-family: var(--font-bitter), Georgia, serif;
+  font-family: var(--font-poppins), sans-serif;
   font-size: 18px;
 }
 

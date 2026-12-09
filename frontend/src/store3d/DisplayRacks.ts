@@ -73,7 +73,7 @@ function createCategoryLabel(category: GarmentCategoryId, poleTopY: number): THR
   context.fillStyle = "#F6F3EC";
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = "#232629";
-  context.font = "600 38px Arial, sans-serif";
+  context.font = "600 38px Poppins, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(`${definition.unit}. ${definition.shortLabel}`, 256, 64, 470);

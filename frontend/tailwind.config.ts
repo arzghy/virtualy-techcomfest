@@ -29,8 +29,9 @@ const config: Config = {
         danger: "var(--color-danger)",
       },
       fontFamily: {
-        sans: ["var(--font-jakarta)", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["var(--font-bitter)", "Georgia", "serif"],
+        sans: ["var(--font-poppins)", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["var(--font-poppins)", "ui-sans-serif", "system-ui", "sans-serif"],
+        brand: ["var(--font-brand)", "Georgia", "serif"],
       },
       transitionDuration: {
         fast: "150ms",

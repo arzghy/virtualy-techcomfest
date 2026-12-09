@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Bitter, Plus_Jakarta_Sans } from "next/font/google";
+import { Bitter, Poppins } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { themeInitializationScript } from "@/lib/theme";
 import "./globals.css";
 
 const bitter = Bitter({
-  variable: "--font-bitter",
+  variable: "--font-brand",
   subsets: ["latin"],
   weight: ["500", "600", "700", "800"],
   display: "swap",
 });
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const poppins = Poppins({
+  variable: "--font-poppins",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -41,7 +41,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitializationScript }} />
       </head>
-      <body className={`${bitter.variable} ${jakarta.variable} font-sans`}>
+      <body className={`${bitter.variable} ${poppins.variable} font-sans`}>
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
