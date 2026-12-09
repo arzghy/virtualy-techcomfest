@@ -56,6 +56,7 @@ export type ThemeMode = 'light' | 'dark'
 type SceneOptions = {
   theme?: ThemeMode
   reducedMotion: boolean
+  onError?: () => void
   onReady?: () => void
 }
 
@@ -116,7 +117,7 @@ function mouldingFrame(x0: number, y0: number, x1: number, y1: number, z: number
 /** Light-emitting color above 1.0, so the bloom pass picks it up. */
 const hdr = (hex: string, intensity: number) => new THREE.Color(hex).multiplyScalar(intensity)
 
-export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onReady, theme = 'light' }: SceneOptions) {
+export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onReady, onError, theme = 'light' }: SceneOptions) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
   // Neutral tone mapping keeps the brand blues close to their hex values.
   renderer.toneMapping = THREE.NeutralToneMapping
@@ -145,7 +146,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   // ---------- textures ----------
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8)
   const wallTex = createDamaskTextures({ base: palette.sky, light: palette.ice, shade: palette.cornflower }, anisotropy)
-  // Generate only the active mode's window texture on startup; build the opposite lazily when idle or toggled.
+  // Generate only the active mode's window texture on startup; build the opposite lazily on a theme change.
   let windowTex: THREE.CanvasTexture | null = theme === 'light' ? createWindowViewTexture('day') : null
   let windowNightTex: THREE.CanvasTexture | null = theme === 'dark' ? createWindowViewTexture('night') : null
   const blobTex = createContactShadowTexture()
@@ -1015,7 +1016,6 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     obj.matrixAutoUpdate = false
   })
 
-  // ---------- camera and pointer parallax ----------
   // Extrude the local Bitter Bold outlines in font coordinates (Y up).
   const sign = new THREE.Group()
   const artwork = letters.map(({ x, path }) => `<path transform="translate(${x} 0)" d="${path}"/>`).join('')
@@ -1035,12 +1035,12 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   const center = new THREE.Box3().setFromObject(sign).getCenter(new THREE.Vector3())
   sign.position.set(-center.x, 2.29 - center.y, B + 0.006)
   scene.add(sign)
+  // ---------- camera and pointer parallax ----------
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 60)
   const rest = new THREE.Vector3(0, 1.75, 7.8)
   const lookBase = new THREE.Vector3(0, 1.6, B)
   const look = new THREE.Vector3().copy(lookBase)
   camera.position.copy(rest)
-  if (!reducedMotion) camera.position.set(0, 2.15, 10.2) // centered dolly-in on load
   camera.lookAt(look)
 
   // ---------- post: bloom on light sources, a gentle lens vignette ----------
@@ -1088,6 +1088,8 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   window.addEventListener('blur', resetPointer)
   document.addEventListener('mouseleave', resetPointer)
 
+  let width = 0
+  let height = 0
   const resize = () => {
     const w = container.clientWidth
     const h = container.clientHeight
@@ -1107,15 +1109,18 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
       rest.set(0, 1.9, 6.8)
       lookBase.set(0, 1.85, B)
     } else {
-  let width = 0
-  let height = 0
       camera.fov = 40
       rest.set(0, 1.75, 6.4)
       lookBase.set(0, 1.6, B)
     }
     camera.updateProjectionMatrix()
+    const pixelRatio = Math.min(window.devicePixelRatio, 1.25, Math.sqrt(720000 / (w * h)))
+    renderer.setPixelRatio(pixelRatio)
+    composer.setPixelRatio(pixelRatio)
     renderer.setSize(w, h, false)
     composer.setSize(w, h)
+    // The halo is already blurred, so it needs fewer pixels than the room.
+    bloom.setSize(Math.max(1, Math.round(w * pixelRatio / 2)), Math.max(1, Math.round(h * pixelRatio / 2)))
   }
   const resizeObserver = new ResizeObserver(resize)
   resizeObserver.observe(container)
@@ -1131,13 +1136,8 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   type Look = {
     bg: string; exposure: number; env: number
     hemiSky: string; hemiGround: string; hemi: number
-    const pixelRatio = Math.min(window.devicePixelRatio, 1.25, Math.sqrt(720000 / (w * h)))
-    renderer.setPixelRatio(pixelRatio)
-    composer.setPixelRatio(pixelRatio)
     rectColor: string; rect: number
     sunColor: string; sun: number; sunDir: [number, number, number]
-    // The halo is already blurred, so it needs fewer pixels than the room.
-    bloom.setSize(Math.max(1, Math.round(w * pixelRatio / 2)), Math.max(1, Math.round(h * pixelRatio / 2)))
     lamp: number; lens: number; diffuser: number; inner: number
     bloom: number; vignette: number; dust: number; night: number
   }
@@ -1257,49 +1257,59 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
 
   // Only render while the hero is on screen.
   let visible = true
+  let interactive = false
   let started = false
   let disposed = false
-  const sync = () => renderer.setAnimationLoop(started && visible ? frameLoop : null)
+  const sync = () => renderer.setAnimationLoop(started && interactive && visible ? frameLoop : null)
   const io = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     sync()
   })
   io.observe(container)
 
-  const win = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-    cancelIdleCallback?: (id: number) => void
-  }
-  let idleHandle: number | undefined
-  let idleUsingRic = false
-  const scheduleOppositeWindowWarmup = () => {
-    const warm = () => {
-      if (disposed) return
-      if (!windowTex) ensureDayWindow()
-      if (!windowNightTex) ensureNightWindow()
+  // Submit the actual postprocessing chain once, then wait without blocking the
+  // main thread until the GPU has finished it. Keep this frame behind the door.
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  let fence: WebGLSync | null = null
+  let warmupFrame = 0
+  const checkFirstFrame = () => {
+    if (disposed) return
+    const status = fence ? gl.clientWaitSync(fence, 0, 0) : gl.ALREADY_SIGNALED
+    if (status === gl.TIMEOUT_EXPIRED) {
+      warmupFrame = requestAnimationFrame(checkFirstFrame)
+      return
     }
-    if (win.requestIdleCallback) {
-      idleUsingRic = true
-      idleHandle = win.requestIdleCallback(warm, { timeout: 2500 })
-    } else {
-      idleUsingRic = false
-      idleHandle = window.setTimeout(warm, 1200)
+    if (fence) gl.deleteSync(fence)
+    fence = null
+    if (status === gl.WAIT_FAILED || gl.isContextLost()) {
+      onError?.()
+      return
     }
+    started = true
+    onReady?.()
+    sync()
   }
 
-  renderer
-    .compileAsync(scene, camera)
-    .catch(() => undefined)
-    .then(() => {
-      if (disposed) return
-      started = true
-      frameLoop()
-      sync()
-      onReady?.()
-      scheduleOppositeWindowWarmup()
-    })
+  // Compile the same linear-color variants that RenderPass uses for the room.
+  // Compiling against the screen instead would compile a second set on first draw.
+  renderer.setRenderTarget(composer.readBuffer)
+  const compiled = renderer.compileAsync(scene, camera)
+  renderer.setRenderTarget(null)
+  compiled.then(() => {
+    if (disposed) return
+    camera.position.copy(rest)
+    look.copy(lookBase)
+    frameLoop()
+    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+    warmupFrame = requestAnimationFrame(checkFirstFrame)
+  }).catch(() => { if (!disposed) onError?.() })
 
   return {
+    startInteraction() {
+      interactive = true
+      sync()
+    },
     setTheme(mode: ThemeMode) {
       if (mode === 'dark') ensureNightWindow()
       else ensureDayWindow()
@@ -1307,11 +1317,8 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     },
     dispose() {
       disposed = true
-      if (idleHandle !== undefined) {
-        if (idleUsingRic) win.cancelIdleCallback?.(idleHandle)
-        else window.clearTimeout(idleHandle)
-        idleHandle = undefined
-      }
+      cancelAnimationFrame(warmupFrame)
+      if (fence) gl.deleteSync(fence)
       renderer.setAnimationLoop(null)
       io.disconnect()
       resizeObserver.disconnect()
