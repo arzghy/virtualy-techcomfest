@@ -21,6 +21,8 @@ Sebelum memulai penulisan kode apa pun (**sebelum Fase 0**), AI Coding Agent **W
 
 ## 1. Identitas Brand, Visual & Design System **Virtualy**
 
+Untuk setiap iterasi desain landing Virtualy, gunakan [Unslop](https://github.com/heydamir/unslop) dan [Taste Skill](https://github.com/Leonxlnx/taste-skill) untuk komposisi, hierarki, dan copy. Gunakan [Floating UI](https://github.com/floating-ui/floating-ui) sebagai acuan posisi dan interaksi tooltip atau popover yang menempel pada produk. Pada landing, gunakan Poppins untuk teks antarmuka dan Bitter untuk logo Virtualy.
+
 ### A. Nama Aplikasi
 - **Nama Resmi:** **Virtualy**
 - **Konsep:** Platform O2O (*Online-to-Offline*) UMKM Fashion berbasis **Toko Virtual 3D Interaktif**, **Peta Spasial (Mapbox)**, **Live AR Virtual Fitting Room**, **Pembayaran Midtrans + Voucher Tukar di Toko**, dan **Asisten AI Function Calling (Virty)**.
