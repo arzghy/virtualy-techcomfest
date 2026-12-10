@@ -70,14 +70,27 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
-    setStores(loadStores());
+    let active = true;
+    const reload = () => {
+      loadStores()
+        .then((next) => {
+          if (active) setStores(next);
+        })
+        .catch((reason: unknown) => {
+          if (active) setNotice(reason instanceof Error ? reason.message : "Daftar toko gagal dimuat");
+        });
+    };
+    reload();
     // Toko dan produk bisa berubah di tab butik; muat ulang saat kembali.
     const refresh = () => {
-      setStores(loadStores());
+      reload();
       setMetaVersion((value) => value + 1);
     };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+    };
   }, []);
 
   const meta = useMemo(() => {
@@ -486,7 +499,7 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
         onClose={closeCreate}
         onCreated={(store) => {
           setCreating(false);
-          setStores(loadStores());
+          setStores((current) => [...current.filter((item) => item.id !== store.id), store]);
           setNotice(`${store.name} sudah tampil di peta`);
           window.setTimeout(() => {
             setSelectedId(store.id);

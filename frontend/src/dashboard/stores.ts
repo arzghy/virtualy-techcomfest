@@ -4,13 +4,16 @@ import {
   type BoutiqueProduct,
   type GarmentCategoryId,
 } from "@/store3d/catalog";
+import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { createSampleAppearance } from "@/store3d/sample-products";
 import { loadStoredProducts, writeStoredProducts } from "@/store3d/storage";
 import { toGeoPoint, type GeoPoint, type LngLat } from "./spatial";
 
 /**
- * Prototipe frontend-only: struktur objek sengaja identik dengan tabel `stores` dan
- * `store_reviews` di supabase/migrations/0001_initial.sql agar mudah dipindah ke PostGIS.
+ * Struktur objek identik dengan respons Go API (`/api/v1/stores`) dan tabel `stores` /
+ * `store_reviews` di supabase/migrations. Bila `NEXT_PUBLIC_API_URL` diisi, data dibaca dan
+ * ditulis lewat API; tanpa itu dashboard memakai prototipe localStorage di browser.
  */
 export interface StoreReview {
   id: string;
@@ -311,7 +314,7 @@ function seedStores(): StoreRecord[] {
   });
 }
 
-export function loadStores(): StoreRecord[] {
+function loadLocalStores(): StoreRecord[] {
   if (typeof window === "undefined") return [];
   const stores = readStores();
   try {
@@ -339,12 +342,7 @@ export function storeSlug(name: string): string {
   return slug || "toko";
 }
 
-export function getStoreBySlug(slug: string): StoreRecord | null {
-  const target = slug.toLowerCase();
-  return loadStores().find((store) => storeSlug(store.name) === target) ?? null;
-}
-
-export function createStore(input: NewStoreInput): StoreRecord {
+function createLocalStore(input: NewStoreInput): StoreRecord {
   const stores = readStores();
   const store: StoreRecord = {
     id: createId(),
@@ -365,10 +363,14 @@ export function createStore(input: NewStoreInput): StoreRecord {
   return store;
 }
 
-export function addReview(
-  storeId: string,
-  review: { userId: string; authorName: string; rating: number; comment: string },
-): StoreRecord {
+export interface NewReviewInput {
+  userId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+}
+
+function addLocalReview(storeId: string, review: NewReviewInput): StoreRecord {
   const stores = readStores();
   const index = stores.findIndex((store) => store.id === storeId);
   if (index === -1) throw new Error("Toko tidak ditemukan.");
@@ -397,6 +399,122 @@ export function addReview(
   next[index] = updated;
   writeStores(next);
   return updated;
+}
+
+// Go API ---------------------------------------------------------------------------
+
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
+
+/** `true` bila dashboard memakai Go API; `false` berarti prototipe localStorage. */
+export function isStoreApiEnabled(): boolean {
+  return API_URL !== "";
+}
+
+class StoreApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "StoreApiError";
+  }
+}
+
+async function accessToken(): Promise<string> {
+  if (hasSupabaseConfig()) {
+    try {
+      const { data } = await createClient().auth.getSession();
+      if (data.session?.access_token) return data.session.access_token;
+    } catch {
+      // Ditangani di bawah sebagai sesi yang tidak tersedia.
+    }
+  }
+  throw new StoreApiError("Sesi masuk tidak ditemukan. Masuk ulang lalu coba lagi.", 401);
+}
+
+async function apiRequest(path: string, init: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<unknown> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  if (init.auth) headers.Authorization = `Bearer ${await accessToken()}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/v1${path}`, {
+      method: init.method ?? "GET",
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new StoreApiError("Server Virtualy tidak dapat dihubungi. Periksa koneksi lalu coba lagi.", 0);
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const apiMessage =
+      isRecord(payload) && isRecord(payload.error) && typeof payload.error.message === "string"
+        ? payload.error.message
+        : null;
+    throw new StoreApiError(apiMessage ?? `Permintaan gagal (HTTP ${response.status}).`, response.status);
+  }
+  return payload;
+}
+
+function storeFromPayload(payload: unknown): StoreRecord {
+  const store = isRecord(payload) ? parseStore(payload.store) : null;
+  if (!store) throw new StoreApiError("Respons server tidak sesuai format toko.", 502);
+  return store;
+}
+
+/** Semua toko aktif. Dengan API, urutannya sama seperti prototipe: yang terlama lebih dulu. */
+export async function loadStores(): Promise<StoreRecord[]> {
+  if (!isStoreApiEnabled()) return loadLocalStores();
+  const payload = await apiRequest("/stores");
+  const raw = isRecord(payload) && Array.isArray(payload.stores) ? payload.stores : [];
+  return raw.map(parseStore).filter((store): store is StoreRecord => store !== null);
+}
+
+export async function getStoreBySlug(slug: string): Promise<StoreRecord | null> {
+  const target = slug.toLowerCase();
+  const stores = await loadStores();
+  return stores.find((store) => storeSlug(store.name) === target) ?? null;
+}
+
+export async function getStore(id: string): Promise<StoreRecord | null> {
+  if (!isStoreApiEnabled()) return loadLocalStores().find((store) => store.id === id) ?? null;
+  try {
+    return storeFromPayload(await apiRequest(`/stores/${encodeURIComponent(id)}`));
+  } catch (error) {
+    if (error instanceof StoreApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/** Dengan API, pemilik toko diambil server dari JWT Supabase, bukan dari `input.ownerId`. */
+export async function createStore(input: NewStoreInput): Promise<StoreRecord> {
+  if (!isStoreApiEnabled()) return createLocalStore(input);
+  const payload = await apiRequest("/stores", {
+    method: "POST",
+    auth: true,
+    body: {
+      name: input.name.trim(),
+      address: input.address.trim(),
+      image_url: input.imageUrl,
+      location: toGeoPoint(input.position),
+    },
+  });
+  return storeFromPayload(payload);
+}
+
+/** Mengembalikan toko dengan rating dan daftar ulasan terbaru. */
+export async function addReview(storeId: string, review: NewReviewInput): Promise<StoreRecord> {
+  if (!isStoreApiEnabled()) return addLocalReview(storeId, review);
+  const payload = await apiRequest(`/stores/${encodeURIComponent(storeId)}/reviews`, {
+    method: "POST",
+    auth: true,
+    body: { rating: Math.min(5, Math.max(1, Math.round(review.rating))), comment: review.comment.trim() },
+  });
+  return storeFromPayload(payload);
 }
 
 export function storeCategories(storeId: string): GarmentCategoryId[] {

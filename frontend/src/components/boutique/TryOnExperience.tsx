@@ -68,10 +68,19 @@ export function TryOnExperience({
   const [cartScope, setCartScope] = useState<string | undefined>(storeId);
 
   useEffect(() => {
-    const store = getStoreBySlug(storeSlug);
-    if (!store) return;
-    setVisit({ name: store.name, href: `/simulation/${storeSlug}` });
-    if (!storeId) setCartScope(store.id);
+    let active = true;
+    getStoreBySlug(storeSlug)
+      .then((store) => {
+        if (!active || !store) return;
+        setVisit({ name: store.name, href: `/simulation/${storeSlug}` });
+        if (!storeId) setCartScope(store.id);
+      })
+      .catch(() => {
+        // Tanpa data toko, ruang ganti tetap memakai nama dari URL.
+      });
+    return () => {
+      active = false;
+    };
   }, [storeSlug, storeId]);
 
   useEffect(() => {

@@ -35,6 +35,7 @@ export function ReviewDialog({ store, user, onClose, onSaved }: ReviewDialogProp
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const storeId = store?.id;
   useEffect(() => {
@@ -56,16 +57,21 @@ export function ReviewDialog({ store, user, onClose, onSaved }: ReviewDialogProp
   if (!store) return null;
   const isOwner = store.owner_id === user.id;
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     if (rating < 1) {
       setError("Pilih 1 sampai 5 bintang.");
       return;
     }
+    setSaving(true);
+    setError(null);
     try {
-      onSaved(addReview(store.id, { userId: user.id, authorName: user.name, rating, comment }));
+      onSaved(await addReview(store.id, { userId: user.id, authorName: user.name, rating, comment }));
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -140,7 +146,7 @@ export function ReviewDialog({ store, user, onClose, onSaved }: ReviewDialogProp
             />
             <div className="flex items-center justify-between gap-4">
               <p role="alert" className="text-sm text-danger">{error}</p>
-              <Button type="submit" className="rounded-lg">Kirim ulasan</Button>
+              <Button type="submit" isLoading={saving} className="rounded-lg">Kirim ulasan</Button>
             </div>
           </form>
         )}
