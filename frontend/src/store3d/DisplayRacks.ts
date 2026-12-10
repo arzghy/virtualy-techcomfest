@@ -46,14 +46,14 @@ const RACK_LAYOUT: Record<
   GarmentCategoryId,
   { readonly position: readonly [number, number, number]; readonly rotationY: number }
 > = {
-  kaos_pendek: { position: [-6.1, 0, 3.2], rotationY: Math.PI / 2 },
-  kaos_panjang: { position: [-6.1, 0, 1.1], rotationY: Math.PI / 2 },
-  kemeja_pendek: { position: [-6.1, 0, -1.1], rotationY: Math.PI / 2 },
-  kemeja_panjang: { position: [-6.1, 0, -3.2], rotationY: Math.PI / 2 },
-  jaket: { position: [6.1, 0, -3.2], rotationY: -Math.PI / 2 },
-  celana_panjang: { position: [6.1, 0, -1.1], rotationY: -Math.PI / 2 },
-  rok_panjang: { position: [6.1, 0, 1.1], rotationY: -Math.PI / 2 },
-  rok_pendek: { position: [6.1, 0, 3.2], rotationY: -Math.PI / 2 },
+  kaos_pendek: { position: [-8.1, 0, 4.5], rotationY: Math.PI / 2 },
+  kaos_panjang: { position: [-8.1, 0, 1.5], rotationY: Math.PI / 2 },
+  kemeja_pendek: { position: [-8.1, 0, -1.5], rotationY: Math.PI / 2 },
+  kemeja_panjang: { position: [-8.1, 0, -4.5], rotationY: Math.PI / 2 },
+  jaket: { position: [8.1, 0, -4.5], rotationY: -Math.PI / 2 },
+  celana_panjang: { position: [8.1, 0, -1.5], rotationY: -Math.PI / 2 },
+  rok_panjang: { position: [8.1, 0, 1.5], rotationY: -Math.PI / 2 },
+  rok_pendek: { position: [8.1, 0, 4.5], rotationY: -Math.PI / 2 },
   celana_pendek: { position: [-1.8, 0, -0.8], rotationY: 0 },
   sepatu: { position: [1.8, 0, -0.8], rotationY: 0 },
 };

@@ -8,6 +8,7 @@ import {
 
 export const UPLOADED_PRODUCTS_STORAGE_KEY = "virtualy:simulation:uploaded-products:v1";
 export const STORE_CLEARED_STORAGE_KEY = "virtualy:simulation:store-cleared:v1";
+export const CART_STORAGE_KEY = "virtualy:simulation:cart:v1";
 
 export type StorageWriteResult =
   | { ok: true }
@@ -105,6 +106,34 @@ export function loadStoredProducts(): BoutiqueProduct[] {
     return products;
   } catch {
     return [];
+  }
+}
+
+export function loadStoredCart(): BoutiqueProduct[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.sessionStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((item) => {
+      const product = parseStoredProduct(item);
+      return product ? [product] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function saveStoredCart(products: readonly BoutiqueProduct[]): StorageWriteResult {
+  if (typeof window === "undefined") {
+    return { ok: false, message: "Penyimpanan sesi hanya tersedia di browser." };
+  }
+  try {
+    window.sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(products));
+    return { ok: true };
+  } catch {
+    return { ok: false, message: "Keranjang tidak dapat disimpan untuk dibawa ke ruang coba." };
   }
 }
 

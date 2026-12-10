@@ -3,8 +3,12 @@ import type { ResolvedTheme } from "@/lib/theme";
 import { disposeObject } from "./dispose";
 import { Cashier } from "./Cashier";
 
-export const BOUTIQUE_DIMENSIONS = Object.freeze({ width: 14, depth: 11, height: 4.2 });
-export const PANORAMA_WINDOW = Object.freeze({ width: 11, height: 3.6, z: -5.5 });
+export const BOUTIQUE_DIMENSIONS = Object.freeze({ width: 18, depth: 15, height: 4.2 });
+export const PANORAMA_WINDOW = Object.freeze({ width: 11, height: 3.6, z: -7.5 });
+export const FITTING_ROOM_INTERACTION = Object.freeze({ x: -3.9, z: -4.85, radius: 2.1 });
+
+const LIGHT_X_POSITIONS = [-6, 0, 6] as const;
+const LIGHT_Z_POSITIONS = [-3.8, 2.8] as const;
 
 function canvasTexture(
   width: number,
@@ -103,72 +107,85 @@ export class BoutiqueRoom {
     const iron = new THREE.MeshStandardMaterial({ color: "#242827", roughness: 0.48, metalness: 0.72 });
     const oak = new THREE.MeshStandardMaterial({ color: "#B99B70", roughness: 0.66, metalness: 0.01 });
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), floorMaterial);
+    const { width, depth, height } = BOUTIQUE_DIMENSIONS;
+    const halfWidth = width * 0.5;
+    const halfDepth = depth * 0.5;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), floorMaterial);
     floor.name = "oak-floor";
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.group.add(floor);
 
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), ceilingMaterial);
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), ceilingMaterial);
     ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.y = 4.2;
+    ceiling.position.y = height;
     ceiling.receiveShadow = true;
     this.group.add(ceiling);
 
-    const wallGeometry = new THREE.BoxGeometry(0.18, 4.2, 11);
-    for (const x of [-7.02, 7.02]) {
+    const wallGeometry = new THREE.BoxGeometry(0.18, height, depth);
+    for (const x of [-halfWidth - 0.02, halfWidth + 0.02]) {
       const wall = new THREE.Mesh(wallGeometry, ivory);
-      wall.position.set(x, 2.1, 0);
+      wall.position.set(x, height * 0.5, 0);
       wall.receiveShadow = true;
       this.group.add(wall);
     }
 
-    const entranceWall = new THREE.Mesh(new THREE.BoxGeometry(14, 4.2, 0.16), ivory);
-    entranceWall.position.set(0, 2.1, 5.56);
+    const entranceWall = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.16), ivory);
+    entranceWall.position.set(0, height * 0.5, halfDepth + 0.06);
     entranceWall.receiveShadow = true;
     this.group.add(entranceWall);
 
-    // The rear wall is built around an actual 11 x 3.6 m opening at Z = -5.5.
-    for (const x of [-6.25, 6.25]) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(1.5, 4.2, 0.2), ivory);
-      pier.position.set(x, 2.1, -5.5);
+    // The rear wall is built around an actual 11 x 3.6 m opening at the back of the room.
+    const pierWidth = (width - PANORAMA_WINDOW.width) * 0.5;
+    for (const side of [-1, 1]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(pierWidth, height, 0.2), ivory);
+      pier.position.set(
+        side * (PANORAMA_WINDOW.width + pierWidth) * 0.5,
+        height * 0.5,
+        PANORAMA_WINDOW.z,
+      );
       pier.receiveShadow = true;
       this.group.add(pier);
     }
-    const sillWall = new THREE.Mesh(new THREE.BoxGeometry(11, 0.3, 0.2), ivory);
-    sillWall.position.set(0, 0.15, -5.5);
+    const sillWall = new THREE.Mesh(new THREE.BoxGeometry(PANORAMA_WINDOW.width, 0.3, 0.2), ivory);
+    sillWall.position.set(0, 0.15, PANORAMA_WINDOW.z);
     this.group.add(sillWall);
-    const header = new THREE.Mesh(new THREE.BoxGeometry(11, 0.3, 0.2), ivory);
-    header.position.set(0, 4.05, -5.5);
+    const header = new THREE.Mesh(new THREE.BoxGeometry(PANORAMA_WINDOW.width, 0.3, 0.2), ivory);
+    header.position.set(0, height - 0.15, PANORAMA_WINDOW.z);
     this.group.add(header);
 
-    const glassMaterial = new THREE.MeshPhysicalMaterial({
+    const glassMaterial = new THREE.MeshStandardMaterial({
       color: "#D9F0F2",
       roughness: 0.08,
       metalness: 0,
-      transmission: 0.72,
-      thickness: 0.025,
-      ior: 1.45,
       transparent: true,
       opacity: 0.18,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
     });
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(11, 3.6), glassMaterial);
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(PANORAMA_WINDOW.width, PANORAMA_WINDOW.height),
+      glassMaterial,
+    );
     glass.name = "panorama-window-11x3.6";
-    glass.position.set(0, 2.1, -5.51);
+    glass.position.set(0, height * 0.5, PANORAMA_WINDOW.z - 0.01);
     this.group.add(glass);
 
-    const horizontalFrame = new THREE.BoxGeometry(11.12, 0.055, 0.09);
+    const horizontalFrame = new THREE.BoxGeometry(PANORAMA_WINDOW.width + 0.12, 0.055, 0.09);
     for (const y of [0.3, 3.9]) {
       const frame = new THREE.Mesh(horizontalFrame, iron);
-      frame.position.set(0, y, -5.46);
+      frame.position.set(0, y, PANORAMA_WINDOW.z + 0.04);
       frame.castShadow = true;
       this.group.add(frame);
     }
     for (let index = 0; index <= 4; index += 1) {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(0.055, 3.65, 0.09), iron);
-      frame.position.set(-5.5 + index * 2.75, 2.1, -5.46);
+      frame.position.set(
+        -PANORAMA_WINDOW.width * 0.5 + index * (PANORAMA_WINDOW.width / 4),
+        height * 0.5,
+        PANORAMA_WINDOW.z + 0.04,
+      );
       frame.castShadow = true;
       this.group.add(frame);
     }
@@ -189,11 +206,11 @@ export class BoutiqueRoom {
 
     this.addTrackLighting(iron);
     this.addCashierDesk(oak, iron);
-    this.cashier = new Cashier(new THREE.Vector3(4.85, 0, 4.9));
+    this.cashier = new Cashier(new THREE.Vector3(6.85, 0, 6.9));
     this.group.add(this.cashier.group);
     this.collisionObjects.push(this.cashier.group);
     this.addFittingRooms(oak, iron);
-    this.addIndoorPlant(new THREE.Vector3(-6.25, 0, -4.65), oak);
+    this.addIndoorPlant(new THREE.Vector3(-8.25, 0, -6.65), oak);
 
     this.hemisphere = new THREE.HemisphereLight("#D8EEFF", "#8D775B", 1.35);
     this.scene.add(this.hemisphere);
@@ -214,9 +231,9 @@ export class BoutiqueRoom {
     this.sun.shadow.normalBias = 0.025;
     this.scene.add(this.sun, this.sun.target);
 
-    for (const x of [-4.8, 0, 4.8]) {
-      for (const z of [-2.4, 1.7]) {
-        const spot = new THREE.SpotLight("#FFE5BC", 22, 8, 0.55, 0.78, 2);
+    for (const x of LIGHT_X_POSITIONS) {
+      for (const z of LIGHT_Z_POSITIONS) {
+        const spot = new THREE.SpotLight("#FFE5BC", 22, 10, 0.55, 0.78, 2);
         spot.position.set(x, 3.92, z);
         spot.target.position.set(x * 0.9, 0.7, z - 0.2);
         this.scene.add(spot, spot.target);
@@ -236,11 +253,11 @@ export class BoutiqueRoom {
     });
     this.emissiveMaterials.push(led);
 
-    for (const x of [-4.8, 0, 4.8]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 8.5), iron);
+    for (const x of LIGHT_X_POSITIONS) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 12.5), iron);
       rail.position.set(x, 4.08, 0);
       this.group.add(rail);
-      for (const z of [-2.4, 1.7]) {
+      for (const z of LIGHT_Z_POSITIONS) {
         const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.2, 16), iron);
         housing.position.set(x, 3.98, z);
         this.group.add(housing);
@@ -255,7 +272,7 @@ export class BoutiqueRoom {
   private addCashierDesk(oak: THREE.Material, iron: THREE.Material): void {
     const desk = new THREE.Group();
     desk.name = "cashier-desk";
-    desk.position.set(4.85, 0, 4.35);
+    desk.position.set(6.85, 0, 6.35);
     const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.92, 0.72), oak);
     body.position.y = 0.46;
     body.castShadow = body.receiveShadow = true;
@@ -271,34 +288,50 @@ export class BoutiqueRoom {
   private addFittingRooms(oak: THREE.Material, iron: THREE.Material): void {
     const fittingRooms = new THREE.Group();
     fittingRooms.name = "two-booth-fitting-room";
-    fittingRooms.position.set(-3.9, 0, -4.55);
+    fittingRooms.position.set(-3.9, 0, -6.55);
 
-    const wallMaterial = new THREE.MeshStandardMaterial({ color: "#DDD5C9", roughness: 0.88 });
+    const wallMaterial = new THREE.MeshStandardMaterial({ color: "#E7E0D5", roughness: 0.82 });
     const curtainMaterial = new THREE.MeshStandardMaterial({
-      color: "#91A7BB",
-      roughness: 0.96,
+      color: "#718DA6",
+      roughness: 0.94,
+      metalness: 0.01,
       side: THREE.DoubleSide,
     });
     const cushionMaterial = new THREE.MeshStandardMaterial({ color: "#1D3557", roughness: 0.9 });
+    const lightMaterial = new THREE.MeshStandardMaterial({
+      color: "#FFF1D6",
+      emissive: "#FFD99A",
+      emissiveIntensity: 1.4,
+      roughness: 0.4,
+    });
+    this.emissiveMaterials.push(lightMaterial);
 
-    // Each wall is a separate collider so both entrances remain open.
-    const sideWallGeometry = new THREE.BoxGeometry(0.08, 2.35, 1.5);
+    const sideWallGeometry = new THREE.BoxGeometry(0.1, 2.45, 1.5);
     for (const x of [-1.4, 0, 1.4]) {
       const wall = new THREE.Mesh(sideWallGeometry, wallMaterial);
-      wall.position.set(x, 1.175, 0);
+      wall.position.set(x, 1.225, 0);
       wall.castShadow = wall.receiveShadow = true;
       fittingRooms.add(wall);
       this.collisionObjects.push(wall);
+
+      const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(0.13, 2.45, 0.1), oak);
+      frontTrim.position.set(x, 1.225, 0.77);
+      frontTrim.castShadow = true;
+      fittingRooms.add(frontTrim);
     }
 
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(2.88, 2.35, 0.08), oak);
-    backWall.position.set(0, 1.175, -0.75);
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.45, 0.1), wallMaterial);
+    backWall.position.set(0, 1.225, -0.75);
     backWall.castShadow = backWall.receiveShadow = true;
     fittingRooms.add(backWall);
     this.collisionObjects.push(backWall);
 
-    const header = new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.28, 0.1), oak);
-    header.position.set(0, 2.21, 0.75);
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(3.02, 0.12, 1.66), oak);
+    cornice.position.set(0, 2.49, 0);
+    cornice.castShadow = true;
+    fittingRooms.add(cornice);
+    const header = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.3, 0.12), oak);
+    header.position.set(0, 2.29, 0.78);
     header.castShadow = true;
     fittingRooms.add(header);
 
@@ -309,57 +342,75 @@ export class BoutiqueRoom {
     if (!labelContext) throw new Error("Canvas 2D tidak tersedia untuk label fitting room.");
     labelContext.fillStyle = "#1D3557";
     labelContext.fillRect(0, 0, labelCanvas.width, labelCanvas.height);
+    labelContext.strokeStyle = "#8FCDF3";
+    labelContext.lineWidth = 5;
+    labelContext.strokeRect(14, 14, 996, 164);
     labelContext.fillStyle = "#FFFFFF";
     labelContext.font = "600 72px Poppins, sans-serif";
     labelContext.textAlign = "center";
     labelContext.textBaseline = "middle";
-    labelContext.fillText("FITTING ROOM", 512, 96, 920);
+    labelContext.fillText("RUANG COBA", 512, 96, 900);
     const labelTexture = new THREE.CanvasTexture(labelCanvas);
     labelTexture.colorSpace = THREE.SRGBColorSpace;
     labelTexture.anisotropy = 4;
     const label = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.8, 0.24),
+      new THREE.PlaneGeometry(1.75, 0.24),
       new THREE.MeshBasicMaterial({ map: labelTexture }),
     );
-    label.position.set(0, 2.21, 0.806);
+    label.position.set(0, 2.29, 0.845);
     fittingRooms.add(label);
 
-    const curtainGeometry = new THREE.PlaneGeometry(0.42, 1.82, 12, 16);
+    const curtainGeometry = new THREE.PlaneGeometry(1.31, 1.96, 32, 20);
     const curtainPositions = curtainGeometry.attributes.position;
     for (let index = 0; index < curtainPositions.count; index += 1) {
       const x = curtainPositions.getX(index);
-      const fold = ((x / 0.42) + 0.5) * Math.PI * 8;
-      curtainPositions.setZ(index, Math.sin(fold) * 0.024);
+      const y = curtainPositions.getY(index);
+      const fold = ((x / 1.31) + 0.5) * Math.PI * 12;
+      const depth = 0.032 + (0.98 - y) * 0.004;
+      curtainPositions.setZ(index, Math.sin(fold) * depth);
     }
     curtainGeometry.computeVertexNormals();
+    const ringGeometry = new THREE.TorusGeometry(0.034, 0.006, 6, 12);
 
     for (const side of [-1, 1]) {
       const boothCenter = side * 0.7;
-      const curtainRod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.28, 10), iron);
+      const curtainRod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.34, 12), iron);
       curtainRod.rotation.z = Math.PI / 2;
-      curtainRod.position.set(boothCenter, 2.045, 0.775);
+      curtainRod.position.set(boothCenter, 2.105, 0.79);
       fittingRooms.add(curtainRod);
+
+      for (let ringIndex = 0; ringIndex < 9; ringIndex += 1) {
+        const ring = new THREE.Mesh(ringGeometry, iron);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.set(boothCenter - 0.6 + ringIndex * 0.15, 2.09, 0.79);
+        fittingRooms.add(ring);
+      }
 
       const curtain = new THREE.Mesh(curtainGeometry, curtainMaterial);
       curtain.name = side < 0 ? "fitting-room-curtain-1" : "fitting-room-curtain-2";
-      curtain.position.set(side * 1.14, 1.11, 0.775);
+      curtain.position.set(boothCenter, 1.085, 0.795);
       curtain.castShadow = curtain.receiveShadow = true;
       fittingRooms.add(curtain);
+      this.collisionObjects.push(curtain);
+
+      const downlight = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.025, 0.055), lightMaterial);
+      downlight.position.set(boothCenter, 2.115, 0.71);
+      fittingRooms.add(downlight);
 
       const bench = new THREE.Group();
       bench.name = side < 0 ? "fitting-room-bench-1" : "fitting-room-bench-2";
       bench.position.set(boothCenter, 0, -0.47);
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.34), oak);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.09, 0.38), oak);
       seat.position.y = 0.43;
       seat.castShadow = seat.receiveShadow = true;
       bench.add(seat);
-      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.3), cushionMaterial);
-      cushion.position.y = 0.495;
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 0.34), cushionMaterial);
+      cushion.position.y = 0.505;
       cushion.castShadow = true;
       bench.add(cushion);
-      for (const legX of [-0.27, 0.27]) {
-        for (const legZ of [-0.11, 0.11]) {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.39, 0.055), iron);
+      for (const legX of [-0.31, 0.31]) {
+        for (const legZ of [-0.13, 0.13]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.39, 0.05), iron);
           leg.position.set(legX, 0.195, legZ);
           leg.castShadow = true;
           bench.add(leg);
@@ -368,6 +419,15 @@ export class BoutiqueRoom {
       fittingRooms.add(bench);
       this.collisionObjects.push(bench);
     }
+
+    const rug = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.25, 0.82),
+      new THREE.MeshStandardMaterial({ color: "#C8D7DD", map: createWeaveTexture(), roughness: 1 }),
+    );
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0, 0.014, 1.23);
+    rug.receiveShadow = true;
+    fittingRooms.add(rug);
 
     this.group.add(fittingRooms);
   }
@@ -416,8 +476,8 @@ export class BoutiqueRoom {
     this.hemisphere.intensity = night ? 1.05 : 1.35;
     this.ambient.intensity = night ? 0.52 : 0.25;
     this.spots.forEach((spot, index) => {
-      const x = [-4.8, 0, 4.8][Math.floor(index / 2)];
-      const z = [-2.4, 1.7][index % 2];
+      const x = LIGHT_X_POSITIONS[Math.floor(index / 2)];
+      const z = LIGHT_Z_POSITIONS[index % 2];
       spot.position.set(x, 3.92, z);
       if (night) {
         spot.target.position.set(x * 1.12, 1.05, z + (z < 0 ? -0.35 : 0.35));
@@ -426,7 +486,7 @@ export class BoutiqueRoom {
       }
       spot.color.set(night ? "#FFF1DC" : "#FFE5BC");
       spot.intensity = night ? 190 : 22;
-      spot.distance = night ? 11 : 8;
+      spot.distance = night ? 14 : 10;
       spot.angle = night ? 0.86 : 0.55;
       spot.penumbra = night ? 0.75 : 0.78;
       spot.target.updateMatrixWorld();
