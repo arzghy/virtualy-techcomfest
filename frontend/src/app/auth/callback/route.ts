@@ -1,10 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import { relativeRedirect } from "@/lib/relative-redirect";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const providerError = searchParams.get("error");
 
@@ -18,12 +19,12 @@ export async function GET(request: NextRequest) {
           data: { user },
         } = await supabase.auth.getUser();
 
-        if (user) return NextResponse.redirect(`${origin}/dashboard`);
+        if (user) return relativeRedirect("/dashboard");
       }
     } catch {
       // The user receives a retryable state instead of a raw OAuth exception.
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=callback`);
+  return relativeRedirect("/login?error=callback");
 }

@@ -9,6 +9,7 @@ import { BoutiqueEngine } from "@/store3d/BoutiqueEngine";
 import { MAX_PRODUCTS_PER_CATEGORY } from "@/store3d/DisplayRacks";
 import {
   CATEGORY_BY_ID,
+  finalPrice,
   formatRupiah,
   type AssetLoadReport,
   type BoutiqueProduct,
@@ -25,6 +26,15 @@ import {
   setStoreCleared,
 } from "@/store3d/storage";
 import { ProductStudio } from "./ProductStudio";
+
+function storeSlug(name: string): string {
+  const slug = name
+    .toLocaleLowerCase("id-ID")
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "toko";
+}
 
 function mergeReports(reports: readonly AssetLoadReport[]): AssetLoadReport {
   const seen = new Set<string>();
@@ -88,8 +98,8 @@ export function BoutiqueExperience({
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    setCartItems(loadStoredCart());
-  }, []);
+    setCartItems(loadStoredCart(storeId));
+  }, [storeId]);
 
   useEffect(() => {
     lookLockedRef.current = lookLocked;
@@ -279,33 +289,37 @@ export function BoutiqueExperience({
       engine.addProductToCart(selected.id);
       const nextCart = [...cartItems, selected];
       setCartItems(nextCart);
-      const saved = saveStoredCart(nextCart);
+      const saved = saveStoredCart(nextCart, storeId);
       setError(saved.ok ? null : saved.message);
       setNotice(`${selected.name} telah ditambahkan ke keranjang.`);
       closeProductCard();
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
-  }, [cartItems, selected, closeProductCard]);
+  }, [cartItems, selected, closeProductCard, storeId]);
 
   const removeFromCart = useCallback((productId: string) => {
     const nextCart = cartItems.filter((item) => item.id !== productId);
     if (nextCart.length === cartItems.length) return;
     setCartItems(nextCart);
-    const saved = saveStoredCart(nextCart);
+    const saved = saveStoredCart(nextCart, storeId);
     setError(saved.ok ? null : saved.message);
     engineRef.current?.syncCart(nextCart);
     setNotice("Produk dihapus dari keranjang.");
-  }, [cartItems]);
+  }, [cartItems, storeId]);
 
   const enterFittingRoom = useCallback(() => {
-    const saved = saveStoredCart(cartItems);
+    const saved = saveStoredCart(cartItems, storeId);
     if (!saved.ok) {
       setError(saved.message);
       return;
     }
+    if (store) {
+      router.push(`/simulation/${storeSlug(store.name)}/tryon?toko=${encodeURIComponent(store.id)}`);
+      return;
+    }
     router.push("/simulation/butik-danau/tryon");
-  }, [cartItems, router]);
+  }, [cartItems, router, store, storeId]);
 
   const cartGroups = Array.from(
     cartItems
@@ -478,7 +492,7 @@ export function BoutiqueExperience({
                       </div>
                       <div>
                         <dt>Harga</dt>
-                        <dd>{formatRupiah(product.price)}</dd>
+                        <dd>{formatRupiah(finalPrice(product))}</dd>
                       </div>
                     </dl>
                   </div>
@@ -544,8 +558,18 @@ export function BoutiqueExperience({
           </button>
           <p className="product-card__category">Unit {CATEGORY_BY_ID[selected.category].unit} · {CATEGORY_BY_ID[selected.category].label}</p>
           <h2>{selected.name}</h2>
-          <p className="product-card__price">{formatRupiah(selected.price)}</p>
-          <p className="product-card__meta">{selected.sizes} · stok {selected.stock}</p>
+          <p className="product-card__price">
+            {selected.discountPercent ? (
+              <>
+                <strong>{formatRupiah(finalPrice(selected))}</strong>
+                <s>{formatRupiah(selected.price)}</s>
+                <span className="product-card__discount">-{selected.discountPercent}%</span>
+              </>
+            ) : (
+              <strong>{formatRupiah(selected.price)}</strong>
+            )}
+          </p>
+          <p className="product-card__meta">{selected.colorName ? `${selected.colorName} · ` : ""}{selected.sizes} · stok {selected.stock}</p>
           <div className="product-card__swatches" aria-label="Warna produk">
             <span style={{ backgroundColor: selected.appearance.primaryColor }} title={selected.appearance.primaryColor} />
             <span style={{ backgroundColor: selected.appearance.secondaryColor }} title={selected.appearance.secondaryColor} />

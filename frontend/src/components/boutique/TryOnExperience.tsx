@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { CATEGORY_BY_ID, formatRupiah, type BoutiqueProduct } from "@/store3d/catalog";
+import { CATEGORY_BY_ID, finalPrice, formatRupiah, type BoutiqueProduct } from "@/store3d/catalog";
 import { loadStoredCart } from "@/store3d/storage";
 import { SLOT_LABEL, TRY_ON_SLOTS, slotForCategory, type TryOnSlot } from "@/fitting/TryOnEngine";
 
@@ -37,7 +37,8 @@ function garmentReference(product: BoutiqueProduct): string | null {
   return canvas.toDataURL("image/png");
 }
 
-export function TryOnExperience({ storeName }: { storeName: string }) {
+export function TryOnExperience({ storeName, storeId }: { storeName: string; storeId?: string }) {
+  const storeHref = storeId ? `/simulation?toko=${encodeURIComponent(storeId)}` : "/simulation";
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraRequestRef = useRef(0);
@@ -55,7 +56,7 @@ export function TryOnExperience({ storeName }: { storeName: string }) {
   const [hdResult, setHdResult] = useState<string | null>(null);
 
   useEffect(() => {
-    const items = loadStoredCart();
+    const items = loadStoredCart(storeId);
     setCartItems(items);
     let cancelled = false;
     fetch("/api/tryon-photo")
@@ -69,7 +70,7 @@ export function TryOnExperience({ storeName }: { storeName: string }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [storeId]);
 
   useEffect(() => {
     return () => {
@@ -273,7 +274,7 @@ export function TryOnExperience({ storeName }: { storeName: string }) {
     <main className="tryon-shell">
       <header className="tryon-header">
         <div className="tryon-heading">
-          <Link className="tryon-back" href="/simulation" aria-label="Kembali ke simulasi toko">
+          <Link className="tryon-back" href={storeHref} aria-label="Kembali ke toko">
             <ArrowLeft aria-hidden="true" />
           </Link>
           <div>
@@ -299,7 +300,7 @@ export function TryOnExperience({ storeName }: { storeName: string }) {
               <ShoppingBasket aria-hidden="true" />
               <h3>Keranjang masih kosong</h3>
               <p>Kembali ke toko dan masukkan pakaian ke keranjang sebelum mencobanya.</p>
-              <Link href="/simulation">Ambil pakaian di toko</Link>
+              <Link href={storeHref}>Ambil pakaian di toko</Link>
             </div>
           ) : (
             <>
@@ -324,7 +325,7 @@ export function TryOnExperience({ storeName }: { storeName: string }) {
                         <span className="tryon-product__description">
                           <strong>{product.name}</strong>
                           <small>{SLOT_LABEL[slot]} · {CATEGORY_BY_ID[product.category].shortLabel} · {product.sizes}</small>
-                          <span>{formatRupiah(product.price)}</span>
+                          <span>{formatRupiah(finalPrice(product))}</span>
                         </span>
                         <span className="tryon-product__quantity">×{quantity}</span>
                         <span className={`tryon-product__wear${isWorn ? " is-worn" : ""}`}>

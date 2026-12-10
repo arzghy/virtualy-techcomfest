@@ -10,6 +10,11 @@ export const UPLOADED_PRODUCTS_STORAGE_KEY = "virtualy:simulation:uploaded-produ
 export const STORE_CLEARED_STORAGE_KEY = "virtualy:simulation:store-cleared:v1";
 export const CART_STORAGE_KEY = "virtualy:simulation:cart:v1";
 
+/** Keranjang tiap toko terpisah agar barang toko lain tidak ikut dibawa ke ruang coba. */
+function cartKey(scope?: string): string {
+  return scope ? `virtualy:store:${scope}:cart:v1` : CART_STORAGE_KEY;
+}
+
 /** Produk milik toko dari dashboard disimpan per `store_id`; tanpa scope memakai simulasi lama. */
 function productsKey(scope?: string): string {
   return scope ? `virtualy:store:${scope}:products:v1` : UPLOADED_PRODUCTS_STORAGE_KEY;
@@ -88,6 +93,11 @@ function parseStoredProduct(value: unknown): BoutiqueProduct | null {
     price: value.price,
     stock: value.stock,
     sizes: value.sizes,
+    discountPercent:
+      typeof value.discountPercent === "number" && Number.isFinite(value.discountPercent)
+        ? Math.min(99, Math.max(0, value.discountPercent))
+        : undefined,
+    colorName: typeof value.colorName === "string" && value.colorName.trim() ? value.colorName.trim() : undefined,
     appearance,
     isSample: false,
   };
@@ -114,10 +124,10 @@ export function loadStoredProducts(scope?: string): BoutiqueProduct[] {
   }
 }
 
-export function loadStoredCart(): BoutiqueProduct[] {
+export function loadStoredCart(scope?: string): BoutiqueProduct[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.sessionStorage.getItem(CART_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(cartKey(scope));
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -130,12 +140,12 @@ export function loadStoredCart(): BoutiqueProduct[] {
   }
 }
 
-export function saveStoredCart(products: readonly BoutiqueProduct[]): StorageWriteResult {
+export function saveStoredCart(products: readonly BoutiqueProduct[], scope?: string): StorageWriteResult {
   if (typeof window === "undefined") {
     return { ok: false, message: "Penyimpanan sesi hanya tersedia di browser." };
   }
   try {
-    window.sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(products));
+    window.sessionStorage.setItem(cartKey(scope), JSON.stringify(products));
     return { ok: true };
   } catch {
     return { ok: false, message: "Keranjang tidak dapat disimpan untuk dibawa ke ruang coba." };

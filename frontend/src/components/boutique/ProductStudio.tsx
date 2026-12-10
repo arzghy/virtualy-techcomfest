@@ -11,6 +11,9 @@ import {
 import {
   CATEGORY_BY_ID,
   GARMENT_CATEGORIES,
+  describeColor,
+  finalPrice,
+  formatRupiah,
   type BoutiqueProduct,
   type GarmentAppearance,
   type GarmentCategoryId,
@@ -32,6 +35,10 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
   const [price, setPrice] = useState("250000");
   const [stock, setStock] = useState("1");
   const [sizes, setSizes] = useState("S, M, L");
+  const [discount, setDiscount] = useState("0");
+  const [colorName, setColorName] = useState("");
+  const [colorNameEdited, setColorNameEdited] = useState(false);
+  const [colorOverride, setColorOverride] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<GarmentExtractionMode>("auto");
   const [patternRepeat, setPatternRepeat] = useState(2);
@@ -81,6 +88,12 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
     };
   }, [file, mode]);
 
+  // Warna terisi otomatis dari foto; koreksi manual pengguna tidak ditimpa.
+  useEffect(() => {
+    setColorOverride(null);
+    if (extraction && !colorNameEdited) setColorName(describeColor(extraction.primaryColor));
+  }, [extraction, colorNameEdited]);
+
   const appearance = useMemo<GarmentAppearance>(() => {
     const definition = CATEGORY_BY_ID[category];
     if (!extraction) {
@@ -93,13 +106,13 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
       };
     }
     return {
-      primaryColor: extraction.primaryColor,
+      primaryColor: colorOverride ?? extraction.primaryColor,
       secondaryColor: extraction.secondaryColor,
       textureMode: extraction.textureMode,
       patternTexture: extraction.patternTexture,
       patternRepeat,
     };
-  }, [category, extraction, patternRepeat]);
+  }, [category, extraction, patternRepeat, colorOverride]);
 
   if (!open) return null;
 
@@ -118,8 +131,13 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
     }
     const numericPrice = Number(price);
     const numericStock = Number(stock);
+    const numericDiscount = Number(discount || "0");
     if (!Number.isFinite(numericPrice) || numericPrice < 0 || !Number.isInteger(numericStock) || numericStock < 0) {
       setError("Harga dan stok harus berupa angka yang valid.");
+      return;
+    }
+    if (!Number.isFinite(numericDiscount) || numericDiscount < 0 || numericDiscount > 99) {
+      setError("Diskon harus antara 0 dan 99 persen.");
       return;
     }
     setSaving(true);
@@ -130,11 +148,16 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
         price: numericPrice,
         stock: numericStock,
         sizes: sizes.trim() || "Satu ukuran",
+        discountPercent: numericDiscount,
+        colorName: colorName.trim() || describeColor(appearance.primaryColor),
         appearance,
       });
       setName("");
       setFile(null);
       setExtraction(null);
+      setDiscount("0");
+      setColorName("");
+      setColorNameEdited(false);
       onClose();
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -182,6 +205,56 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
             <label className="field">
               <span>Ukuran</span>
               <input value={sizes} onChange={(event) => setSizes(event.target.value)} maxLength={60} />
+            </label>
+            <label className="field">
+              <span>Diskon (%)</span>
+              <input
+                type="number"
+                min="0"
+                max="99"
+                step="1"
+                value={discount}
+                onChange={(event) => setDiscount(event.target.value)}
+              />
+            </label>
+            <div className="field field--full">
+              <span>Harga setelah diskon</span>
+              <p className="studio-final-price">
+                {Number(discount) > 0 && Number(price) > 0 ? (
+                  <>
+                    <s>{formatRupiah(Number(price))}</s>
+                    <strong>{formatRupiah(finalPrice({ price: Number(price), discountPercent: Number(discount) }))}</strong>
+                  </>
+                ) : (
+                  <strong>{formatRupiah(Number(price) || 0)}</strong>
+                )}
+              </p>
+            </div>
+            <label className="field">
+              <span>Warna</span>
+              <input
+                value={colorName}
+                onChange={(event) => {
+                  setColorName(event.target.value);
+                  setColorNameEdited(true);
+                }}
+                maxLength={60}
+                placeholder={extraction ? "" : "Terisi otomatis dari foto"}
+              />
+            </label>
+            <label className="field">
+              <span>Koreksi warna</span>
+              <input
+                className="color-input"
+                type="color"
+                value={appearance.primaryColor.slice(0, 7)}
+                disabled={!extraction}
+                onChange={(event) => {
+                  setColorOverride(event.target.value);
+                  if (!colorNameEdited) setColorName(describeColor(event.target.value));
+                }}
+                aria-label="Koreksi warna utama pakaian"
+              />
             </label>
             <label className="upload-field field--full">
               <input
