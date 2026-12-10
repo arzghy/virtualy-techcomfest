@@ -1,15 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Armchair, ArrowLeft, Box, DoorOpen, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
-import { Logo } from "@/components/logo";
+import { ArrowLeft, DoorOpen, MapPin, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BoutiqueEngine } from "@/store3d/BoutiqueEngine";
 import { MAX_PRODUCTS_PER_CATEGORY } from "@/store3d/DisplayRacks";
 import {
   CATEGORY_BY_ID,
-  GARMENT_CATEGORIES,
   formatRupiah,
   type AssetLoadReport,
   type BoutiqueProduct,
@@ -51,6 +50,11 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
   const router = useRouter();
   const viewportRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<BoutiqueEngine | null>(null);
+  const cartReturnsToLook = useRef(false);
+  const cardReturnsToLook = useRef(false);
+  const lookLockedRef = useRef(false);
+  const cartOpenRef = useRef(false);
+  const studioOpenRef = useRef(false);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const [report, setReport] = useState<AssetLoadReport | null>(null);
@@ -61,13 +65,29 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
   const [cartItems, setCartItems] = useState<BoutiqueProduct[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [fittingRoomNearby, setFittingRoomNearby] = useState(false);
-  const [activeView, setActiveView] = useState<"main" | GarmentCategoryId>("main");
+  const [lookLocked, setLookLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setCartItems(loadStoredCart());
   }, []);
+
+  useEffect(() => {
+    lookLockedRef.current = lookLocked;
+    cartOpenRef.current = cartOpen;
+    studioOpenRef.current = studioOpen;
+  }, [lookLocked, cartOpen, studioOpen]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    engineRef.current?.setOverlayOpen(selected !== null || cartOpen || studioOpen);
+  }, [selected, cartOpen, studioOpen]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -78,10 +98,23 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
       try {
         engine = new BoutiqueEngine(viewport, {
           onProductSelected: (product) => {
-            if (active) setSelected(product);
+            if (!active) return;
+            if (product) {
+              if (lookLockedRef.current) cardReturnsToLook.current = true;
+              setSelected(product);
+              return;
+            }
+            setSelected(null);
+            if (!cardReturnsToLook.current) return;
+            cardReturnsToLook.current = false;
+            if (cartOpenRef.current || studioOpenRef.current) return;
+            engineRef.current?.enterLookMode();
           },
           onFittingRoomNearby: (nearby) => {
             if (active) setFittingRoomNearby(nearby);
+          },
+          onLookModeChange: (locked) => {
+            if (active) setLookLocked(locked);
           },
           onError: (message) => {
             if (active) setError(message);
@@ -158,7 +191,6 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
     setSelected(null);
     setReport({ loaded: 0, failed: [] });
     setProductCount(0);
-    setActiveView("main");
     engine.flyToMain();
     setNotice("Semua produk telah dikosongkan dari rak.");
   }, [loadingSamples]);
@@ -172,7 +204,6 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
     const total = engine.getProductCount();
     const categoryLabel = CATEGORY_BY_ID[displayed.category].label;
     setProductCount(total);
-    setActiveView(displayed.category);
     setReport((current) => ({ loaded: total, failed: current?.failed ?? [] }));
     setNotice(
       saved.ok
@@ -181,17 +212,43 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
     );
   }, []);
 
-  const goToMain = useCallback(() => {
-    engineRef.current?.flyToMain();
-    setActiveView("main");
-  }, []);
-
   const goToCategory = useCallback((category: GarmentCategoryId) => {
     engineRef.current?.flyToCategory(category);
-    setActiveView(category);
   }, []);
 
   const closeStudio = useCallback(() => setStudioOpen(false), []);
+
+  const closeProductCard = useCallback(() => {
+    setSelected(null);
+    if (!cardReturnsToLook.current) return;
+    cardReturnsToLook.current = false;
+    if (cartOpenRef.current || studioOpenRef.current) return;
+    engineRef.current?.enterLookMode();
+  }, []);
+
+  const closeCart = useCallback(() => {
+    setCartOpen(false);
+    if (!cartReturnsToLook.current) return;
+    cartReturnsToLook.current = false;
+    engineRef.current?.enterLookMode();
+  }, []);
+
+  useEffect(() => {
+    if (!lookLocked && !cartOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "f" || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName))) return;
+      if (cartOpen) {
+        closeCart();
+        return;
+      }
+      cartReturnsToLook.current = true;
+      setCartOpen(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lookLocked, cartOpen, closeCart]);
 
   const addToCart = useCallback(() => {
     const engine = engineRef.current;
@@ -202,11 +259,22 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
       setCartItems(nextCart);
       const saved = saveStoredCart(nextCart);
       setError(saved.ok ? null : saved.message);
-      setNotice(`${selected.name} diambil dan ditata rapi di keranjang. Produk pajangan tetap berada di rak.`);
+      setNotice(`${selected.name} telah ditambahkan ke keranjang.`);
+      closeProductCard();
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
-  }, [cartItems, selected]);
+  }, [cartItems, selected, closeProductCard]);
+
+  const removeFromCart = useCallback((productId: string) => {
+    const nextCart = cartItems.filter((item) => item.id !== productId);
+    if (nextCart.length === cartItems.length) return;
+    setCartItems(nextCart);
+    const saved = saveStoredCart(nextCart);
+    setError(saved.ok ? null : saved.message);
+    engineRef.current?.syncCart(nextCart);
+    setNotice("Produk dihapus dari keranjang.");
+  }, [cartItems]);
 
   const enterFittingRoom = useCallback(() => {
     const saved = saveStoredCart(cartItems);
@@ -237,7 +305,7 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
         className="boutique-viewport"
         tabIndex={0}
         role="application"
-        aria-label="Butik Virtualy 3D dengan sudut pandang orang pertama. Tarik untuk menoleh, gunakan W A S D untuk berjalan, dan dekati produk hingga 2 meter untuk berinteraksi."
+        aria-label="Butik Virtualy 3D dengan sudut pandang orang pertama. Mode FPS aktif secara default: gerakkan mouse untuk menoleh, W A S D untuk berjalan, klik produk untuk membuka detail, dan Esc untuk melepas kursor."
       />
 
       <header className="boutique-header">
@@ -248,64 +316,64 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
               onClick={onExit}
               className="action-button"
               aria-label="Kembali ke landing page"
-              title="Kembali ke landing page"
+              data-tooltip="Kembali"
             >
               <ArrowLeft aria-hidden="true" />
-              <span className="action-button__label">Kembali</span>
             </button>
           ) : null}
-          <Logo />
-          <span className="boutique-brand__descriptor">Butik danau · Fase 1</span>
+          <Link href="/" className="boutique-wordmark" aria-label="Virtualy, kembali ke beranda">
+            virtualy<span className="boutique-wordmark__dot">.</span>
+          </Link>
         </div>
         <div className="boutique-actions">
+          <span className="boutique-store">
+            <MapPin aria-hidden="true" />
+            <span>Butik Danau</span>
+          </span>
           <button
             className="action-button cart-toggle"
             type="button"
-            onClick={() => setCartOpen((current) => !current)}
+            onClick={() => (cartOpen ? closeCart() : setCartOpen(true))}
             aria-expanded={cartOpen}
             aria-label={`Keranjang belanja, ${cartItems.length} produk`}
+            data-tooltip="Keranjang"
           >
             <ShoppingBasket aria-hidden="true" />
-            <span className="action-button__label">Keranjang</span>
-            <span className="cart-count">{cartItems.length}</span>
+            {cartItems.length > 0 ? <span className="cart-count">{cartItems.length}</span> : null}
           </button>
-          <button className="action-button" type="button" onClick={reloadSamples} disabled={loadingSamples}>
+          <button
+            className="action-button"
+            type="button"
+            onClick={reloadSamples}
+            disabled={loadingSamples}
+            aria-label={loadingSamples ? "Memuat koleksi contoh" : "Muat contoh"}
+            data-tooltip={loadingSamples ? "Memuat koleksi…" : "Muat contoh"}
+          >
             <RefreshCw className={loadingSamples ? "is-spinning" : ""} aria-hidden="true" />
-            <span className="action-button__label">{loadingSamples ? "Memuat koleksi" : "Muat contoh"}</span>
           </button>
           <button
             className="action-button action-button--danger"
             type="button"
             onClick={clearStore}
             disabled={loadingSamples || productCount === 0}
-            title="Kosongkan semua produk di rak"
+            aria-label="Kosongkan toko"
+            data-tooltip="Kosongkan rak"
           >
             <Trash2 aria-hidden="true" />
-            <span className="action-button__label">Kosongkan toko</span>
           </button>
           <button
             className="action-button action-button--primary"
             type="button"
             onClick={() => setStudioOpen(true)}
             disabled={loadingSamples}
-            title={`Tambah produk ke rak kategorinya. Maksimal ${MAX_PRODUCTS_PER_CATEGORY} produk per kategori.`}
+            aria-label={`Tambah produk, maksimal ${MAX_PRODUCTS_PER_CATEGORY} per kategori`}
+            data-tooltip="Tambah produk"
           >
             <Plus aria-hidden="true" />
-            <span className="action-button__label">Tambah produk</span>
           </button>
           <ThemeToggle />
         </div>
       </header>
-
-      <section className="boutique-status" aria-live="polite">
-        {loadingSamples ? (
-          <><Box aria-hidden="true" /><span>Memeriksa 10 template pakaian…</span></>
-        ) : productCount > 0 ? (
-          <><Armchair aria-hidden="true" /><span>{productCount} produk di 10 rak · maksimal {MAX_PRODUCTS_PER_CATEGORY} per kategori</span></>
-        ) : (
-          <><Armchair aria-hidden="true" /><span>Toko kosong · 10 rak kategori siap diisi</span></>
-        )}
-      </section>
 
       {cartOpen ? (
         <aside className="cart-panel" aria-label="Isi keranjang belanja">
@@ -314,7 +382,7 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
               <strong>Keranjang belanja</strong>
               <small>{cartItems.length} produk · pajangan tetap di rak</small>
             </div>
-            <button type="button" onClick={() => setCartOpen(false)} aria-label="Tutup keranjang">
+            <button type="button" onClick={closeCart} aria-label="Tutup keranjang">
               <X aria-hidden="true" />
             </button>
           </div>
@@ -324,12 +392,54 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
             <ul className="cart-panel__list">
               {cartGroups.map(({ product, quantity }) => (
                 <li key={product.id}>
-                  <span className="cart-item__swatch" style={{ backgroundColor: product.appearance.primaryColor }} />
-                  <span className="cart-item__description">
-                    <strong>{product.name}</strong>
-                    <small>{CATEGORY_BY_ID[product.category].shortLabel} · {formatRupiah(product.price)}</small>
+                  <span className="cart-item__thumb" aria-hidden="true">
+                    {product.appearance.patternTexture ? (
+                      <img src={product.appearance.patternTexture} alt="" />
+                    ) : (
+                      <span
+                        className="cart-item__thumb-colors"
+                        style={{
+                          background: `linear-gradient(135deg, ${product.appearance.primaryColor} 0 55%, ${product.appearance.secondaryColor} 55% 100%)`,
+                        }}
+                      />
+                    )}
                   </span>
-                  <span className="cart-item__quantity">×{quantity}</span>
+                  <div className="cart-item__body">
+                    <strong>{product.name}</strong>
+                    <dl className="cart-item__facts">
+                      <div>
+                        <dt>Jenis</dt>
+                        <dd>{CATEGORY_BY_ID[product.category].label}</dd>
+                      </div>
+                      <div>
+                        <dt>Warna</dt>
+                        <dd className="cart-item__colors">
+                          <i style={{ backgroundColor: product.appearance.primaryColor }} title={product.appearance.primaryColor} />
+                          <i style={{ backgroundColor: product.appearance.secondaryColor }} title={product.appearance.secondaryColor} />
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Ukuran</dt>
+                        <dd>{product.sizes || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>Harga</dt>
+                        <dd>{formatRupiah(product.price)}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <div className="cart-item__side">
+                    <span className="cart-item__quantity">×{quantity}</span>
+                    <button
+                      className="cart-item__remove"
+                      type="button"
+                      onClick={() => removeFromCart(product.id)}
+                      aria-label={`Hapus ${product.name} dari keranjang`}
+                      title="Hapus dari keranjang"
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -370,7 +480,12 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
 
       {selected ? (
         <aside className="product-card" aria-label="Detail produk terpilih">
-          <button className="product-card__close" type="button" onClick={() => setSelected(null)} aria-label="Tutup detail produk">
+          <button
+            className="product-card__close"
+            type="button"
+            onClick={closeProductCard}
+            aria-label="Tutup detail produk"
+          >
             <X aria-hidden="true" />
           </button>
           <p className="product-card__category">Unit {CATEGORY_BY_ID[selected.category].unit} · {CATEGORY_BY_ID[selected.category].label}</p>
@@ -398,6 +513,7 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
               setProductCount(remainingCount);
               setReport((current) => (current ? { ...current, loaded: remainingCount } : current));
               setNotice(`${selected.name} dihapus dari rak.`);
+              closeProductCard();
             }}
           >
             <Trash2 aria-hidden="true" /> Hapus dari rak
@@ -415,22 +531,32 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
         </button>
       ) : null}
 
-      <p className="navigation-hint">Tarik untuk menoleh · W A S D untuk berjalan · Shift untuk lebih cepat · interaksi produk maksimal 2 meter</p>
-
-      <nav className="quick-views" aria-label="Navigasi cepat butik">
-        <button type="button" className={activeView === "main" ? "is-active" : ""} onClick={goToMain}>Jendela utama</button>
-        {GARMENT_CATEGORIES.map((category) => (
-          <button
-            key={category.id}
-            type="button"
-            className={activeView === category.id ? "is-active" : ""}
-            onClick={() => goToCategory(category.id)}
-            title={`Unit ${category.unit}: ${category.label}. Maksimal ${MAX_PRODUCTS_PER_CATEGORY} produk.`}
-          >
-            {category.shortLabel}
-          </button>
-        ))}
-      </nav>
+      <aside className="control-guide" aria-label="Panduan kontrol butik">
+        <div className="control-guide__wasd" aria-hidden="true">
+          <kbd>W</kbd>
+          <div className="control-guide__row">
+            <kbd>A</kbd>
+            <kbd>S</kbd>
+            <kbd>D</kbd>
+          </div>
+        </div>
+        <ul className="control-guide__actions">
+          {lookLocked ? (
+            <>
+              <li><kbd>Klik</kbd><span>Interact</span></li>
+              <li><kbd>Shift</kbd><span>Lari</span></li>
+              <li><kbd>Mouse</kbd><span>Menoleh</span></li>
+              <li><kbd>F</kbd><span>Keranjang</span></li>
+              <li><kbd>Esc</kbd><span>Lepas kursor</span></li>
+            </>
+          ) : (
+            <>
+              <li><kbd>Klik</kbd><span>Mode FPS</span></li>
+              <li><kbd>Shift</kbd><span>Lari</span></li>
+            </>
+          )}
+        </ul>
+      </aside>
 
       <ProductStudio open={studioOpen} onClose={closeStudio} onDisplay={displayProduct} />
     </ShellTag>

@@ -336,6 +336,27 @@ export class ShoppingBasket {
     this.contents.add(item);
   }
 
+  setContents(products: readonly BoutiqueProduct[]): void {
+    this.cancelAnimations();
+    for (const child of [...this.contents.children]) {
+      this.contents.remove(child);
+      disposeObject(child);
+    }
+    this.itemCount = 0;
+    for (const product of products) {
+      this.placeNeatly(product, this.itemCount);
+      this.itemCount += 1;
+    }
+    this.rightHand.hide();
+  }
+
+  private cancelAnimations(): void {
+    this.activeAnimation?.object.removeFromParent();
+    this.activeAnimation = null;
+    for (const animation of this.pendingAnimations) animation.object.removeFromParent();
+    this.pendingAnimations.length = 0;
+  }
+
   add(product: BoutiqueProduct, source: THREE.Object3D, reducedMotion: boolean): void {
     const slotIndex = this.itemCount;
     this.itemCount += 1;
