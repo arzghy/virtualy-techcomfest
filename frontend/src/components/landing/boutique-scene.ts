@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
+import letters from './wordmark-outlines.json'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
@@ -54,6 +56,7 @@ export type ThemeMode = 'light' | 'dark'
 type SceneOptions = {
   theme?: ThemeMode
   reducedMotion: boolean
+  onError?: () => void
   onReady?: () => void
 }
 
@@ -114,9 +117,8 @@ function mouldingFrame(x0: number, y0: number, x1: number, y1: number, z: number
 /** Light-emitting color above 1.0, so the bloom pass picks it up. */
 const hdr = (hex: string, intensity: number) => new THREE.Color(hex).multiplyScalar(intensity)
 
-export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onReady, theme = 'light' }: SceneOptions) {
+export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onReady, onError, theme = 'light' }: SceneOptions) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35))
   // Neutral tone mapping keeps the brand blues close to their hex values.
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 0.96
@@ -135,7 +137,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
-  const envTarget = pmrem.fromScene(room, 0.04)
+  const envTarget = pmrem.fromScene(room, 0.04, 0.1, 100, { size: 128 })
   scene.environment = envTarget.texture
   scene.environmentIntensity = 0.4
   room.dispose()
@@ -144,7 +146,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   // ---------- textures ----------
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8)
   const wallTex = createDamaskTextures({ base: palette.sky, light: palette.ice, shade: palette.cornflower }, anisotropy)
-  // Generate only the active mode's window texture on startup; build the opposite lazily when idle or toggled.
+  // Generate only the active mode's window texture on startup; build the opposite lazily on a theme change.
   let windowTex: THREE.CanvasTexture | null = theme === 'light' ? createWindowViewTexture('day') : null
   let windowNightTex: THREE.CanvasTexture | null = theme === 'dark' ? createWindowViewTexture('night') : null
   const blobTex = createContactShadowTexture()
@@ -545,10 +547,6 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   shelf(1.75, 2.42, 1.0)
   bag(1.6, 2.445, SZ, palette.navy, 0.8, -0.2)
   place(perfume(kit, true), 2.02, 2.445, SZ)
-  shelf(0, 1.98, 2.1)
-  folded(-0.6, 2.005, SZ, [palette.ice, palette.white])
-  place(shoes(kit, pump, palette.white), 0.02, 2.005, SZ)
-  folded(0.6, 2.005, SZ, [palette.white, palette.white])
   shelf(-1.75, 1.5, 1.0)
   bag(-1.95, 1.525, SZ, palette.navy, 0.7, 0.15)
   place(shoes(kit, pump, palette.navy), -1.48, 1.525, SZ)
@@ -913,9 +911,12 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     return s
   }
   // wall washers: shelf objects throw soft shadows onto the damask
-  for (const x of [-1.6, 0, 1.6]) castSpotShadow(spot(x, B + 1.1, x, 1.5, B, 13), 6)
-  castSpotShadow(spot(-2.45, -1.0, -2.45, 1.0, -1.8, 9, 0.42), 8)
-  castSpotShadow(spot(2.45, -1.0, 2.45, 1.0, -1.8, 9, 0.42), 8)
+  for (const x of [-1.6, 0, 1.6]) {
+    const washer = spot(x, B + 1.1, x, 1.5, B, 13)
+    if (x === 0) castSpotShadow(washer, 6)
+  }
+  spot(-2.45, -1.0, -2.45, 1.0, -1.8, 9, 0.42)
+  spot(2.45, -1.0, 2.45, 1.0, -1.8, 9, 0.42)
   spot(-5.5, B + 2.1, -5.5, 1.2, B + 0.7, 15)
 
   // Real light behind the ceiling downlights, used at night so the room is lit by its lamps
@@ -936,7 +937,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     const cone = new THREE.SpotLight('#FFE2BC', 7, 0, 0.62, 0.9, 2)
     cone.position.set(VX + x, H - pendantDrop - 0.32, VZ)
     cone.target.position.set(VX + x, 0, VZ)
-    castSpotShadow(cone, 4)
+    if (x === 0) castSpotShadow(cone, 4)
     scene.add(cone, cone.target)
     lamps.push({ light: cone, base: 7 })
   }
@@ -1015,19 +1016,37 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     obj.matrixAutoUpdate = false
   })
 
+  // Extrude the local Bitter Bold outlines in font coordinates (Y up).
+  const sign = new THREE.Group()
+  const artwork = letters.map(({ x, path }) => `<path transform="translate(${x} 0)" d="${path}"/>`).join('')
+  const paths = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg">${artwork}</svg>`).paths
+  const faces = [palette.white, palette.sky].map(color => new THREE.MeshStandardMaterial({
+    color, roughness: 0.55, emissive: color, emissiveIntensity: 0.14,
+  }))
+  paths.forEach((path, index) => {
+    const geometry = new THREE.ExtrudeGeometry(SVGLoader.createShapes(path), {
+      depth: 38, bevelEnabled: true, bevelSize: 2, bevelThickness: 2, bevelSegments: 1, curveSegments: 5,
+    })
+    const letter = new THREE.Mesh(geometry, faces[Number(index === paths.length - 1)])
+    letter.castShadow = letter.receiveShadow = true
+    sign.add(letter)
+  })
+  sign.scale.setScalar(0.00060)
+  const center = new THREE.Box3().setFromObject(sign).getCenter(new THREE.Vector3())
+  sign.position.set(-center.x, 2.29 - center.y, B + 0.006)
+  scene.add(sign)
   // ---------- camera and pointer parallax ----------
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 60)
   const rest = new THREE.Vector3(0, 1.75, 7.8)
   const lookBase = new THREE.Vector3(0, 1.6, B)
   const look = new THREE.Vector3().copy(lookBase)
   camera.position.copy(rest)
-  if (!reducedMotion) camera.position.set(0, 2.15, 10.2) // centered dolly-in on load
   camera.lookAt(look)
 
   // ---------- post: bloom on light sources, a gentle lens vignette ----------
   const composer = new EffectComposer(
     renderer,
-    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 }),
+    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 }),
   )
   composer.addPass(new RenderPass(scene, camera))
   // tight radius: a halo around each lamp, not a haze over the whole room
@@ -1069,10 +1088,14 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   window.addEventListener('blur', resetPointer)
   document.addEventListener('mouseleave', resetPointer)
 
+  let width = 0
+  let height = 0
   const resize = () => {
     const w = container.clientWidth
     const h = container.clientHeight
-    if (!w || !h) return
+    if (!w || !h || (width === w && height === h)) return
+    width = w
+    height = h
     const aspect = w / h
     camera.aspect = aspect
     // Move closer on every viewport. On portrait screens, raise both the
@@ -1091,8 +1114,13 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
       lookBase.set(0, 1.6, B)
     }
     camera.updateProjectionMatrix()
+    const pixelRatio = Math.min(window.devicePixelRatio, 1.25, Math.sqrt(720000 / (w * h)))
+    renderer.setPixelRatio(pixelRatio)
+    composer.setPixelRatio(pixelRatio)
     renderer.setSize(w, h, false)
     composer.setSize(w, h)
+    // The halo is already blurred, so it needs fewer pixels than the room.
+    bloom.setSize(Math.max(1, Math.round(w * pixelRatio / 2)), Math.max(1, Math.round(h * pixelRatio / 2)))
   }
   const resizeObserver = new ResizeObserver(resize)
   resizeObserver.observe(container)
@@ -1162,7 +1190,10 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     )
     const lampK = mixN(L.lamp, D.lamp, t)
     for (const l of lamps) l.light.intensity = l.base * lampK
-    for (const d of downSpots) d.intensity = 22 * t
+    for (const d of downSpots) {
+      d.visible = t > 0
+      d.intensity = 22 * t
+    }
     lensMat.color.copy(hdr('#FFF4E4', mixN(L.lens, D.lens, t)))
     diffuserMat.color.copy(hdr('#FFF6EA', mixN(L.diffuser, D.diffuser, t)))
     shadeInnerMat.color.copy(hdr('#FFF4E6', mixN(L.inner, D.inner, t)))
@@ -1226,49 +1257,59 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
 
   // Only render while the hero is on screen.
   let visible = true
+  let interactive = false
   let started = false
   let disposed = false
-  const sync = () => renderer.setAnimationLoop(started && visible ? frameLoop : null)
+  const sync = () => renderer.setAnimationLoop(started && interactive && visible ? frameLoop : null)
   const io = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     sync()
   })
   io.observe(container)
 
-  const win = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-    cancelIdleCallback?: (id: number) => void
-  }
-  let idleHandle: number | undefined
-  let idleUsingRic = false
-  const scheduleOppositeWindowWarmup = () => {
-    const warm = () => {
-      if (disposed) return
-      if (!windowTex) ensureDayWindow()
-      if (!windowNightTex) ensureNightWindow()
+  // Submit the actual postprocessing chain once, then wait without blocking the
+  // main thread until the GPU has finished it. Keep this frame behind the door.
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  let fence: WebGLSync | null = null
+  let warmupFrame = 0
+  const checkFirstFrame = () => {
+    if (disposed) return
+    const status = fence ? gl.clientWaitSync(fence, 0, 0) : gl.ALREADY_SIGNALED
+    if (status === gl.TIMEOUT_EXPIRED) {
+      warmupFrame = requestAnimationFrame(checkFirstFrame)
+      return
     }
-    if (win.requestIdleCallback) {
-      idleUsingRic = true
-      idleHandle = win.requestIdleCallback(warm, { timeout: 2500 })
-    } else {
-      idleUsingRic = false
-      idleHandle = window.setTimeout(warm, 1200)
+    if (fence) gl.deleteSync(fence)
+    fence = null
+    if (status === gl.WAIT_FAILED || gl.isContextLost()) {
+      onError?.()
+      return
     }
+    started = true
+    onReady?.()
+    sync()
   }
 
-  renderer
-    .compileAsync(scene, camera)
-    .catch(() => undefined)
-    .then(() => {
-      if (disposed) return
-      started = true
-      frameLoop()
-      sync()
-      onReady?.()
-      scheduleOppositeWindowWarmup()
-    })
+  // Compile the same linear-color variants that RenderPass uses for the room.
+  // Compiling against the screen instead would compile a second set on first draw.
+  renderer.setRenderTarget(composer.readBuffer)
+  const compiled = renderer.compileAsync(scene, camera)
+  renderer.setRenderTarget(null)
+  compiled.then(() => {
+    if (disposed) return
+    camera.position.copy(rest)
+    look.copy(lookBase)
+    frameLoop()
+    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+    warmupFrame = requestAnimationFrame(checkFirstFrame)
+  }).catch(() => { if (!disposed) onError?.() })
 
   return {
+    startInteraction() {
+      interactive = true
+      sync()
+    },
     setTheme(mode: ThemeMode) {
       if (mode === 'dark') ensureNightWindow()
       else ensureDayWindow()
@@ -1276,11 +1317,8 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
     },
     dispose() {
       disposed = true
-      if (idleHandle !== undefined) {
-        if (idleUsingRic) win.cancelIdleCallback?.(idleHandle)
-        else window.clearTimeout(idleHandle)
-        idleHandle = undefined
-      }
+      cancelAnimationFrame(warmupFrame)
+      if (fence) gl.deleteSync(fence)
       renderer.setAnimationLoop(null)
       io.disconnect()
       resizeObserver.disconnect()

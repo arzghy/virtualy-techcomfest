@@ -310,7 +310,7 @@ export class BoutiqueRoom {
     labelContext.fillStyle = "#1D3557";
     labelContext.fillRect(0, 0, labelCanvas.width, labelCanvas.height);
     labelContext.fillStyle = "#FFFFFF";
-    labelContext.font = "600 72px Arial, sans-serif";
+    labelContext.font = "600 72px Poppins, sans-serif";
     labelContext.textAlign = "center";
     labelContext.textBaseline = "middle";
     labelContext.fillText("FITTING ROOM", 512, 96, 920);
