@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useTheme } from "@/components/theme-provider";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { createBoutiqueScene, ThemeMode } from "./boutique-scene";
+
+const loadBoutique = () => import("./boutique-scene");
+// Fetch the engine while React hydrates the entrance.
+if (typeof window !== "undefined") void loadBoutique().catch(() => {});
 
 function ThemeToggle({ mode, onToggle }: { mode: ThemeMode; onToggle: () => void }) {
   const dark = mode === "dark";
@@ -31,9 +36,31 @@ function ThemeToggle({ mode, onToggle }: { mode: ThemeMode; onToggle: () => void
   );
 }
 
-export default function Hero({ mode, onToggleMode }: { mode: ThemeMode; onToggleMode: () => void }) {
+function Wordmark() {
+  return <>virtualy<span className="inline-block scale-125 font-black text-sky">.</span></>;
+}
+
+export default function Hero({ mode, onToggleMode, onEnter }: {
+  mode: ThemeMode;
+  onToggleMode: () => void;
+  onEnter: () => void;
+}) {
+  const { mounted } = useTheme();
+  const [entered, setEntered] = useState(false);
+  const [slowLoad, setSlowLoad] = useState(false);
+  const [skip, setSkip] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const heroRef = useRef<HTMLElement>(null);
+  const [pastBoutique, setPastBoutique] = useState(false);
+  useEffect(() => {
+    if (!heroRef.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setPastBoutique(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(heroRef.current);
+    return () => observer.disconnect();
+  }, []);
   const [failed, setFailed] = useState(false);
   const sceneRef = useRef<ReturnType<typeof createBoutiqueScene> | undefined>(undefined);
   const modeRef = useRef(mode);
@@ -41,12 +68,12 @@ export default function Hero({ mode, onToggleMode }: { mode: ThemeMode; onToggle
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    if (!host || !mounted) return;
     let cancelled = false;
     let scene: ReturnType<typeof createBoutiqueScene> | undefined;
     // Let the browser paint the header and shell before loading and compiling the 3D scene.
     const rafId = window.requestAnimationFrame(() => {
-      void import("./boutique-scene")
+      void loadBoutique()
         .then(({ createBoutiqueScene }) => {
           if (cancelled || !hostRef.current) return;
           const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -55,6 +82,7 @@ export default function Hero({ mode, onToggleMode }: { mode: ThemeMode; onToggle
           scene = createBoutiqueScene(hostRef.current, {
             reducedMotion,
             theme: initialTheme,
+            onError: () => { if (!cancelled) setFailed(true); },
             onReady: () => {
               if (!cancelled) setReady(true);
             },
@@ -74,42 +102,104 @@ export default function Hero({ mode, onToggleMode }: { mode: ThemeMode; onToggle
       scene?.dispose();
       sceneRef.current = undefined;
     };
-  }, []);
+  }, [mounted]);
 
   useEffect(() => {
     modeRef.current = mode;
     sceneRef.current?.setTheme(mode);
   }, [mode]);
 
+  const revealing = ready || failed || skip;
+
+  useEffect(() => {
+    if (ready || failed) return;
+    const timer = window.setTimeout(() => setSlowLoad(true), 10000);
+    return () => window.clearTimeout(timer);
+  }, [ready, failed]);
+
+  useEffect(() => {
+    if (entered && ready) sceneRef.current?.startInteraction();
+  }, [entered, ready]);
+
+  const finishOpening = useCallback(() => {
+    setEntered(true);
+    onEnter();
+  }, [onEnter]);
+
+  useEffect(() => {
+    if (!revealing || entered) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finishOpening();
+      return;
+    }
+    // Some browsers cancel animationend when the tab or motion preference changes.
+    const timer = window.setTimeout(finishOpening, 1000);
+    return () => window.clearTimeout(timer);
+  }, [entered, revealing, finishOpening]);
+
   return (
-    <section
-      className={`relative isolate h-[100svh] min-h-[620px] w-full overflow-hidden transition-colors duration-700 ${dark ? "bg-night text-white" : "bg-ice text-navy"}`}
+    <>
+    <section id="butik" ref={heroRef}
+      className={`relative isolate h-[100svh] min-h-[320px] w-full overflow-hidden transition-colors duration-700 ${dark ? "bg-night text-white" : "bg-ice text-navy"}`}
     >
+      <img
+        src="/images/landing/boutique-entry.webp"
+        alt=""
+        fetchPriority="high"
+        className={`absolute inset-0 size-full object-cover ${dark ? "brightness-50" : ""}`}
+      />
       <div
         ref={hostRef}
         aria-hidden="true"
-        className={`absolute inset-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
+        className={`absolute inset-0 ${
           ready ? "opacity-100" : "opacity-0"
         }`}
       />
-      {failed && (
+      <div aria-hidden="true" className={`boutique-threshold ${dark ? "text-night" : "text-[#f8fcfd]"}`} />
+      {!entered && (
         <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[radial-gradient(120%_90%_at_70%_30%,var(--color-sky),var(--color-ice)_55%,var(--color-canvas))]"
-        />
-      )}
-
-      <header className="relative z-10 flex items-center justify-between px-6 pt-6 md:px-12 lg:px-16">
-        <Link
-          href="/"
-          aria-label="virtualy"
-          className="rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cornflower"
+          className="boutique-door"
+          data-loading={!ready && !failed}
+          data-opening={revealing}
+          onTransitionEnd={(event) => {
+            if (revealing && event.propertyName === "transform" && event.target === event.currentTarget) finishOpening();
+          }}
         >
-          <span className="font-display text-[1.45rem] font-bold tracking-[-0.025em] text-white">
-            virtualy<span className="inline-block scale-125 font-black text-sky">.</span>
-          </span>
-        </Link>
-        <div className="flex items-center gap-3">
+          <div className="boutique-door__sign">
+            <h1 className="font-brand text-[clamp(4rem,11.8vw,9rem)] font-bold leading-none tracking-[-0.035em]">
+              <Wordmark />
+            </h1>
+            <p className="mt-5 text-base sm:text-lg">Temukan brand lokal di sekitarmu.</p>
+            <div className="boutique-door__status" role="status" aria-label="Membuka pintu butik">
+              <span aria-hidden="true">Buka pintu →</span>
+              <span aria-hidden="true">Membuka pintu…</span>
+            </div>
+            {slowLoad && !revealing && (
+              <button type="button" className="mx-auto mt-3 block underline" onClick={() => setSkip(true)}>
+                Lanjut sambil memuat
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {entered && failed && (
+        <div className="absolute inset-x-6 bottom-10 mx-auto w-fit rounded-2xl bg-navy px-6 py-4 text-center text-white">
+          <p>Tampilan 3D belum tersedia di perangkat ini.</p>
+          <a className="underline" href="#mascot-title">Kenalan dengan Virty</a>
+        </div>
+      )}
+    </section>
+    <header hidden={!entered} className={`pointer-events-none fixed inset-x-0 top-0 z-40 ${dark ? "text-white" : "text-navy"}`}>
+      <div className="relative isolate flex items-center justify-end gap-3 px-4 py-3 sm:gap-6 md:px-12 lg:px-16">
+      <div aria-hidden="true" data-visible={pastBoutique} className={`boutique-nav absolute inset-0 -z-10 ${dark ? "bg-night" : "bg-[#f8fcfd]"}`} />
+      <nav aria-label="Navigasi utama" inert={!pastBoutique}
+      data-visible={entered && pastBoutique}
+      className="boutique-nav pointer-events-auto flex flex-1 items-center gap-3 sm:gap-6">
+      <a href="#butik" aria-label="Virtualy, kembali ke butik" className="me-auto font-brand text-xl font-bold sm:text-2xl"><Wordmark /></a>
+      <a href="#fitur" className="text-sm font-medium hover:underline">Jelajahi</a>
+      <a href="#faq" className="text-sm font-medium hover:underline">FAQ</a>
+      </nav>
+        <div className="pointer-events-auto flex items-center gap-3">
           <ThemeToggle mode={mode} onToggle={onToggleMode} />
           <Link
             href="/login"
@@ -120,7 +210,8 @@ export default function Hero({ mode, onToggleMode }: { mode: ThemeMode; onToggle
             Masuk
           </Link>
         </div>
-      </header>
-    </section>
+      </div>
+    </header>
+    </>
   );
 }

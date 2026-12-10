@@ -13,11 +13,11 @@ export function Logo({ className }: { className?: string }) {
     >
       <span
         aria-hidden="true"
-        className="grid size-8 place-items-center border border-primary font-display text-lg font-bold text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-white"
+        className="grid size-8 place-items-center border border-primary font-brand text-lg font-bold text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-white"
       >
         V
       </span>
-      <span className="font-display text-2xl font-bold tracking-[-0.035em]">
+      <span className="font-brand text-2xl font-bold tracking-[-0.035em]">
         Virtualy
       </span>
     </Link>

@@ -182,3 +182,92 @@
     animation: none;
   }
 }
+
+.boutique-door {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  color: white;
+  background-color: var(--color-primary);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(8.8svh - 1px), rgb(207 239 242 / .13) calc(8.8svh - 1px) 8.8svh);
+  will-change: transform;
+  transform: translateX(0);
+}
+.boutique-door[data-opening="true"] {
+  transform: translateX(-100%);
+  transition: transform 460ms cubic-bezier(.4,0,.2,1);
+}
+
+.boutique-door__status {
+  position: relative;
+  height: 1.6em;
+  overflow: hidden;
+  margin-top: 1.5rem;
+  color: var(--color-ice);
+}
+.boutique-door__status span { position: absolute; inset: 0; }
+.boutique-door__status span:first-child { animation: door-status-out 180ms 120ms ease-in both; }
+.boutique-door__status span:last-child { animation: door-status-in 180ms 120ms ease-out both; }
+@keyframes door-status-out { to { opacity: 0; transform: translateY(-100%); } }
+@keyframes door-status-in { from { opacity: 0; transform: translateY(100%); } }
+
+.boutique-door__sign {
+  position: relative;
+  width: min(88%, 44rem);
+  padding: clamp(1rem, 4vh, 3rem) 1rem;
+  text-align: center;
+  background: var(--color-primary);
+}
+
+.boutique-door__sign h1 { animation: door-sign-in 440ms cubic-bezier(.22,1,.36,1) both; }
+.boutique-door__sign h1 span { animation: door-dot-in 420ms 120ms ease-out backwards; }
+.boutique-door__sign p, .boutique-door__sign button { animation: door-sign-in 320ms 140ms ease-out backwards; }
+
+.boutique-door[data-loading="true"] .boutique-door__sign h1 span {
+  animation: door-loading-dot 760ms ease-in-out infinite alternate;
+}
+@keyframes door-loading-dot {
+  to { transform: translateY(-.1em) scale(1.25); opacity: .6; }
+}
+
+@keyframes door-sign-in {
+  from { opacity: 0; transform: translateY(9px); }
+}
+@keyframes door-dot-in {
+  from { opacity: 0; transform: translateY(-.18em) scale(.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boutique-door, .boutique-door[data-opening="true"] { transform: none; transition: none; }
+  .boutique-door .boutique-door__sign *, .boutique-door[data-loading="true"] .boutique-door__sign h1 span { animation: none; }
+  .boutique-door__status span:first-child { display: none; }
+}
+
+.boutique-threshold {
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(4rem, 14svh, 9rem);
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, currentColor);
+}
+
+.boutique-nav {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+
+.boutique-nav[data-visible="true"] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+
+#fitur, #faq, #mascot-title { scroll-margin-top: 5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .boutique-nav { transition: none; transform: none; }
+}
