@@ -4,6 +4,7 @@ import { disposeObject } from "./dispose";
 
 const MAX_YAW = THREE.MathUtils.degToRad(60);
 const MAX_PITCH = THREE.MathUtils.degToRad(18);
+const GAZE_RADIUS = 3.25;
 const EYE_X = 0.078;
 const EYE_Y = 0.225;
 const EYE_Z = -0.196;
@@ -307,6 +308,8 @@ export class Cashier {
     this.headPivot.getWorldPosition(this.headWorldPosition);
     this.toPlayer.subVectors(playerPosition, this.headWorldPosition);
     const distance = this.toPlayer.length();
+    const horizontalDistance = Math.hypot(this.toPlayer.x, this.toPlayer.z);
+    const playerWithinGazeRadius = horizontalDistance <= GAZE_RADIUS;
     const dampingDelta = THREE.MathUtils.clamp(delta, 0, 0.1);
     this.elapsed += dampingDelta;
     let desiredYaw = 0;
@@ -314,7 +317,7 @@ export class Cashier {
     let residualYaw = 0;
     let residualPitch = 0;
 
-    if (distance > 0.001) {
+    if (playerWithinGazeRadius && distance > 0.001) {
       this.toPlayer.divideScalar(distance);
       const rawYaw = Math.atan2(-this.toPlayer.x, -this.toPlayer.z);
       const rawPitch = Math.asin(THREE.MathUtils.clamp(this.toPlayer.y, -1, 1));

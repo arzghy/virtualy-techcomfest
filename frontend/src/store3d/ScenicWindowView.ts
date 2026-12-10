@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { ResolvedTheme } from "@/lib/theme";
 import { disposeObject } from "./dispose";
+import { PANORAMA_WINDOW } from "./BoutiqueRoom";
 
 const LAKE_LEVEL = -1.05;
 
@@ -102,9 +103,6 @@ export class ScenicWindowView {
       metalness: 0.04,
       clearcoat: 0.76,
       clearcoatRoughness: 0.16,
-      transmission: 0.08,
-      thickness: 0.6,
-      ior: 1.333,
       bumpMap: this.waterTexture,
       bumpScale: 0.065,
       transparent: true,
@@ -196,29 +194,31 @@ export class ScenicWindowView {
   }
 
   private createTerrace(): void {
+    const terraceZ = PANORAMA_WINDOW.z - 1.75;
+    const railZ = PANORAMA_WINDOW.z - 3.42;
+    const decorationZ = PANORAMA_WINDOW.z - 1.3;
     const stone = new THREE.MeshStandardMaterial({ color: "#C7C1B5", roughness: 0.92 });
     const iron = new THREE.MeshStandardMaterial({ color: "#3F4847", metalness: 0.55, roughness: 0.52 });
-    const glass = new THREE.MeshPhysicalMaterial({
+    const glass = new THREE.MeshStandardMaterial({
       color: "#D7EEF0",
       transparent: true,
       opacity: 0.22,
       roughness: 0.12,
-      transmission: 0.4,
       depthWrite: false,
     });
     const terrace = new THREE.Mesh(new THREE.BoxGeometry(15, 0.18, 3.5), stone);
-    terrace.position.set(0, -0.12, -7.25);
+    terrace.position.set(0, -0.12, terraceZ);
     terrace.receiveShadow = true;
     this.group.add(terrace);
     const rail = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 0.85), glass);
-    rail.position.set(0, 0.48, -8.92);
+    rail.position.set(0, 0.48, railZ);
     this.group.add(rail);
     const handrail = new THREE.Mesh(new THREE.BoxGeometry(13.7, 0.045, 0.055), iron);
-    handrail.position.set(0, 0.92, -8.92);
+    handrail.position.set(0, 0.92, railZ);
     this.group.add(handrail);
     for (const x of [-6.75, -3.375, 0, 3.375, 6.75]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.95, 0.055), iron);
-      post.position.set(x, 0.45, -8.92);
+      post.position.set(x, 0.45, railZ);
       this.group.add(post);
     }
 
@@ -235,21 +235,21 @@ export class ScenicWindowView {
     ];
     for (const x of [-5.6, 5.6]) {
       const pot = new THREE.Mesh(new THREE.LatheGeometry(potProfile, 24), potMaterial);
-      pot.position.set(x, 0.2, -6.8);
+      pot.position.set(x, 0.2, decorationZ);
       pot.castShadow = pot.receiveShadow = true;
       this.group.add(pot);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.027, 8, 24), potMaterial);
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(x, 0.49, -6.8);
+      rim.position.set(x, 0.49, decorationZ);
       this.group.add(rim);
       const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.315, 0.025, 24), soilMaterial);
-      soil.position.set(x, 0.475, -6.8);
+      soil.position.set(x, 0.475, decorationZ);
       this.group.add(soil);
 
       for (let index = 0; index < 12; index += 1) {
         const angle = index * 2.4;
         const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.48, 8), leafMaterials[0]);
-        stem.position.set(x + Math.cos(angle) * 0.07, 0.72, -6.8 + Math.sin(angle) * 0.07);
+        stem.position.set(x + Math.cos(angle) * 0.07, 0.72, decorationZ + Math.sin(angle) * 0.07);
         stem.rotation.z = Math.cos(angle) * 0.28;
         stem.rotation.x = Math.sin(angle) * 0.28;
         this.group.add(stem);
@@ -258,7 +258,7 @@ export class ScenicWindowView {
         leaf.position.set(
           x + Math.cos(angle) * 0.23,
           0.83 + (index % 4) * 0.09,
-          -6.8 + Math.sin(angle) * 0.23,
+          decorationZ + Math.sin(angle) * 0.23,
         );
         leaf.scale.set(0.09, 0.025, 0.34);
         leaf.rotation.y = -angle + Math.PI / 2;

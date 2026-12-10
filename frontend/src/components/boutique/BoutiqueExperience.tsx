@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Armchair, ArrowLeft, Box, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Armchair, ArrowLeft, Box, DoorOpen, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BoutiqueEngine } from "@/store3d/BoutiqueEngine";
@@ -18,8 +19,10 @@ import {
   appendStoredProduct,
   clearStoredSimulation,
   isStoreCleared,
+  loadStoredCart,
   loadStoredProducts,
   removeStoredProduct,
+  saveStoredCart,
   setStoreCleared,
 } from "@/store3d/storage";
 import { ProductStudio } from "./ProductStudio";
@@ -45,6 +48,7 @@ type BoutiqueExperienceProps = {
 };
 
 export function BoutiqueExperience({ embedded = false, onExit, onReady }: BoutiqueExperienceProps = {}) {
+  const router = useRouter();
   const viewportRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<BoutiqueEngine | null>(null);
   const onReadyRef = useRef(onReady);
@@ -56,9 +60,14 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
   const [selected, setSelected] = useState<BoutiqueProduct | null>(null);
   const [cartItems, setCartItems] = useState<BoutiqueProduct[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [fittingRoomNearby, setFittingRoomNearby] = useState(false);
   const [activeView, setActiveView] = useState<"main" | GarmentCategoryId>("main");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCartItems(loadStoredCart());
+  }, []);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -70,6 +79,9 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
         engine = new BoutiqueEngine(viewport, {
           onProductSelected: (product) => {
             if (active) setSelected(product);
+          },
+          onFittingRoomNearby: (nearby) => {
+            if (active) setFittingRoomNearby(nearby);
           },
           onError: (message) => {
             if (active) setError(message);
@@ -186,13 +198,24 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
     if (!engine || !selected) return;
     try {
       engine.addProductToCart(selected.id);
-      setCartItems((current) => [...current, selected]);
-      setError(null);
+      const nextCart = [...cartItems, selected];
+      setCartItems(nextCart);
+      const saved = saveStoredCart(nextCart);
+      setError(saved.ok ? null : saved.message);
       setNotice(`${selected.name} diambil dan ditata rapi di keranjang. Produk pajangan tetap berada di rak.`);
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
-  }, [selected]);
+  }, [cartItems, selected]);
+
+  const enterFittingRoom = useCallback(() => {
+    const saved = saveStoredCart(cartItems);
+    if (!saved.ok) {
+      setError(saved.message);
+      return;
+    }
+    router.push("/simulation/butik-danau/tryon");
+  }, [cartItems, router]);
 
   const cartGroups = Array.from(
     cartItems
@@ -380,6 +403,16 @@ export function BoutiqueExperience({ embedded = false, onExit, onReady }: Boutiq
             <Trash2 aria-hidden="true" /> Hapus dari rak
           </button>
         </aside>
+      ) : null}
+
+      {fittingRoomNearby ? (
+        <button className="fitting-room-action" type="button" onClick={enterFittingRoom}>
+          <DoorOpen aria-hidden="true" />
+          <span>
+            <strong>Masuk ruang coba</strong>
+            <small>Coba {cartItems.length} produk dari keranjang</small>
+          </span>
+        </button>
       ) : null}
 
       <p className="navigation-hint">Tarik untuk menoleh · W A S D untuk berjalan · Shift untuk lebih cepat · interaksi produk maksimal 2 meter</p>

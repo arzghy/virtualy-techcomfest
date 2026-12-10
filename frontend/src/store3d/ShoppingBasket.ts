@@ -288,15 +288,39 @@ export class ShoppingBasket {
     });
   }
 
-  private updateCarryHand(): void {
+  private updateCarryHand(walkPhase: number, walkMotion: number): void {
     const gripPosition = this.group.localToWorld(new THREE.Vector3(0, 0.47, 0.055));
     const shoulderPosition = this.camera.localToWorld(new THREE.Vector3(-0.25, -0.2, 0.02));
     const armDirection = gripPosition.clone().sub(shoulderPosition).normalize();
+    const grip = 0.96 + Math.sin(walkPhase * 2) * 0.035 * walkMotion;
     this.leftHand.setPose(
       gripPosition,
       gripPosition.clone().addScaledVector(armDirection, 0.2),
-      1,
+      grip,
       gripPosition.distanceTo(shoulderPosition) * 0.9,
+    );
+  }
+
+  private updateRestingRightHand(walkPhase: number, walkMotion: number): void {
+    if (walkMotion < 0.025) {
+      this.rightHand.hide();
+      return;
+    }
+    const swing = Math.sin(walkPhase) * walkMotion;
+    const handPosition = this.camera.localToWorld(
+      new THREE.Vector3(
+        0.36 + Math.cos(walkPhase) * 0.012 * walkMotion,
+        -0.38 + Math.abs(swing) * 0.018,
+        -0.52 + swing * 0.12,
+      ),
+    );
+    const shoulderPosition = this.camera.localToWorld(new THREE.Vector3(0.25, -0.2, 0.02));
+    const armDirection = handPosition.clone().sub(shoulderPosition).normalize();
+    this.rightHand.setPose(
+      handPosition,
+      handPosition.clone().addScaledVector(armDirection, 0.2),
+      0.16,
+      handPosition.distanceTo(shoulderPosition) * 0.9,
     );
   }
 
@@ -352,15 +376,26 @@ export class ShoppingBasket {
     });
   }
 
-  update(now: number): void {
-    this.updateCarryHand();
+  update(now: number, walkPhase: number, walkMotion: number): void {
+    const sway = Math.sin(walkPhase) * walkMotion;
+    const step = Math.sin(walkPhase * 2) * walkMotion;
+    this.group.position.set(
+      BASKET_COLLISION.offsetX + sway * 0.014,
+      BASKET_COLLISION.offsetY + step * 0.01,
+      BASKET_COLLISION.offsetZ,
+    );
+    this.group.rotation.set(-0.08 + step * 0.018, 0.12 + sway * 0.012, sway * 0.025);
+    this.updateCarryHand(walkPhase, walkMotion);
 
     if (!this.activeAnimation) {
       this.activeAnimation = this.pendingAnimations.shift() ?? null;
       if (this.activeAnimation) this.activeAnimation.startedAt = now;
     }
     const animation = this.activeAnimation;
-    if (!animation) return;
+    if (!animation) {
+      this.updateRestingRightHand(walkPhase, walkMotion);
+      return;
+    }
 
     this.group.updateWorldMatrix(true, false);
     const progress = THREE.MathUtils.clamp((now - animation.startedAt) / TAKE_DURATION, 0, 1);

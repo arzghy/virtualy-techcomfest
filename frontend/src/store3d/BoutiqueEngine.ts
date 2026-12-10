@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { ResolvedTheme } from "@/lib/theme";
-import { BOUTIQUE_DIMENSIONS, BoutiqueRoom } from "./BoutiqueRoom";
+import { BOUTIQUE_DIMENSIONS, BoutiqueRoom, FITTING_ROOM_INTERACTION } from "./BoutiqueRoom";
 import { DisplayRacks, MAX_PRODUCTS_PER_CATEGORY } from "./DisplayRacks";
 import { GarmentLoader, type GarmentInstance } from "./GarmentLoader";
 import { ScenicWindowView } from "./ScenicWindowView";
@@ -16,6 +16,7 @@ import { createSampleAppearance } from "./sample-products";
 
 interface EngineCallbacks {
   onProductSelected: (product: BoutiqueProduct | null) => void;
+  onFittingRoomNearby: (nearby: boolean) => void;
   onError: (message: string) => void;
 }
 
@@ -42,6 +43,7 @@ const FAST_WALK_SPEED = 3.5;
 const LOOK_SENSITIVITY = 0.003;
 const MAX_PITCH = Math.PI * 0.47;
 const PRODUCT_INTERACTION_RADIUS = 2;
+const WALK_CYCLE_DISTANCE = 1.55;
 const MOVEMENT_KEYS = ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"];
 
 function getViewAngles(position: THREE.Vector3, target: THREE.Vector3): { yaw: number; pitch: number } {
@@ -53,8 +55,8 @@ function getViewAngles(position: THREE.Vector3, target: THREE.Vector3): { yaw: n
 }
 
 export const MAIN_VIEW = {
-  position: new THREE.Vector3(0, EYE_HEIGHT, 4.6),
-  target: new THREE.Vector3(0, 1.55, -3.2),
+  position: new THREE.Vector3(0, EYE_HEIGHT, 6.6),
+  target: new THREE.Vector3(0, 1.55, -4.2),
 };
 
 export class BoutiqueEngine {
@@ -91,6 +93,9 @@ export class BoutiqueEngine {
   private dragDistance = 0;
   private yaw = 0;
   private pitch = 0;
+  private walkPhase = 0;
+  private walkMotion = 0;
+  private fittingRoomNearby = false;
   private frameId = 0;
   private disposed = false;
   private warmupResolve: (() => void) | null = null;
@@ -106,7 +111,7 @@ export class BoutiqueEngine {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.domElement.setAttribute("aria-hidden", "true");
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
@@ -159,7 +164,7 @@ export class BoutiqueEngine {
     const height = Math.max(1, this.container.clientHeight);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(width, height, false);
   };
 
@@ -172,6 +177,9 @@ export class BoutiqueEngine {
     if (event.matches) {
       this.flight = null;
       this.walkVelocity.set(0, 0, 0);
+      this.walkMotion = 0;
+      this.camera.position.y = EYE_HEIGHT;
+      this.camera.rotation.z = 0;
     }
   };
 
@@ -374,7 +382,17 @@ export class BoutiqueEngine {
       0,
       THREE.MathUtils.damp(this.walkVelocity.z, desiredZ, responsiveness, delta),
     );
+    const previousX = this.camera.position.x;
+    const previousZ = this.camera.position.z;
     this.moveWithCollisions(this.walkVelocity.x * delta, this.walkVelocity.z * delta, true);
+
+    const distanceMoved = Math.hypot(this.camera.position.x - previousX, this.camera.position.z - previousZ);
+    const actualSpeed = delta > 0 ? distanceMoved / delta : 0;
+    const targetMotion = this.reducedMotion ? 0 : THREE.MathUtils.clamp(actualSpeed / WALK_SPEED, 0, 1);
+    this.walkMotion = THREE.MathUtils.damp(this.walkMotion, targetMotion, 12, delta);
+    this.walkPhase = (this.walkPhase + distanceMoved * ((Math.PI * 2) / WALK_CYCLE_DISTANCE)) % (Math.PI * 2);
+    this.camera.position.y = EYE_HEIGHT;
+    this.camera.rotation.z = 0;
   }
 
   private moveWithCollisions(deltaX: number, deltaZ: number, stopVelocity: boolean): void {
@@ -443,6 +461,17 @@ export class BoutiqueEngine {
     if (product && this.isProductWithinReach(product.instance.object)) return;
     this.selectedId = null;
     this.callbacks.onProductSelected(null);
+  }
+
+  private updateFittingRoomProximity(): void {
+    const distance = Math.hypot(
+      this.camera.position.x - FITTING_ROOM_INTERACTION.x,
+      this.camera.position.z - FITTING_ROOM_INTERACTION.z,
+    );
+    const nearby = distance <= FITTING_ROOM_INTERACTION.radius;
+    if (nearby === this.fittingRoomNearby) return;
+    this.fittingRoomNearby = nearby;
+    this.callbacks.onFittingRoomNearby(nearby);
   }
 
   private async addProduct(product: BoutiqueProduct): Promise<void> {
@@ -688,9 +717,10 @@ export class BoutiqueEngine {
     this.updateFlight(now);
     this.updateMovement(delta);
     this.updateSelectedRange();
+    this.updateFittingRoomProximity();
     this.updatePopAnimations(now);
     this.room.update(this.camera.position, delta);
-    this.basket.update(now);
+    this.basket.update(now, this.walkPhase, this.walkMotion);
     this.scenic.update(now / 1000, this.reducedMotion);
     this.renderer.render(this.scene, this.camera);
     if (this.warmupResolve) {

@@ -170,7 +170,7 @@ export const GARMENT_CATEGORIES: readonly GarmentCategoryDefinition[] = [
     label: "Sepatu",
     shortLabel: "Sepatu",
     unit: 10,
-    sampleName: "Sneakers royal",
+    sampleName: "Pumps royal",
     sampleColor: "#4169E1",
     sampleSecondaryColor: "#CFEFF2",
     samplePrice: 459000,
