@@ -18,6 +18,7 @@ interface EngineCallbacks {
   onProductSelected: (product: BoutiqueProduct | null) => void;
   onFittingRoomNearby: (nearby: boolean) => void;
   onError: (message: string) => void;
+  onLookModeChange?: (locked: boolean) => void;
 }
 
 interface InternalProduct {
@@ -91,6 +92,11 @@ export class BoutiqueEngine {
   private readonly lastPointer = new THREE.Vector2();
   private activePointerId: number | null = null;
   private dragDistance = 0;
+  private pointerLocked = false;
+  private ignoreSelectionUntil = 0;
+  private nextHoverPickAt = 0;
+  private nextRangeCheckAt = 0;
+  private readonly crosshair: HTMLDivElement;
   private yaw = 0;
   private pitch = 0;
   private walkPhase = 0;
@@ -119,6 +125,11 @@ export class BoutiqueEngine {
     this.renderer.domElement.style.touchAction = "none";
     this.renderer.domElement.style.cursor = "grab";
     container.appendChild(this.renderer.domElement);
+    this.crosshair = document.createElement("div");
+    this.crosshair.className = "boutique-crosshair";
+    this.crosshair.setAttribute("aria-hidden", "true");
+    this.crosshair.hidden = true;
+    container.appendChild(this.crosshair);
 
     this.setView(MAIN_VIEW.position, MAIN_VIEW.target);
     this.scenic = new ScenicWindowView(this.scene);
@@ -155,7 +166,12 @@ export class BoutiqueEngine {
     this.renderer.domElement.addEventListener("pointercancel", this.onPointerCancel);
     this.renderer.domElement.addEventListener("pointerleave", this.onPointerLeave);
     this.renderer.domElement.addEventListener("webglcontextlost", this.onContextLost);
+    document.addEventListener("pointerlockchange", this.onPointerLockChange);
+    document.addEventListener("pointerlockerror", this.onPointerLockError);
     this.startLoop();
+    // Coba langsung masuk mode FPS: berhasil bila engine dibuat dari gesture
+    // (mis. klik "Masuk simulasi"); browser menolak diam-diam kalau bukan gesture.
+    this.requestLookLock();
   }
 
   private readonly resize = (): void => {
@@ -225,6 +241,7 @@ export class BoutiqueEngine {
       this.renderer.domElement.releasePointerCapture(this.activePointerId);
     }
     this.activePointerId = null;
+    this.exitLookLock();
     this.setHovered(null);
   };
 
@@ -236,36 +253,112 @@ export class BoutiqueEngine {
     );
   }
 
+  private applyLook(deltaX: number, deltaY: number): void {
+    const nextYaw = this.yaw - deltaX * LOOK_SENSITIVITY;
+    if (!this.basketCollides(this.camera.position.x, this.camera.position.z, nextYaw)) {
+      this.yaw = nextYaw;
+    }
+    this.pitch = THREE.MathUtils.clamp(
+      this.pitch - deltaY * LOOK_SENSITIVITY,
+      -MAX_PITCH,
+      MAX_PITCH,
+    );
+    this.applyCameraRotation();
+  }
+
+  private requestLookLock(): void {
+    const canvas = this.renderer.domElement;
+    if (document.pointerLockElement === canvas) return;
+    const request = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+    void request?.catch?.(() => {
+      // Pointer lock bisa ditolak browser (butuh gesture/fokus); drag tetap jadi fallback.
+    });
+  }
+
+  enterLookMode(): void {
+    this.container.focus({ preventScroll: true });
+    this.requestLookLock();
+  }
+
+  exitLookMode(): void {
+    this.exitLookLock();
+  }
+
+  setOverlayOpen(open: boolean): void {
+    if (open) this.exitLookLock();
+  }
+
+  private exitLookLock(): void {
+    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
+  }
+
+  private readonly onPointerLockChange = (): void => {
+    const locked = document.pointerLockElement === this.renderer.domElement;
+    this.pointerLocked = locked;
+    this.callbacks.onLookModeChange?.(locked);
+    this.crosshair.hidden = !locked;
+    if (locked) {
+      if (this.activePointerId !== null && this.renderer.domElement.hasPointerCapture(this.activePointerId)) {
+        this.renderer.domElement.releasePointerCapture(this.activePointerId);
+      }
+      this.activePointerId = null;
+      this.ignoreSelectionUntil = performance.now() + 220;
+      this.pointer.set(0, 0);
+      // Fokus balik ke viewport; kalau tidak, keyboard masih "nyangkut" di tombol
+      // overlay (kartu produk) sehingga W A S D tidak sampai ke engine.
+      this.container.focus({ preventScroll: true });
+      this.renderer.domElement.style.cursor = "none";
+      const id = this.pickProduct();
+      if (id !== this.hoveredId) this.setHovered(id);
+    } else {
+      this.renderer.domElement.style.cursor = "grab";
+      this.setHovered(null);
+    }
+  };
+
+  private readonly onPointerLockError = (): void => {
+    this.pointerLocked = false;
+    this.callbacks.onLookModeChange?.(false);
+    this.crosshair.hidden = true;
+    this.renderer.domElement.style.cursor = "grab";
+  };
+
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.activePointerId !== null) return;
     this.flight = null;
+    this.container.focus({ preventScroll: true });
+    if (this.pointerLocked) return;
     this.pointerDown.set(event.clientX, event.clientY);
     this.lastPointer.copy(this.pointerDown);
     this.dragDistance = 0;
     this.activePointerId = event.pointerId;
     this.renderer.domElement.setPointerCapture(event.pointerId);
-    this.container.focus({ preventScroll: true });
+    this.updatePointer(event);
+    const overProduct = this.pickProduct() !== null;
     this.setHovered(null);
     this.renderer.domElement.style.cursor = "grabbing";
+    if (!overProduct) this.requestLookLock();
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    if (this.pointerLocked) {
+      this.pointer.set(0, 0);
+      this.applyLook(event.movementX, event.movementY);
+      const now = performance.now();
+      if (now >= this.nextHoverPickAt) {
+        this.nextHoverPickAt = now + 150;
+        const id = this.pickProduct();
+        if (id !== this.hoveredId) this.setHovered(id);
+      }
+      return;
+    }
     this.updatePointer(event);
     if (this.activePointerId === event.pointerId) {
       const deltaX = event.clientX - this.lastPointer.x;
       const deltaY = event.clientY - this.lastPointer.y;
       this.lastPointer.set(event.clientX, event.clientY);
       this.dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
-      const nextYaw = this.yaw - deltaX * LOOK_SENSITIVITY;
-      if (!this.basketCollides(this.camera.position.x, this.camera.position.z, nextYaw)) {
-        this.yaw = nextYaw;
-      }
-      this.pitch = THREE.MathUtils.clamp(
-        this.pitch - deltaY * LOOK_SENSITIVITY,
-        -MAX_PITCH,
-        MAX_PITCH,
-      );
-      this.applyCameraRotation();
+      this.applyLook(deltaX, deltaY);
       return;
     }
     const id = this.pickProduct();
@@ -273,6 +366,16 @@ export class BoutiqueEngine {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
+    if (this.pointerLocked) {
+      if (event.button !== 0 || performance.now() < this.ignoreSelectionUntil) return;
+      this.pointer.set(0, 0);
+      const id = this.pickProduct();
+      if (!id) return;
+      this.selectedId = id;
+      this.callbacks.onProductSelected(this.products.get(id)?.data ?? null);
+      this.exitLookLock();
+      return;
+    }
     if (this.activePointerId !== event.pointerId) return;
     this.updatePointer(event);
     const isClick =
@@ -295,11 +398,12 @@ export class BoutiqueEngine {
   };
 
   private readonly onPointerLeave = (): void => {
-    if (this.activePointerId === null) this.setHovered(null);
+    if (!this.pointerLocked && this.activePointerId === null) this.setHovered(null);
   };
 
   private pickProduct(): string | null {
     if (!this.products.size) return null;
+    this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(this.pointer, this.camera);
     this.raycaster.far = PRODUCT_INTERACTION_RADIUS;
     const roots = [...this.products.values()].map((product) => product.instance.object);
@@ -316,7 +420,7 @@ export class BoutiqueEngine {
   private setHovered(id: string | null): void {
     this.clearHover();
     this.hoveredId = id;
-    this.renderer.domElement.style.cursor = id ? "pointer" : "grab";
+    if (!this.pointerLocked) this.renderer.domElement.style.cursor = id ? "pointer" : "grab";
     if (!id) return;
     const object = this.products.get(id)?.instance.object;
     object?.traverse((child) => {
@@ -457,6 +561,9 @@ export class BoutiqueEngine {
 
   private updateSelectedRange(): void {
     if (!this.selectedId) return;
+    const now = performance.now();
+    if (now < this.nextRangeCheckAt) return;
+    this.nextRangeCheckAt = now + 200;
     const product = this.products.get(this.selectedId);
     if (product && this.isProductWithinReach(product.instance.object)) return;
     this.selectedId = null;
@@ -603,6 +710,10 @@ export class BoutiqueEngine {
       throw new Error(`Dekati produk hingga maksimal ${PRODUCT_INTERACTION_RADIUS} meter untuk memasukkannya ke keranjang.`);
     }
     this.basket.add(product.data, product.instance.object, this.reducedMotion);
+  }
+
+  syncCart(items: readonly BoutiqueProduct[]): void {
+    this.basket.setContents(items);
   }
 
   removeProduct(productId: string): void {
@@ -753,6 +864,10 @@ export class BoutiqueEngine {
     this.renderer.domElement.removeEventListener("pointercancel", this.onPointerCancel);
     this.renderer.domElement.removeEventListener("pointerleave", this.onPointerLeave);
     this.renderer.domElement.removeEventListener("webglcontextlost", this.onContextLost);
+    document.removeEventListener("pointerlockchange", this.onPointerLockChange);
+    document.removeEventListener("pointerlockerror", this.onPointerLockError);
+    this.exitLookLock();
+    this.crosshair.remove();
     this.clearProducts();
     this.basket.dispose();
     this.loader.dispose();
