@@ -197,8 +197,9 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
     }
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     setError(null);
     if (!name.trim()) {
       setError("Isi nama toko.");
@@ -215,7 +216,7 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
     }
     setSaving(true);
     try {
-      const store = createStore({ ownerId, name, imageUrl: image, address, position });
+      const store = await createStore({ ownerId, name, imageUrl: image, address, position });
       onCreated(store);
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));

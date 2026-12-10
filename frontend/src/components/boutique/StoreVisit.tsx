@@ -18,11 +18,6 @@ export function StoreVisit({ slug, manage }: { slug: string; manage: boolean }) 
 
   useEffect(() => {
     let active = true;
-    const store = getStoreBySlug(slug);
-    if (!store) {
-      setState({ status: "missing" });
-      return;
-    }
     const resolveUser = async (): Promise<string | null> => {
       if (!hasSupabaseConfig()) return null;
       try {
@@ -32,8 +27,16 @@ export function StoreVisit({ slug, manage }: { slug: string; manage: boolean }) 
         return null;
       }
     };
-    void resolveUser().then((userId) => {
-      if (active) setState({ status: "ready", store, userId });
+    const resolveStore = async (): Promise<StoreRecord | null> => {
+      try {
+        return await getStoreBySlug(slug);
+      } catch {
+        return null;
+      }
+    };
+    void Promise.all([resolveStore(), resolveUser()]).then(([store, userId]) => {
+      if (!active) return;
+      setState(store ? { status: "ready", store, userId } : { status: "missing" });
     });
     return () => {
       active = false;
