@@ -15,7 +15,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"virtualy/backend/internal/auth"
+	"virtualy/backend/internal/dashboard"
 )
 
 func main() {
@@ -46,6 +49,22 @@ func run() error {
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", http.HandlerFunc(healthHandler))
 	mux.Handle("GET /api/v1/me", authMiddleware.Handler(http.HandlerFunc(meHandler)))
+
+	databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if databaseURL == "" {
+		log.Printf("DATABASE_URL kosong: API toko/produk/ulasan tidak diaktifkan")
+	} else {
+		pool, err := pgxpool.New(context.Background(), databaseURL)
+		if err != nil {
+			return fmt.Errorf("configure database: %w", err)
+		}
+		defer pool.Close()
+		repo := dashboard.NewPostgres(pool)
+		if err := repo.Ping(context.Background()); err != nil {
+			return fmt.Errorf("connect database: %w", err)
+		}
+		dashboard.Register(mux, repo, authMiddleware.Handler)
+	}
 
 	frontendURL := strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_URL")), "/")
 	if frontendURL == "" {
