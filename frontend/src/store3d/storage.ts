@@ -10,6 +10,11 @@ export const UPLOADED_PRODUCTS_STORAGE_KEY = "virtualy:simulation:uploaded-produ
 export const STORE_CLEARED_STORAGE_KEY = "virtualy:simulation:store-cleared:v1";
 export const CART_STORAGE_KEY = "virtualy:simulation:cart:v1";
 
+/** Produk milik toko dari dashboard disimpan per `store_id`; tanpa scope memakai simulasi lama. */
+function productsKey(scope?: string): string {
+  return scope ? `virtualy:store:${scope}:products:v1` : UPLOADED_PRODUCTS_STORAGE_KEY;
+}
+
 export type StorageWriteResult =
   | { ok: true }
   | { ok: false; message: string };
@@ -88,10 +93,10 @@ function parseStoredProduct(value: unknown): BoutiqueProduct | null {
   };
 }
 
-export function loadStoredProducts(): BoutiqueProduct[] {
+export function loadStoredProducts(scope?: string): BoutiqueProduct[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(UPLOADED_PRODUCTS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(productsKey(scope));
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -137,13 +142,16 @@ export function saveStoredCart(products: readonly BoutiqueProduct[]): StorageWri
   }
 }
 
-function writeStoredProducts(products: readonly BoutiqueProduct[]): StorageWriteResult {
+export function writeStoredProducts(
+  products: readonly BoutiqueProduct[],
+  scope?: string,
+): StorageWriteResult {
   if (typeof window === "undefined") {
     return { ok: false, message: "Penyimpanan lokal hanya tersedia di browser." };
   }
   try {
     const serializable = products.map((product) => ({ ...product, isSample: false }));
-    window.localStorage.setItem(UPLOADED_PRODUCTS_STORAGE_KEY, JSON.stringify(serializable));
+    window.localStorage.setItem(productsKey(scope), JSON.stringify(serializable));
     return { ok: true };
   } catch {
     return {
@@ -153,23 +161,23 @@ function writeStoredProducts(products: readonly BoutiqueProduct[]): StorageWrite
   }
 }
 
-export function appendStoredProduct(product: BoutiqueProduct): StorageWriteResult {
-  const existing = loadStoredProducts().filter((item) => item.id !== product.id);
-  return writeStoredProducts([...existing, { ...product, isSample: false }]);
+export function appendStoredProduct(product: BoutiqueProduct, scope?: string): StorageWriteResult {
+  const existing = loadStoredProducts(scope).filter((item) => item.id !== product.id);
+  return writeStoredProducts([...existing, { ...product, isSample: false }], scope);
 }
 
-export function removeStoredProduct(productId: string): void {
+export function removeStoredProduct(productId: string, scope?: string): void {
   if (typeof window === "undefined") return;
-  const remaining = loadStoredProducts().filter((item) => item.id !== productId);
+  const remaining = loadStoredProducts(scope).filter((item) => item.id !== productId);
   if (remaining.length === 0) {
     try {
-      window.localStorage.removeItem(UPLOADED_PRODUCTS_STORAGE_KEY);
+      window.localStorage.removeItem(productsKey(scope));
     } catch {
       // Ignore storage access errors when cleaning up.
     }
     return;
   }
-  void writeStoredProducts(remaining);
+  void writeStoredProducts(remaining, scope);
 }
 
 export function isStoreCleared(): boolean {

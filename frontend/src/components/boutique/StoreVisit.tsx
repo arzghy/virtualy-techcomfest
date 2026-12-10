@@ -1,0 +1,75 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { formatRating, getStore, type StoreRecord } from "@/dashboard/stores";
+import { BoutiqueExperience } from "./BoutiqueExperience";
+
+type VisitState =
+  | { status: "loading" }
+  | { status: "missing" }
+  | { status: "ready"; store: StoreRecord; userId: string | null };
+
+/** Membuka butik 3D milik satu toko dari peta: produk toko itu saja, atau rak kosong. */
+export function StoreVisit({ storeId, manage }: { storeId: string; manage: boolean }) {
+  const [state, setState] = useState<VisitState>({ status: "loading" });
+
+  useEffect(() => {
+    let active = true;
+    const store = getStore(storeId);
+    if (!store) {
+      setState({ status: "missing" });
+      return;
+    }
+    const resolveUser = async (): Promise<string | null> => {
+      if (!hasSupabaseConfig()) return null;
+      try {
+        const { data } = await createClient().auth.getUser();
+        return data.user?.id ?? null;
+      } catch {
+        return null;
+      }
+    };
+    void resolveUser().then((userId) => {
+      if (active) setState({ status: "ready", store, userId });
+    });
+    return () => {
+      active = false;
+    };
+  }, [storeId]);
+
+  if (state.status === "loading") {
+    return <div className="boutique-arrival" style={{ animation: "none" }} aria-hidden="true" />;
+  }
+
+  if (state.status === "missing") {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-canvas p-8 text-center">
+        <div className="max-w-sm space-y-4">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">Toko tidak ditemukan</h1>
+          <p className="text-sm text-muted">Toko ini mungkin dibuat di browser lain. Kembali ke peta untuk memilih toko.</p>
+          <Link href="/dashboard" className="inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">
+            Kembali ke peta
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const { store, userId } = state;
+  const isOwner = userId !== null && userId === store.owner_id;
+
+  return (
+    <>
+      <BoutiqueExperience
+        store={{ id: store.id, name: store.name, ratingLabel: formatRating(store), isOwner }}
+        openStudioOnReady={manage && isOwner}
+      />
+      <div className="boutique-arrival" aria-hidden="true">
+        <p>{store.name}</p>
+      </div>
+    </>
+  );
+}
