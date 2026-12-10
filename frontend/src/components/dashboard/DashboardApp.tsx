@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { DoorOpen, LocateFixed, LogOut, Plus, Search, Settings2, Store } from "lucide-react";
+import { DoorOpen, LocateFixed, Plus, Search, Settings2, Store } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useTheme } from "@/components/theme-provider";
@@ -12,8 +12,9 @@ import { cn } from "@/lib/utils";
 import { GARMENT_CATEGORIES, CATEGORY_BY_ID, type GarmentCategoryId } from "@/store3d/catalog";
 import { loadStoredProducts } from "@/store3d/storage";
 import { formatCoordinates, formatDistance, haversineKm, type LngLat } from "@/dashboard/spatial";
-import { formatRating, loadStores, type StoreRecord } from "@/dashboard/stores";
+import { formatRating, loadStores, storeSlug, type StoreRecord } from "@/dashboard/stores";
 import { CreateStoreDrawer } from "./CreateStoreDrawer";
+import { AccountMenu } from "./AccountMenu";
 import { ReviewDialog, Stars } from "./ReviewDialog";
 import { StoreFacade } from "./StoreFacade";
 import { StoreMap, type StoreMapHandle } from "./StoreMap";
@@ -169,11 +170,11 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
     if (teleporting) return;
     setTeleporting(store);
     await mapRef.current?.flyTo({ lng: store.longitude, lat: store.latitude }, { zoom: 18.6, pitch: 72, duration: 1300, offset: 0 });
-    router.push(`/simulation?toko=${encodeURIComponent(store.id)}`);
+    router.push(`/simulation/${storeSlug(store.name)}`);
   };
 
   const manage = (store: StoreRecord) => {
-    router.push(`/simulation?toko=${encodeURIComponent(store.id)}&kelola=1`);
+    router.push(`/simulation/${storeSlug(store.name)}?kelola=1`);
   };
 
   const signOut = async () => {
@@ -282,32 +283,12 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
   return (
     <div className="flex h-dvh flex-col-reverse overflow-hidden bg-canvas lg:grid lg:grid-cols-[360px_1fr]">
       <aside className="flex min-h-0 flex-[1_1_45%] flex-col border-t border-line bg-canvas lg:border-r lg:border-t-0">
-        <div className="hidden h-16 shrink-0 items-center justify-between border-b border-line px-5 lg:flex">
-          <Logo className="[&>span:last-child]:text-xl" />
+        <div className="dashboard-rail hidden h-16 shrink-0 items-center justify-between border-b border-line px-5 lg:flex">
+          <Logo wordmark className="text-xl" />
           <ThemeToggle />
         </div>
 
-        <div className="flex shrink-0 items-center gap-3 px-5 py-4">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-canvas-soft font-display text-sm font-semibold text-ink ring-1 ring-line">
-            {initials || "V"}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{user.name}</p>
-            <p className="truncate text-xs text-muted">{user.email ?? "Email tidak tersedia"}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            disabled={signingOut}
-            className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas-soft hover:text-ink disabled:opacity-50"
-            aria-label="Keluar"
-            title="Keluar"
-          >
-            <LogOut className="size-[18px]" strokeWidth={1.5} />
-          </button>
-        </div>
-
-        <div className="shrink-0 space-y-3 px-5 pb-4">
+        <div className="shrink-0 space-y-3 px-5 pb-4 pt-4">
           <Button className="w-full rounded-lg" onClick={primaryAction}>
             {ownStores.length === 0 ? (
               <><Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />Buat toko</>
@@ -432,9 +413,18 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
       </aside>
 
       <main className="relative min-h-0 flex-[1_1_55%]">
-        <div className="absolute inset-x-0 top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-canvas px-4 lg:hidden">
-          <Logo className="[&>span:last-child]:text-xl" />
-          <ThemeToggle />
+        <div className="dashboard-rail absolute inset-x-0 top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-canvas px-4 lg:hidden">
+          <Logo wordmark className="text-xl" />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <AccountMenu
+              name={user.name}
+              email={user.email}
+              initials={initials}
+              signingOut={signingOut}
+              onSignOut={() => void signOut()}
+            />
+          </div>
         </div>
         <div className="absolute inset-0 top-14 lg:top-0">
           <StoreMap
@@ -445,6 +435,18 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
             userPosition={userPosition}
             onSelect={(id) => selectStore(id, true)}
             popup={popup}
+          />
+        </div>
+
+        {/* Avatar akun di kanan atas peta (desktop); di mobile sudah ada di header. */}
+        <div className="absolute right-4 top-4 z-20 hidden lg:block">
+          <AccountMenu
+            name={user.name}
+            email={user.email}
+            initials={initials}
+            signingOut={signingOut}
+            onSignOut={() => void signOut()}
+            variant="floating"
           />
         </div>
 

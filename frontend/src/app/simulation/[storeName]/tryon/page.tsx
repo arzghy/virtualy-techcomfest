@@ -27,5 +27,5 @@ export default async function TryOnPage({
   const { toko } = await searchParams;
   const storeId = typeof toko === "string" && toko ? toko : undefined;
 
-  return <TryOnExperience storeName={formatStoreName(storeName)} storeId={storeId} />;
+return <TryOnExperience storeName={formatStoreName(storeName)} storeSlug={storeName} storeId={storeId} />;
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Armchair, ArrowLeft, DoorOpen, MapPin, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { storeSlug } from "@/dashboard/stores";
 import { BoutiqueEngine } from "@/store3d/BoutiqueEngine";
 import { MAX_PRODUCTS_PER_CATEGORY } from "@/store3d/DisplayRacks";
 import {
@@ -26,15 +27,6 @@ import {
   setStoreCleared,
 } from "@/store3d/storage";
 import { ProductStudio } from "./ProductStudio";
-
-function storeSlug(name: string): string {
-  const slug = name
-    .toLocaleLowerCase("id-ID")
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug || "toko";
-}
 
 function mergeReports(reports: readonly AssetLoadReport[]): AssetLoadReport {
   const seen = new Set<string>();
@@ -314,11 +306,7 @@ export function BoutiqueExperience({
       setError(saved.message);
       return;
     }
-    if (store) {
-      router.push(`/simulation/${storeSlug(store.name)}/tryon?toko=${encodeURIComponent(store.id)}`);
-      return;
-    }
-    router.push("/simulation/butik-danau/tryon");
+    router.push(`/simulation/${store ? storeSlug(store.name) : "butik-danau"}/tryon`);
   }, [cartItems, router, store, storeId]);
 
   const cartGroups = Array.from(

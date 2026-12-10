@@ -1,7 +1,29 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+  className,
+  wordmark = false,
+}: {
+  className?: string;
+  /** Tanpa kotak "V": hanya wordmark "virtualy." seperti di landing page. */
+  wordmark?: boolean;
+}) {
+  if (wordmark) {
+    return (
+      <Link
+        href="/"
+        aria-label="Virtualy, kembali ke beranda"
+        className={cn(
+          "font-brand font-bold tracking-[-0.035em] text-ink",
+          className,
+        )}
+      >
+        virtualy<span className="inline-block scale-125 font-black text-sky">.</span>
+      </Link>
+    );
+  }
+
   return (
     <Link
       href="/"
