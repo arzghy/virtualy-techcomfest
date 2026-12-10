@@ -9,33 +9,74 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import type { Map as MapLibreMap, Marker, Popup, StyleSpecification } from "maplibre-gl";
+import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { StoreRecord } from "@/dashboard/stores";
 import type { LngLat } from "@/dashboard/spatial";
 
-const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 export const BANDUNG_CENTER: LngLat = { lng: 107.6098, lat: -6.9147 };
 
-export function mapStyle(theme: "light" | "dark"): string | StyleSpecification {
-  if (MAPBOX_TOKEN) {
-    const styleId = theme === "dark" ? "dark-v11" : "light-v11";
-    return {
-      version: 8,
-      sources: {
-        mapbox: {
-          type: "raster",
-          tiles: [
-            `https://api.mapbox.com/styles/v1/mapbox/${styleId}/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`,
-          ],
-          tileSize: 512,
-          attribution: "© Mapbox © OpenStreetMap",
-        },
-      },
-      layers: [{ id: "mapbox", type: "raster", source: "mapbox" }],
-    };
+/**
+ * Basemap vector OpenFreeMap. Style Mapbox `light-v11`/`dark-v11` sengaja
+ * didesain monokrom (abu-abu netral), jadi bukan dipakai di sini: peta butuh
+ * warna untuk membedakan air, taman, dan jalan.
+ */
+const MAP_STYLE_URL = {
+  light: "https://tiles.openfreemap.org/styles/bright",
+  dark: "https://tiles.openfreemap.org/styles/dark",
+} as const;
+
+export function mapStyle(theme: "light" | "dark"): string {
+  return MAP_STYLE_URL[theme];
+}
+
+const DARK_TINT = {
+  background: "#0e1319",
+  water: "#123243",
+  waterway: "#1e4d67",
+  green: "#16261e",
+  land: "#131a21",
+  building: "#1b232d",
+  road: "#2c333b",
+  roadCasing: "#1b2128",
+  roadMajor: "#3d4149",
+  motorway: "#6d5733",
+  boundary: "#2a323b",
+  text: "#b3bcc6",
+  waterText: "#82aec6",
+  halo: "#0b0f14",
+} as const;
+
+/**
+ * Style "dark" bawaan nyaris tanpa kontras: air, jalan, dan darat sama-sama
+ * gelap. Warnanya ditimpa per layer supaya kota tetap terbaca dan berwarna.
+ */
+export function tintDarkMap(map: MapLibreMap) {
+  const layers = map.getStyle()?.layers ?? [];
+  for (const { id, type } of layers) {
+    try {
+      if (type === "background") {
+        map.setPaintProperty(id, "background-color", DARK_TINT.background);
+      } else if (type === "symbol") {
+        map.setPaintProperty(id, "text-color", /water/.test(id) ? DARK_TINT.waterText : DARK_TINT.text);
+        map.setPaintProperty(id, "text-halo-color", DARK_TINT.halo);
+      } else if (type === "fill" || type === "line") {
+        const prop = type === "fill" ? "fill-color" : "line-color";
+        if (/casing/.test(id)) map.setPaintProperty(id, prop, DARK_TINT.roadCasing);
+        else if (/waterway|water/.test(id))
+          map.setPaintProperty(id, prop, type === "fill" ? DARK_TINT.water : DARK_TINT.waterway);
+        else if (/park|wood|grass|green|cemetery/.test(id)) map.setPaintProperty(id, prop, DARK_TINT.green);
+        else if (/building/.test(id)) map.setPaintProperty(id, prop, DARK_TINT.building);
+        else if (/landuse|landcover/.test(id)) map.setPaintProperty(id, prop, DARK_TINT.land);
+        else if (/motorway/.test(id)) map.setPaintProperty(id, prop, DARK_TINT.motorway);
+        else if (/primary|trunk|secondary|tertiary/.test(id)) map.setPaintProperty(id, prop, DARK_TINT.roadMajor);
+        else if (/highway|tunnel|bridge|railway|path|aeroway/.test(id)) map.setPaintProperty(id, prop, DARK_TINT.road);
+        else if (/boundary/.test(id)) map.setPaintProperty(id, prop, DARK_TINT.boundary);
+      }
+    } catch {
+      // Layer tanpa properti warna tersebut (mis. symbol ikon saja) dilewati.
+    }
   }
-  return `https://tiles.openfreemap.org/styles/${theme === "dark" ? "dark" : "positron"}`;
 }
 
 function addBuildings(map: MapLibreMap, theme: "light" | "dark") {
@@ -47,7 +88,7 @@ function addBuildings(map: MapLibreMap, theme: "light" | "dark") {
     "source-layer": "building",
     minzoom: 14.5,
     paint: {
-      "fill-extrusion-color": theme === "dark" ? "#22303f" : "#e4e1db",
+      "fill-extrusion-color": theme === "dark" ? "#1c2530" : "#e4e1db",
       "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
       "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
       "fill-extrusion-opacity": 0.7,
@@ -134,7 +175,10 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
           attributionControl: { compact: true },
         });
         map.addControl(new maplibre.NavigationControl({ visualizePitch: true }), "bottom-right");
-        map.on("style.load", () => addBuildings(map, themeRef.current));
+        map.on("style.load", () => {
+          if (themeRef.current === "dark") tintDarkMap(map);
+          addBuildings(map, themeRef.current);
+        });
         map.on("click", () => onSelectRef.current(null));
         map.on("error", (event) => {
           if (!map.loaded() && event.error?.message) setFailed(event.error.message);

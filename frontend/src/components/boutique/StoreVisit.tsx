@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
-import { formatRating, getStore, type StoreRecord } from "@/dashboard/stores";
+import { formatRating, getStoreBySlug, type StoreRecord } from "@/dashboard/stores";
 import { BoutiqueExperience } from "./BoutiqueExperience";
 
 type VisitState =
@@ -13,12 +13,12 @@ type VisitState =
   | { status: "ready"; store: StoreRecord; userId: string | null };
 
 /** Membuka butik 3D milik satu toko dari peta: produk toko itu saja, atau rak kosong. */
-export function StoreVisit({ storeId, manage }: { storeId: string; manage: boolean }) {
+export function StoreVisit({ slug, manage }: { slug: string; manage: boolean }) {
   const [state, setState] = useState<VisitState>({ status: "loading" });
 
   useEffect(() => {
     let active = true;
-    const store = getStore(storeId);
+    const store = getStoreBySlug(slug);
     if (!store) {
       setState({ status: "missing" });
       return;
@@ -38,7 +38,7 @@ export function StoreVisit({ storeId, manage }: { storeId: string; manage: boole
     return () => {
       active = false;
     };
-  }, [storeId]);
+  }, [slug]);
 
   if (state.status === "loading") {
     return <div className="boutique-arrival" style={{ animation: "none" }} aria-hidden="true" />;

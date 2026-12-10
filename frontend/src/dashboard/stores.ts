@@ -328,8 +328,20 @@ export function loadStores(): StoreRecord[] {
   return stores;
 }
 
-export function getStore(id: string): StoreRecord | null {
-  return loadStores().find((store) => store.id === id) ?? null;
+/** Slug nama toko untuk URL `/simulation/{slug}`. */
+export function storeSlug(name: string): string {
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "toko";
+}
+
+export function getStoreBySlug(slug: string): StoreRecord | null {
+  const target = slug.toLowerCase();
+  return loadStores().find((store) => storeSlug(store.name) === target) ?? null;
 }
 
 export function createStore(input: NewStoreInput): StoreRecord {

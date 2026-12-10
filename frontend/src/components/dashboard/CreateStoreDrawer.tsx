@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { reverseGeocode, searchPlaces, type GeocodeResult } from "@/dashboard/geocode";
 import { formatCoordinates, isValidLngLat, roundCoord, toGeoPoint, type LngLat } from "@/dashboard/spatial";
 import { createStore, prepareStoreImage, type StoreRecord } from "@/dashboard/stores";
-import { BANDUNG_CENTER, mapStyle } from "./StoreMap";
+import { BANDUNG_CENTER, mapStyle, tintDarkMap } from "./StoreMap";
 
 interface CreateStoreDrawerProps {
   open: boolean;
@@ -103,6 +103,7 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
         attributionControl: { compact: true },
       });
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+      if (theme === "dark") map.on("style.load", () => tintDarkMap(map));
       const element = document.createElement("span");
       element.className = "picker-pin";
       const marker = new maplibre.Marker({ element, draggable: true, anchor: "bottom" })

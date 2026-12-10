@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CATEGORY_BY_ID, finalPrice, formatRupiah, type BoutiqueProduct } from "@/store3d/catalog";
+import { getStoreBySlug } from "@/dashboard/stores";
 import { loadStoredCart } from "@/store3d/storage";
 import { SLOT_LABEL, TRY_ON_SLOTS, slotForCategory, type TryOnSlot } from "@/fitting/TryOnEngine";
 
@@ -37,8 +38,15 @@ function garmentReference(product: BoutiqueProduct): string | null {
   return canvas.toDataURL("image/png");
 }
 
-export function TryOnExperience({ storeName, storeId }: { storeName: string; storeId?: string }) {
-  const storeHref = storeId ? `/simulation?toko=${encodeURIComponent(storeId)}` : "/simulation";
+export function TryOnExperience({
+  storeName,
+  storeSlug,
+  storeId,
+}: {
+  storeName: string;
+  storeSlug: string;
+  storeId?: string;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraRequestRef = useRef(0);
@@ -54,9 +62,20 @@ export function TryOnExperience({ storeName, storeId }: { storeName: string; sto
   const [hdBusy, setHdBusy] = useState(false);
   const [hdError, setHdError] = useState<string | null>(null);
   const [hdResult, setHdResult] = useState<string | null>(null);
+  // Nama toko tersimpan di localStorage browser, jadi baru bisa dibaca setelah mount.
+  const [visit, setVisit] = useState({ name: storeName, href: "/simulation" });
+  // Keranjang disimpan per ID toko; ID diturunkan dari slug agar URL tetap bersih.
+  const [cartScope, setCartScope] = useState<string | undefined>(storeId);
 
   useEffect(() => {
-    const items = loadStoredCart(storeId);
+    const store = getStoreBySlug(storeSlug);
+    if (!store) return;
+    setVisit({ name: store.name, href: `/simulation/${storeSlug}` });
+    if (!storeId) setCartScope(store.id);
+  }, [storeSlug, storeId]);
+
+  useEffect(() => {
+    const items = loadStoredCart(cartScope);
     setCartItems(items);
     let cancelled = false;
     fetch("/api/tryon-photo")
@@ -70,7 +89,7 @@ export function TryOnExperience({ storeName, storeId }: { storeName: string; sto
     return () => {
       cancelled = true;
     };
-  }, [storeId]);
+  }, [cartScope]);
 
   useEffect(() => {
     return () => {
@@ -274,11 +293,11 @@ export function TryOnExperience({ storeName, storeId }: { storeName: string; sto
     <main className="tryon-shell">
       <header className="tryon-header">
         <div className="tryon-heading">
-          <Link className="tryon-back" href={storeHref} aria-label="Kembali ke toko">
+          <Link className="tryon-back" href={visit.href} aria-label="Kembali ke simulasi toko">
             <ArrowLeft aria-hidden="true" />
           </Link>
           <div>
-            <p>{storeName}</p>
+            <p>{visit.name}</p>
             <h1>Ruang coba</h1>
           </div>
         </div>
@@ -300,7 +319,7 @@ export function TryOnExperience({ storeName, storeId }: { storeName: string; sto
               <ShoppingBasket aria-hidden="true" />
               <h3>Keranjang masih kosong</h3>
               <p>Kembali ke toko dan masukkan pakaian ke keranjang sebelum mencobanya.</p>
-              <Link href={storeHref}>Ambil pakaian di toko</Link>
+              <Link href={visit.href}>Ambil pakaian di toko</Link>
             </div>
           ) : (
             <>

@@ -163,3 +163,39 @@
 @keyframes dashboard-rise {
   from { transform: translateY(8px); opacity: 0; }
 }
+
+/* Strip header dashboard memakai biru brand yang sama dengan tombol
+   "Buat toko" (#4169e1). Token di-scope ulang agar isi bar ikut putih. */
+.dashboard-rail {
+  --color-canvas: #4169e1;
+  --color-canvas-soft: rgba(255, 255, 255, 0.16);
+  --color-surface: #ffffff;
+  --color-panel: rgba(255, 255, 255, 0.16);
+  --color-ink: #ffffff;
+  --color-muted: rgba(255, 255, 255, 0.74);
+  --color-line: rgba(255, 255, 255, 0.22);
+  background-color: #4169e1;
+  color: var(--color-ink);
+}
+
+/* Dropdown akun berada di dalam strip biru, jadi token warna dikembalikan
+   agar kartunya tetap memakai tema halaman (bukan teks putih di atas biru). */
+.account-menu {
+  --color-canvas: #ffffff;
+  --color-canvas-soft: #f8fcfd;
+  --color-surface: #ffffff;
+  --color-ink: #1d3557;
+  --color-muted: #5d6f84;
+  --color-line: #dce7eb;
+  --color-danger: #b42318;
+}
+
+:root[data-theme="dark"] .account-menu {
+  --color-canvas: #0d1829;
+  --color-canvas-soft: #111f33;
+  --color-surface: #1d3557;
+  --color-ink: #f4f8fb;
+  --color-muted: #b6c6d5;
+  --color-line: #36506f;
+  --color-danger: #fda29b;
+}
