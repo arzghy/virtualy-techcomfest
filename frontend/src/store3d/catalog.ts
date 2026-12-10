@@ -41,6 +41,10 @@ export interface BoutiqueProduct {
   stock: number;
   sizes: string;
   appearance: GarmentAppearance;
+  /** Persentase diskon 0–99, sesuai kolom `products.discount_percent`. */
+  discountPercent?: number;
+  /** Nama warna yang dibaca pembeli, sesuai kolom `products.color_name`. */
+  colorName?: string;
   isSample?: boolean;
 }
 
@@ -189,6 +193,62 @@ export const DEFAULT_APPEARANCE: GarmentAppearance = {
   patternTexture: null,
   patternRepeat: 2,
 };
+
+export function finalPrice(product: Pick<BoutiqueProduct, "price" | "discountPercent">): number {
+  const discount = Math.min(99, Math.max(0, product.discountPercent ?? 0));
+  return Math.round(product.price * (1 - discount / 100));
+}
+
+function toHsl(hex: string): { h: number; s: number; l: number } | null {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return null;
+  const value = Number.parseInt(match[1], 16);
+  const r = ((value >> 16) & 255) / 255;
+  const g = ((value >> 8) & 255) / 255;
+  const b = (value & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return { h: 0, s: 0, l };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h: number;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s, l };
+}
+
+/**
+ * Nama warna kain dalam bahasa Indonesia untuk mengisi kolom Warna otomatis.
+ * Berbasis rona, saturasi, dan kecerahan agar warna kain yang lembut tidak terbaca abu-abu.
+ */
+export function describeColor(hex: string): string {
+  const hsl = toHsl(hex);
+  if (!hsl) return "";
+  const { h, s, l } = hsl;
+  if (l < 0.14) return "Hitam";
+  if (l > 0.93 && s < 0.4) return "Putih";
+  if (s < 0.12) return l < 0.35 ? "Abu-abu tua" : l < 0.72 ? "Abu-abu" : "Abu-abu muda";
+  if (h < 15 || h >= 345) return l < 0.35 ? "Marun" : l > 0.75 ? "Merah muda" : "Merah";
+  if (h < 40) {
+    if (s < 0.45 || l < 0.45) return l < 0.5 ? "Cokelat" : l < 0.75 ? "Cokelat muda" : "Krem";
+    return "Oranye";
+  }
+  if (h < 65) return s < 0.45 ? (l > 0.7 ? "Krem" : "Khaki") : "Kuning";
+  if (h < 160) {
+    if (s < 0.35) return l > 0.6 ? "Hijau sage" : "Hijau zaitun";
+    return l < 0.3 ? "Hijau tua" : l > 0.7 ? "Hijau mint" : "Hijau";
+  }
+  if (h < 195) return "Toska";
+  if (h < 250) {
+    if (l < 0.3) return "Biru dongker";
+    if (s < 0.35) return "Biru keabuan";
+    return l > 0.7 ? "Biru muda" : "Biru";
+  }
+  if (h < 290) return l > 0.7 ? "Lavender" : "Ungu";
+  return l > 0.7 ? "Merah muda" : "Ungu kemerahan";
+}
 
 export function formatRupiah(value: number): string {
   return new Intl.NumberFormat("id-ID", {

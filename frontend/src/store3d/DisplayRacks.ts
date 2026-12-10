@@ -31,6 +31,7 @@ interface RackMaterials {
 }
 
 const RACK_WIDTH = 1.82;
+const QUICK_VIEW_DISTANCE = 1.7;
 const RACK_DEPTH = 0.62;
 const SHOE_RACK_WIDTH = 3.65;
 const SHOE_RACK_DEPTH = 1.14;
@@ -311,7 +312,8 @@ export class DisplayRacks {
     const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(
       unit.group.getWorldQuaternion(new THREE.Quaternion()),
     );
-    const position = target.clone().addScaledVector(forward, 3.2);
+    // Tetap di dalam radius interaksi 2 m agar produk bisa diklik langsung dari tampilan rak.
+    const position = target.clone().addScaledVector(forward, QUICK_VIEW_DISTANCE);
     position.y = 1.65;
     return { position, target };
   }

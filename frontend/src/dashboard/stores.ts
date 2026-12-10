@@ -1,5 +1,6 @@
 import {
   CATEGORY_BY_ID,
+  describeColor,
   type BoutiqueProduct,
   type GarmentCategoryId,
 } from "@/store3d/catalog";
@@ -156,7 +157,14 @@ interface SeedStore {
   ratingAvg: number;
   ratingCount: number;
   reviews: Array<{ author: string; rating: number; comment: string; daysAgo: number }>;
-  products: Array<{ name: string; category: GarmentCategoryId; price: number; stock: number; sizes: string }>;
+  products: Array<{
+    name: string;
+    category: GarmentCategoryId;
+    price: number;
+    stock: number;
+    sizes: string;
+    discount?: number;
+  }>;
 }
 
 const SEED_STORES: SeedStore[] = [
@@ -175,7 +183,7 @@ const SEED_STORES: SeedStore[] = [
     products: [
       { name: "Kemeja tenun Garut", category: "kemeja_panjang", price: 345000, stock: 8, sizes: "M, L, XL" },
       { name: "Rok lilit tenun ikat", category: "rok_panjang", price: 289000, stock: 5, sizes: "S, M, L" },
-      { name: "Kaos garis Dago Pakar", category: "kaos_panjang", price: 159000, stock: 14, sizes: "S, M, L, XL" },
+      { name: "Kaos garis Dago Pakar", category: "kaos_panjang", price: 159000, stock: 14, sizes: "S, M, L, XL", discount: 15 },
     ],
   },
   {
@@ -192,7 +200,7 @@ const SEED_STORES: SeedStore[] = [
     products: [
       { name: "Kemeja kotak Braga", category: "kemeja_pendek", price: 229000, stock: 10, sizes: "S, M, L, XL" },
       { name: "Kemeja oxford biru", category: "kemeja_panjang", price: 279000, stock: 6, sizes: "M, L, XL" },
-      { name: "Chino ivory", category: "celana_panjang", price: 249000, stock: 9, sizes: "29, 30, 31, 32, 33" },
+      { name: "Chino ivory", category: "celana_panjang", price: 249000, stock: 9, sizes: "29, 30, 31, 32, 33", discount: 20 },
       { name: "Overshirt drill navy", category: "jaket", price: 389000, stock: 4, sizes: "M, L" },
     ],
   },
@@ -228,7 +236,7 @@ const SEED_STORES: SeedStore[] = [
     products: [
       { name: "Kemeja batik Parang", category: "kemeja_panjang", price: 425000, stock: 6, sizes: "M, L, XL, XXL" },
       { name: "Rok batik Mega Mendung", category: "rok_panjang", price: 335000, stock: 4, sizes: "S, M, L" },
-      { name: "Kemeja batik Kawung", category: "kemeja_pendek", price: 299000, stock: 9, sizes: "M, L, XL" },
+      { name: "Kemeja batik Kawung", category: "kemeja_pendek", price: 299000, stock: 9, sizes: "M, L, XL", discount: 10 },
     ],
   },
   {
@@ -270,6 +278,8 @@ function seedStores(): StoreRecord[] {
         price: product.price,
         stock: product.stock,
         sizes: product.sizes,
+        discountPercent: product.discount ?? 0,
+        colorName: describeColor(CATEGORY_BY_ID[product.category].sampleColor),
         appearance: createSampleAppearance(CATEGORY_BY_ID[product.category]),
         isSample: false,
       }));

@@ -18,10 +18,14 @@ function formatStoreName(slug: string): string {
 
 export default async function TryOnPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ storeName: string }>;
+  searchParams: Promise<{ toko?: string | string[] }>;
 }) {
   const { storeName } = await params;
+  const { toko } = await searchParams;
+  const storeId = typeof toko === "string" && toko ? toko : undefined;
 
-  return <TryOnExperience storeName={formatStoreName(storeName)} />;
+  return <TryOnExperience storeName={formatStoreName(storeName)} storeId={storeId} />;
 }
