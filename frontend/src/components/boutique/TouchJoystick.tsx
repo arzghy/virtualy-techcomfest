@@ -1,0 +1,83 @@
+"use client";
+
+import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+
+const RADIUS = 44;
+const DEAD_ZONE = 0.12;
+
+interface TouchJoystickProps {
+  /** x = kanan (+) / kiri (-), y = maju (+) / mundur (-); keduanya -1..1. */
+  onMove: (x: number, y: number) => void;
+  hidden?: boolean;
+}
+
+/**
+ * Joystick untuk berjalan di butik 3D lewat layar sentuh. Menoleh tetap dengan menggeser
+ * layar; komponen ini hanya tampil pada perangkat ber-pointer kasar (lihat boutique.css).
+ */
+export function TouchJoystick({ onMove, hidden = false }: TouchJoystickProps) {
+  const baseRef = useRef<HTMLDivElement>(null);
+  const pointerRef = useRef<number | null>(null);
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+
+  const update = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const base = baseRef.current;
+      if (!base) return;
+      const rect = base.getBoundingClientRect();
+      let dx = event.clientX - (rect.left + rect.width / 2);
+      let dy = event.clientY - (rect.top + rect.height / 2);
+      const distance = Math.hypot(dx, dy);
+      if (distance > RADIUS) {
+        dx = (dx / distance) * RADIUS;
+        dy = (dy / distance) * RADIUS;
+      }
+      setKnob({ x: dx, y: dy });
+      const x = dx / RADIUS;
+      const y = -dy / RADIUS;
+      if (Math.hypot(x, y) < DEAD_ZONE) onMove(0, 0);
+      else onMove(x, y);
+    },
+    [onMove],
+  );
+
+  const release = useCallback(() => {
+    pointerRef.current = null;
+    setKnob({ x: 0, y: 0 });
+    onMove(0, 0);
+  }, [onMove]);
+
+  return (
+    <div
+      ref={baseRef}
+      className="touch-joystick"
+      hidden={hidden}
+      role="presentation"
+      onPointerDown={(event) => {
+        if (pointerRef.current !== null) return;
+        pointerRef.current = event.pointerId;
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          // Pointer sudah dilepas sebelum sempat ditangkap; gerakan tetap dibaca dari event ini.
+        }
+        event.stopPropagation();
+        update(event);
+      }}
+      onPointerMove={(event) => {
+        if (event.pointerId === pointerRef.current) update(event);
+      }}
+      onPointerUp={(event) => {
+        if (event.pointerId === pointerRef.current) release();
+      }}
+      onPointerCancel={(event) => {
+        if (event.pointerId === pointerRef.current) release();
+      }}
+      onLostPointerCapture={(event) => {
+        if (event.pointerId === pointerRef.current) release();
+      }}
+    >
+      <span className="touch-joystick__knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
+    </div>
+  );
+}

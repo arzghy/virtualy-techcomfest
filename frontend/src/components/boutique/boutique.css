@@ -1367,3 +1367,49 @@
   font-size: 11px;
   font-weight: 600;
 }
+
+/* Joystick sentuh: hanya untuk perangkat tanpa mouse/keyboard. */
+.touch-joystick {
+  position: absolute;
+  z-index: 7;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: none;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.38);
+  box-shadow: 0 10px 24px rgba(13, 24, 41, 0.16);
+  backdrop-filter: blur(6px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-joystick__knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #4169e1;
+  box-shadow: 0 4px 10px rgba(13, 24, 41, 0.22);
+  pointer-events: none;
+  transition: transform 80ms linear;
+}
+
+:root[data-theme="dark"] .touch-joystick {
+  border-color: rgba(143, 205, 243, 0.35);
+  background: rgba(13, 24, 41, 0.45);
+}
+
+@media (pointer: coarse) {
+  .touch-joystick:not([hidden]) {
+    display: grid;
+  }
+
+  .control-guide {
+    display: none;
+  }
+}

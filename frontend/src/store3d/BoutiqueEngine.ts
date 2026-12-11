@@ -87,6 +87,8 @@ export class BoutiqueEngine {
   private hoverMaterials: THREE.MeshStandardMaterial[] = [];
   private hoverEmissive = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; intensity: number }>();
   private readonly pressedKeys = new Set<string>();
+  /** Masukan analog joystick sentuh: x = geser kanan, y = maju; panjang vektor 0..1. */
+  private readonly stickInput = new THREE.Vector2();
   private readonly walkVelocity = new THREE.Vector3();
   private readonly pointerDown = new THREE.Vector2();
   private readonly lastPointer = new THREE.Vector2();
@@ -464,10 +466,12 @@ export class BoutiqueEngine {
   private updateMovement(delta: number): void {
     const forwardInput =
       Number(this.pressedKeys.has("w") || this.pressedKeys.has("arrowup")) -
-      Number(this.pressedKeys.has("s") || this.pressedKeys.has("arrowdown"));
+      Number(this.pressedKeys.has("s") || this.pressedKeys.has("arrowdown")) +
+      this.stickInput.y;
     const sideInput =
       Number(this.pressedKeys.has("d") || this.pressedKeys.has("arrowright")) -
-      Number(this.pressedKeys.has("a") || this.pressedKeys.has("arrowleft"));
+      Number(this.pressedKeys.has("a") || this.pressedKeys.has("arrowleft")) +
+      this.stickInput.x;
     const forwardX = -Math.sin(this.yaw);
     const forwardZ = -Math.cos(this.yaw);
     const rightX = Math.cos(this.yaw);
@@ -477,8 +481,10 @@ export class BoutiqueEngine {
     const inputLength = Math.hypot(desiredX, desiredZ);
     const speed = this.pressedKeys.has("shift") ? FAST_WALK_SPEED : WALK_SPEED;
     if (inputLength > 0) {
-      desiredX = (desiredX / inputLength) * speed;
-      desiredZ = (desiredZ / inputLength) * speed;
+      // Keyboard selalu bernilai penuh; joystick yang didorong sebagian berjalan lebih pelan.
+      const strength = Math.min(1, inputLength);
+      desiredX = (desiredX / inputLength) * speed * strength;
+      desiredZ = (desiredZ / inputLength) * speed * strength;
     }
     const responsiveness = inputLength > 0 ? 10 : 14;
     this.walkVelocity.set(
@@ -736,6 +742,13 @@ export class BoutiqueEngine {
     this.popAnimations.clear();
     this.racks.clear();
     this.callbacks.onProductSelected(null);
+  }
+
+  /** Joystick sentuh: x = kanan (+) / kiri (-), y = maju (+) / mundur (-). */
+  setMoveInput(x: number, y: number): void {
+    this.stickInput.set(x, y);
+    if (this.stickInput.lengthSq() > 1) this.stickInput.normalize();
+    if (this.stickInput.lengthSq() > 0) this.flight = null;
   }
 
   flyToMain(): void {
