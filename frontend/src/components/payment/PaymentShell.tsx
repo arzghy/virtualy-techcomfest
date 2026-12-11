@@ -1,0 +1,50 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Logo } from "@/components/logo";
+
+/** Kerangka halaman pesanan & voucher, mengikuti gaya halaman profil. */
+export function PaymentShell({
+  title,
+  backHref = "/dashboard",
+  backLabel = "Kembali ke peta",
+  children,
+}: {
+  title: string;
+  backHref?: string;
+  backLabel?: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className="min-h-dvh bg-canvas px-5 py-10 text-ink print:bg-white print:py-0">
+      <div className="mx-auto w-full max-w-2xl space-y-6">
+        <div className="flex items-center justify-between gap-4 print:hidden">
+          <Logo wordmark className="text-xl" />
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink"
+          >
+            <ArrowLeft className="size-4" strokeWidth={1.6} aria-hidden="true" />
+            {backLabel}
+          </Link>
+        </div>
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">{title}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+export function Notice({ tone = "muted", children }: { tone?: "muted" | "danger" | "success"; children: ReactNode }) {
+  const toneClass =
+    tone === "danger"
+      ? "border-danger text-danger"
+      : tone === "success"
+        ? "border-emerald-600 text-emerald-700 dark:text-emerald-400"
+        : "border-line text-muted";
+  return (
+    <p role={tone === "danger" ? "alert" : "status"} className={`rounded-xl border bg-surface px-4 py-3 text-sm ${toneClass}`}>
+      {children}
+    </p>
+  );
+}

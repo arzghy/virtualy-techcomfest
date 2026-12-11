@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LogOut, User } from "lucide-react";
+import { LogOut, Receipt, ScanLine, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface AccountMenuProps {
@@ -86,6 +86,24 @@ export function AccountMenu({
             >
               <User className="size-4" strokeWidth={1.6} aria-hidden="true" />
               Profil
+            </Link>
+            <Link
+              href="/pesanan"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-canvas-soft"
+            >
+              <Receipt className="size-4" strokeWidth={1.6} aria-hidden="true" />
+              Pesanan & voucher
+            </Link>
+            <Link
+              href="/dashboard/voucher"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-canvas-soft"
+            >
+              <ScanLine className="size-4" strokeWidth={1.6} aria-hidden="true" />
+              Tukar voucher
             </Link>
             <button
               type="button"

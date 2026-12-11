@@ -15,6 +15,7 @@ Alternatif melalui koneksi database langsung (bukan pooler transaction mode):
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_initial.sql
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0002_storage.sql
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0003_dashboard_api.sql
+psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0004_payment_snap.sql
 ```
 
 `0003_dashboard_api.sql` menambah kolom yang dipakai API dashboard Go: `stores.facade_color`, `products.color_name`, `products.texture_mode`, `products.pattern_repeat`, serta membatasi `products.discount_percent` pada 0-99.
@@ -47,3 +48,5 @@ Migrasi mengaktifkan PostGIS, membuat tabel/RLS, serta bucket `store-images`, `p
 2. Di **Supabase Dashboard → Authentication → Sign In / Providers → Google**, masukkan Client ID/Secret lalu aktifkan provider.
 3. Di **Authentication → URL Configuration**, isi Site URL dengan `${FRONTEND_URL}` dan tambahkan `${FRONTEND_URL}/auth/callback` ke Redirect URLs. Untuk lokal, gunakan `http://localhost:3000`.
 4. Backend menerima access token Supabase melalui `Authorization: Bearer <token>`. HS256 memakai `SUPABASE_JWT_SECRET`; RS256/ES256 memakai JWKS tanpa konfigurasi tambahan.
+
+`0004_payment_snap.sql` menyimpan token Snap Midtrans pada `orders` agar pembeli bisa melanjutkan pembayaran, dan menambah indeks kode voucher.

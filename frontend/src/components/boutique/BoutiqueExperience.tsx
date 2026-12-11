@@ -30,6 +30,7 @@ import {
   loadProducts,
   saveLocalProduct,
 } from "@/store3d/product-repository";
+import { checkoutCart, isPaymentEnabled, openSnap } from "@/payment/orders";
 import { ProductStudio } from "./ProductStudio";
 import { TouchJoystick } from "./TouchJoystick";
 
@@ -345,6 +346,45 @@ export function BoutiqueExperience({
       .values(),
   );
 
+  const cartTotal = cartGroups.reduce((sum, group) => sum + finalPrice(group.product) * group.quantity, 0);
+  const [paying, setPaying] = useState(false);
+  const payBlockedReason = !store
+    ? "Simulasi contoh tidak dapat dibayar. Kunjungi toko dari peta untuk berbelanja."
+    : store.isOwner
+      ? "Ini toko Anda sendiri, jadi tidak dapat dibeli."
+      : !isPaymentEnabled() || !isRemoteStore(storeId)
+        ? "Pembayaran online belum diaktifkan di server ini."
+        : null;
+
+  const payAtCashier = useCallback(async () => {
+    if (payBlockedReason || !storeId || cartGroups.length === 0) return;
+    setPaying(true);
+    setError(null);
+    try {
+      const order = await checkoutCart(
+        storeId,
+        cartGroups.map(({ product, quantity }) => ({ productId: product.id, quantity, color: product.colorName })),
+      );
+      if (!order.snap_token) throw new Error("Token pembayaran tidak diterima dari server.");
+      const result = await openSnap(order.snap_token);
+      if (result === "closed") {
+        setNotice(`Pesanan ${order.code} tersimpan. Lanjutkan pembayaran kapan saja dari menu Pesanan & Voucher.`);
+        return;
+      }
+      if (result === "success" || result === "pending") {
+        // Barang sudah tercatat di pesanan, jadi keranjang dikosongkan.
+        setCartItems([]);
+        saveStoredCart([], storeId);
+        engineRef.current?.syncCart([]);
+      }
+      router.push(`/pesanan/${encodeURIComponent(order.code)}`);
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setPaying(false);
+    }
+  }, [cartGroups, payBlockedReason, router, storeId]);
+
   const moveWithStick = useCallback((x: number, y: number) => {
     engineRef.current?.setMoveInput(x, y);
   }, []);
@@ -529,6 +569,23 @@ export function BoutiqueExperience({
               ))}
             </ul>
           )}
+          {cartGroups.length > 0 ? (
+            <footer className="cart-panel__checkout">
+              <div className="cart-panel__total">
+                <span>Total</span>
+                <strong>{formatRupiah(cartTotal)}</strong>
+              </div>
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => void payAtCashier()}
+                disabled={paying || Boolean(payBlockedReason)}
+              >
+                {paying ? "Menyiapkan pembayaran…" : "Bayar di kasir"}
+              </button>
+              {payBlockedReason ? <small>{payBlockedReason}</small> : <small>QRIS, VA bank, e-wallet, dan kartu lewat Midtrans.</small>}
+            </footer>
+          ) : null}
         </aside>
       ) : null}
 
