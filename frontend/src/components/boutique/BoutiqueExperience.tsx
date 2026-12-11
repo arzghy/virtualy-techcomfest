@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { resetStoreTheme, saveStoreTheme, storeSlug } from "@/dashboard/stores";
+import { resetStoreTheme, saveStoreTheme, setPendingMapFocus, storeSlug } from "@/dashboard/stores";
 import {
   loadLocalStoreTheme,
   resolveStoreTheme,
@@ -608,6 +608,7 @@ export function BoutiqueExperience({
     return action.type === "VISIT_STORE";
   });
 
+  const showVirty = Boolean(store && !embedded && !cartOpen && !checkoutOpen);
   const ShellTag = embedded ? "div" : "main";
 
   return (
@@ -623,7 +624,12 @@ export function BoutiqueExperience({
       <header className="boutique-header">
         {store ? (
           <div className="boutique-brand boutique-brand--store">
-            <Link href={`/dashboard?toko=${encodeURIComponent(store.id)}`} className="boutique-back" aria-label="Kembali ke peta dashboard">
+            <Link
+              href="/dashboard"
+              onClick={() => setPendingMapFocus(store.id)}
+              className="boutique-back"
+              aria-label="Kembali ke peta dashboard"
+            >
               <ArrowLeft aria-hidden="true" />
               <span className="action-button__label">Peta</span>
             </Link>
@@ -1026,7 +1032,7 @@ export function BoutiqueExperience({
         onMove={moveWithStick}
       />
 
-      <aside className="control-guide" aria-label="Panduan kontrol butik">
+      <aside className={`control-guide${showVirty ? " control-guide--with-virty" : ""}`} aria-label="Panduan kontrol butik">
         <div className="control-guide__wasd" aria-hidden="true">
           <kbd>W</kbd>
           <div className="control-guide__row">
@@ -1080,11 +1086,11 @@ export function BoutiqueExperience({
         onPaid={handlePaid}
       />
 
-      {store && !embedded && !cartOpen && !checkoutOpen ? (
+      {showVirty ? (
         <VirtyWidget
           getContext={virtyContext}
-          canManageProducts={store.isOwner && isRemoteStore(storeId)}
-          anchorClassName="bottom-20 right-4"
+          canManageProducts={Boolean(store?.isOwner) && isRemoteStore(storeId)}
+          anchorClassName="bottom-4 right-4"
         />
       ) : null}
     </ShellTag>

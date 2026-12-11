@@ -96,6 +96,65 @@ function addBuildings(map: MapLibreMap, theme: "light" | "dark") {
   });
 }
 
+function create3DToggleControl(): import("maplibre-gl").IControl {
+  let container: HTMLDivElement | null = null;
+  let button: HTMLButtonElement | null = null;
+  let mapInstance: MapLibreMap | null = null;
+  let syncState: (() => void) | null = null;
+
+  return {
+    onAdd(map) {
+      mapInstance = map;
+      container = document.createElement("div");
+      container.className = "maplibregl-ctrl maplibregl-ctrl-group";
+
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "map-3d-toggle";
+      button.textContent = "3D";
+
+      syncState = () => {
+        if (!button || !mapInstance) return;
+        const is3D = mapInstance.getPitch() >= 5;
+        button.setAttribute("aria-pressed", String(is3D));
+        button.setAttribute(
+          "aria-label",
+          is3D ? "Ubah peta ke tampilan 2D datar" : "Kembalikan peta ke mode 3D",
+        );
+        button.title = is3D ? "Mode 2D datar" : "Kembalikan mode 3D";
+      };
+
+      button.addEventListener("click", () => {
+        if (!mapInstance) return;
+        const is3D = mapInstance.getPitch() >= 5;
+        mapInstance.easeTo({
+          pitch: is3D ? 0 : 45,
+          duration: 450,
+          essential: true,
+        });
+      });
+
+      map.on("pitch", syncState);
+      map.on("pitchend", syncState);
+      syncState();
+
+      container.appendChild(button);
+      return container;
+    },
+    onRemove() {
+      if (mapInstance && syncState) {
+        mapInstance.off("pitch", syncState);
+        mapInstance.off("pitchend", syncState);
+      }
+      container?.remove();
+      container = null;
+      button = null;
+      mapInstance = null;
+      syncState = null;
+    },
+  };
+}
+
 export interface StoreMapHandle {
   flyTo: (
     position: LngLat,
@@ -108,8 +167,18 @@ interface StoreMapProps {
   selectedId: string | null;
   theme: "light" | "dark";
   userPosition: LngLat | null;
+  sidebarOpen?: boolean;
   onSelect: (storeId: string | null) => void;
   popup: ReactNode;
+}
+
+function computeMapPadding(container: HTMLElement, sidebarOpen: boolean) {
+  if (!sidebarOpen) return { top: 0, right: 0, bottom: 0, left: 0 };
+  const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
+  if (isDesktop) {
+    return { top: 0, right: 0, bottom: 0, left: Math.min(360, Math.floor(container.clientWidth * 0.45)) };
+  }
+  return { top: 0, right: 0, bottom: Math.round(container.clientHeight * 0.45), left: 0 };
 }
 
 function tagLabel(store: StoreRecord): string {
@@ -119,7 +188,7 @@ function tagLabel(store: StoreRecord): string {
 }
 
 export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function StoreMap(
-  { stores, selectedId, theme, userPosition, onSelect, popup },
+  { stores, selectedId, theme, userPosition, sidebarOpen = true, onSelect, popup },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -129,11 +198,14 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
   const userMarkerRef = useRef<Marker | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const themeRef = useRef(theme);
+  const sidebarOpenRef = useRef(sidebarOpen);
+  const prevSidebarOpenRef = useRef<boolean | null>(null);
   const onSelectRef = useRef(onSelect);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [popupNode, setPopupNode] = useState<HTMLDivElement | null>(null);
 
+  sidebarOpenRef.current = sidebarOpen;
   onSelectRef.current = onSelect;
 
   useImperativeHandle(ref, () => ({
@@ -144,6 +216,8 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
           resolve();
           return;
         }
+        const pad = map.getPadding();
+        const visibleHeight = Math.max(200, map.getContainer().clientHeight - (pad.top ?? 0) - (pad.bottom ?? 0));
         map.once("moveend", () => resolve());
         map.flyTo({
           center: [position.lng, position.lat],
@@ -152,7 +226,7 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
           duration: options.duration ?? 1400,
           essential: true,
           // Geser pin ke bawah agar kartu popup di atasnya muat di layar.
-          offset: [0, options.offset ?? Math.min(280, map.getContainer().clientHeight * 0.4)],
+          offset: [0, options.offset ?? Math.min(280, visibleHeight * 0.4)],
         });
       }),
   }));
@@ -161,6 +235,21 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
     const container = containerRef.current;
     if (!container) return;
     let disposed = false;
+    let resizeFrame = 0;
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (resizeFrame) cancelAnimationFrame(resizeFrame);
+            resizeFrame = requestAnimationFrame(() => {
+              resizeFrame = 0;
+              const map = mapRef.current;
+              if (!map) return;
+              map.resize();
+              map.setPadding(computeMapPadding(container, sidebarOpenRef.current));
+            });
+          })
+        : null;
+    observer?.observe(container);
 
     void import("maplibre-gl")
       .then((maplibre) => {
@@ -172,26 +261,40 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
           center: [BANDUNG_CENTER.lng, BANDUNG_CENTER.lat],
           zoom: 12.6,
           pitch: 30,
-          attributionControl: { compact: true },
+          attributionControl: false,
         });
-        map.addControl(new maplibre.NavigationControl({ visualizePitch: true }), "bottom-right");
+        map.addControl(new maplibre.NavigationControl({ visualizePitch: true }), "top-right");
+        map.addControl(create3DToggleControl(), "top-right");
+        map.addControl(new maplibre.AttributionControl({ compact: true }), "top-right");
+        const collapseAttribution = () => {
+          const attrib = container.querySelector(".maplibregl-ctrl-attrib");
+          if (!attrib) return;
+          attrib.classList.remove("maplibregl-compact-show");
+          attrib.removeAttribute("open");
+        };
+        collapseAttribution();
         map.on("style.load", () => {
           if (themeRef.current === "dark") tintDarkMap(map);
           addBuildings(map, themeRef.current);
+          collapseAttribution();
         });
         map.on("click", () => onSelectRef.current(null));
         map.on("error", (event) => {
           if (!map.loaded() && event.error?.message) setFailed(event.error.message);
         });
         map.once("load", () => {
-          if (!disposed) setReady(true);
+          if (disposed) return;
+          collapseAttribution();
+          map.setPadding(computeMapPadding(container, sidebarOpenRef.current));
+          prevSidebarOpenRef.current = sidebarOpenRef.current;
+          setReady(true);
         });
 
         const node = document.createElement("div");
         popupRef.current = new maplibre.Popup({
           closeButton: false,
           closeOnClick: false,
-          maxWidth: "336px",
+          maxWidth: "min(360px, 92vw)",
           anchor: "bottom",
           offset: 48,
           className: "store-popup",
@@ -207,6 +310,8 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
     const markers = markersRef.current;
     return () => {
       disposed = true;
+      if (resizeFrame) cancelAnimationFrame(resizeFrame);
+      observer?.disconnect();
       markers.forEach((marker) => marker.remove());
       markers.clear();
       popupRef.current?.remove();
@@ -221,6 +326,15 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
     if (!map || !ready) return;
     map.setStyle(mapStyle(theme));
   }, [theme, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container || !ready) return;
+    if (prevSidebarOpenRef.current === sidebarOpen) return;
+    prevSidebarOpenRef.current = sidebarOpen;
+    map.easeTo({ padding: computeMapPadding(container, sidebarOpen), duration: 220 });
+  }, [sidebarOpen, ready]);
 
   // Sinkronkan marker dengan daftar toko; marker baru muncul tanpa muat ulang halaman.
   useEffect(() => {

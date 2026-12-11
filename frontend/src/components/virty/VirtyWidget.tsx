@@ -6,7 +6,7 @@ import { Check, ImagePlus, Loader2, MapPin, Mic, Send, Square, Store, Trash2, X 
 import { cn } from "@/lib/utils";
 import { isApiEnabled } from "@/lib/api-client";
 import { uploadImage } from "@/lib/upload-image";
-import { storeSlug } from "@/dashboard/stores";
+import { setPendingMapFocus, storeSlug } from "@/dashboard/stores";
 import { CATEGORY_BY_ID, describeColor, formatRupiah } from "@/store3d/catalog";
 import { extractGarmentImage } from "@/utils/imageColorPattern";
 import {
@@ -143,7 +143,10 @@ function StoreCard({ store }: { store: VirtyStoreCard }) {
       latitude: store.latitude,
       longitude: store.longitude,
     });
-    if (!handled) router.push(`/dashboard?toko=${encodeURIComponent(store.id)}`);
+    if (!handled) {
+      setPendingMapFocus(store.id);
+      router.push("/dashboard");
+    }
   };
   const visit = () => {
     const handled = runVirtyAction({ type: "VISIT_STORE", storeId: store.id, storeName: store.name });
