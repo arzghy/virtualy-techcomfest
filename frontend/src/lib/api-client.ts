@@ -1,0 +1,67 @@
+import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
+
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
+
+/** `true` bila data toko dan produk dibaca dari Go API; `false` berarti prototipe localStorage. */
+export function isApiEnabled(): boolean {
+  return API_URL !== "";
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function accessToken(): Promise<string> {
+  if (hasSupabaseConfig()) {
+    try {
+      const { data } = await createClient().auth.getSession();
+      if (data.session?.access_token) return data.session.access_token;
+    } catch {
+      // Ditangani di bawah sebagai sesi yang tidak tersedia.
+    }
+  }
+  throw new ApiError("Sesi masuk tidak ditemukan. Masuk ulang lalu coba lagi.", 401);
+}
+
+export async function apiRequest(
+  path: string,
+  init: { method?: string; body?: unknown; auth?: boolean } = {},
+): Promise<unknown> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  if (init.auth) headers.Authorization = `Bearer ${await accessToken()}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/v1${path}`, {
+      method: init.method ?? "GET",
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError("Server Virtualy tidak dapat dihubungi. Periksa koneksi lalu coba lagi.", 0);
+  }
+
+  if (response.status === 204) return null;
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const apiMessage =
+      isRecord(payload) && isRecord(payload.error) && typeof payload.error.message === "string"
+        ? payload.error.message
+        : null;
+    throw new ApiError(apiMessage ?? `Permintaan gagal (HTTP ${response.status}).`, response.status);
+  }
+  return payload;
+}

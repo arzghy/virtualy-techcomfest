@@ -17,16 +17,21 @@ import {
   type GarmentCategoryId,
 } from "@/store3d/catalog";
 import {
-  appendStoredProduct,
   clearStoredSimulation,
   isStoreCleared,
   loadStoredCart,
-  loadStoredProducts,
-  removeStoredProduct,
   saveStoredCart,
   setStoreCleared,
 } from "@/store3d/storage";
+import {
+  createRemoteProduct,
+  deleteProduct,
+  isRemoteStore,
+  loadProducts,
+  saveLocalProduct,
+} from "@/store3d/product-repository";
 import { ProductStudio } from "./ProductStudio";
+import { TouchJoystick } from "./TouchJoystick";
 
 function mergeReports(reports: readonly AssetLoadReport[]): AssetLoadReport {
   const seen = new Set<string>();
@@ -143,7 +148,17 @@ export function BoutiqueExperience({
         engineRef.current = engine;
         setLoadingSamples(true);
 
-        const stored = loadStoredProducts(storeId);
+        let stored: BoutiqueProduct[] = [];
+        try {
+          stored = await loadProducts(storeId);
+        } catch (reason: unknown) {
+          if (active) {
+            setError(
+              `Produk toko belum dapat dimuat dari server. ${reason instanceof Error ? reason.message : String(reason)}`,
+            );
+          }
+        }
+        if (!active) return;
         const cleared = storeId ? true : isStoreCleared() && stored.length === 0;
         const reports: AssetLoadReport[] = [];
         if (!cleared) {
@@ -222,9 +237,19 @@ export function BoutiqueExperience({
   const displayProduct = useCallback(async (product: Omit<BoutiqueProduct, "id" | "isSample">) => {
     const engine = engineRef.current;
     if (!engine) throw new Error("Mesin butik belum siap. Muat ulang halaman lalu coba lagi.");
-    const displayed = await engine.addUploadedProduct(product);
+    let displayed: BoutiqueProduct;
+    let saved: { ok: true } | { ok: false; message: string };
+    if (isRemoteStore(storeId)) {
+      // Simpan ke server dulu supaya id produk di rak sama dengan id di database.
+      displayed = await createRemoteProduct(storeId, product);
+      await engine.restoreUploadedProducts([displayed]);
+      engine.flyToCategory(displayed.category);
+      saved = { ok: true };
+    } else {
+      displayed = await engine.addUploadedProduct(product);
+      saved = saveLocalProduct(displayed, storeId);
+    }
     setStoreCleared(false);
-    const saved = appendStoredProduct(displayed, storeId);
     const total = engine.getProductCount();
     const categoryLabel = CATEGORY_BY_ID[displayed.category].label;
     setProductCount(total);
@@ -320,6 +345,10 @@ export function BoutiqueExperience({
       .values(),
   );
 
+  const moveWithStick = useCallback((x: number, y: number) => {
+    engineRef.current?.setMoveInput(x, y);
+  }, []);
+
   const ShellTag = embedded ? "div" : "main";
 
   return (
@@ -329,7 +358,7 @@ export function BoutiqueExperience({
         className="boutique-viewport"
         tabIndex={0}
         role="application"
-        aria-label="Butik Virtualy 3D dengan sudut pandang orang pertama. Mode FPS aktif secara default: gerakkan mouse untuk menoleh, W A S D untuk berjalan, klik produk untuk membuka detail, dan Esc untuk melepas kursor."
+        aria-label="Butik Virtualy 3D dengan sudut pandang orang pertama. Mode FPS aktif secara default: gerakkan mouse untuk menoleh, W A S D untuk berjalan, klik produk untuk membuka detail, dan Esc untuk melepas kursor. Di layar sentuh, geser layar untuk menoleh dan pakai joystick kiri bawah untuk berjalan."
       />
 
       <header className="boutique-header">
@@ -573,9 +602,16 @@ export function BoutiqueExperience({
             className="text-button text-button--danger"
             hidden={!canEdit}
             type="button"
-            onClick={() => {
+            onClick={async () => {
+              if (!selected.isSample) {
+                try {
+                  await deleteProduct(selected.id, storeId);
+                } catch (reason: unknown) {
+                  setError(reason instanceof Error ? reason.message : String(reason));
+                  return;
+                }
+              }
               engineRef.current?.removeProduct(selected.id);
-              if (!selected.isSample) removeStoredProduct(selected.id, storeId);
               const remainingCount = engineRef.current?.getProductCount() ?? 0;
               setProductCount(remainingCount);
               setReport((current) => (current ? { ...current, loaded: remainingCount } : current));
@@ -597,6 +633,11 @@ export function BoutiqueExperience({
           </span>
         </button>
       ) : null}
+
+      <TouchJoystick
+        hidden={Boolean(selected) || cartOpen || studioOpen || loadingSamples}
+        onMove={moveWithStick}
+      />
 
       <aside className="control-guide" aria-label="Panduan kontrol butik">
         <div className="control-guide__wasd" aria-hidden="true">

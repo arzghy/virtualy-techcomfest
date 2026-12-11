@@ -65,7 +65,7 @@ function parseAppearance(value: unknown): GarmentAppearance | null {
   };
 }
 
-function parseStoredProduct(value: unknown): BoutiqueProduct | null {
+export function parseStoredProduct(value: unknown): BoutiqueProduct | null {
   if (!isRecord(value)) return null;
   if (
     typeof value.id !== "string" ||

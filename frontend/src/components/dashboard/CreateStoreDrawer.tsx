@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { reverseGeocode, searchPlaces, type GeocodeResult } from "@/dashboard/geocode";
 import { formatCoordinates, isValidLngLat, roundCoord, toGeoPoint, type LngLat } from "@/dashboard/spatial";
 import { createStore, prepareStoreImage, type StoreRecord } from "@/dashboard/stores";
+import { uploadImage } from "@/lib/upload-image";
 import { BANDUNG_CENTER, mapStyle, tintDarkMap } from "./StoreMap";
 
 interface CreateStoreDrawerProps {
@@ -216,7 +217,8 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
     }
     setSaving(true);
     try {
-      const store = await createStore({ ownerId, name, imageUrl: image, address, position });
+      const imageUrl = image ? await uploadImage("store-images", image) : image;
+      const store = await createStore({ ownerId, name, imageUrl, address, position });
       onCreated(store);
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));

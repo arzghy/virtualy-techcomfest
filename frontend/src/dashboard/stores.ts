@@ -4,8 +4,7 @@ import {
   type BoutiqueProduct,
   type GarmentCategoryId,
 } from "@/store3d/catalog";
-import { createClient } from "@/lib/supabase/client";
-import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { ApiError, apiRequest, isApiEnabled } from "@/lib/api-client";
 import { createSampleAppearance } from "@/store3d/sample-products";
 import { loadStoredProducts, writeStoredProducts } from "@/store3d/storage";
 import { toGeoPoint, type GeoPoint, type LngLat } from "./spatial";
@@ -403,66 +402,14 @@ function addLocalReview(storeId: string, review: NewReviewInput): StoreRecord {
 
 // Go API ---------------------------------------------------------------------------
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
-
 /** `true` bila dashboard memakai Go API; `false` berarti prototipe localStorage. */
 export function isStoreApiEnabled(): boolean {
-  return API_URL !== "";
-}
-
-class StoreApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "StoreApiError";
-  }
-}
-
-async function accessToken(): Promise<string> {
-  if (hasSupabaseConfig()) {
-    try {
-      const { data } = await createClient().auth.getSession();
-      if (data.session?.access_token) return data.session.access_token;
-    } catch {
-      // Ditangani di bawah sebagai sesi yang tidak tersedia.
-    }
-  }
-  throw new StoreApiError("Sesi masuk tidak ditemukan. Masuk ulang lalu coba lagi.", 401);
-}
-
-async function apiRequest(path: string, init: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<unknown> {
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
-  if (init.auth) headers.Authorization = `Bearer ${await accessToken()}`;
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}/api/v1${path}`, {
-      method: init.method ?? "GET",
-      headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      cache: "no-store",
-    });
-  } catch {
-    throw new StoreApiError("Server Virtualy tidak dapat dihubungi. Periksa koneksi lalu coba lagi.", 0);
-  }
-
-  const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const apiMessage =
-      isRecord(payload) && isRecord(payload.error) && typeof payload.error.message === "string"
-        ? payload.error.message
-        : null;
-    throw new StoreApiError(apiMessage ?? `Permintaan gagal (HTTP ${response.status}).`, response.status);
-  }
-  return payload;
+  return isApiEnabled();
 }
 
 function storeFromPayload(payload: unknown): StoreRecord {
   const store = isRecord(payload) ? parseStore(payload.store) : null;
-  if (!store) throw new StoreApiError("Respons server tidak sesuai format toko.", 502);
+  if (!store) throw new ApiError("Respons server tidak sesuai format toko.", 502);
   return store;
 }
 
@@ -485,7 +432,7 @@ export async function getStore(id: string): Promise<StoreRecord | null> {
   try {
     return storeFromPayload(await apiRequest(`/stores/${encodeURIComponent(id)}`));
   } catch (error) {
-    if (error instanceof StoreApiError && error.status === 404) return null;
+    if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
 }
