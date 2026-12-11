@@ -4,6 +4,59 @@ import { disposeObject } from "./dispose";
 import { PANORAMA_WINDOW } from "./BoutiqueRoom";
 
 const LAKE_LEVEL = -1.05;
+/** Satu ulangan tekstur fasad = 4 m. */
+const FACADE_TILE = 4;
+
+export type WindowScenery = "alam" | "kota";
+
+function makeFacadeTextures(): { map: THREE.CanvasTexture; emissive: THREE.CanvasTexture } {
+  const size = 64;
+  const paint = (lit: boolean) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas 2D tidak tersedia untuk fasad gedung.");
+    context.fillStyle = lit ? "#000000" : "#B9C2CC";
+    context.fillRect(0, 0, size, size);
+    for (let row = 0; row < 4; row += 1) {
+      for (let column = 0; column < 4; column += 1) {
+        const on = (row * 7 + column * 3) % 5 < 3;
+        if (lit) context.fillStyle = on ? "#FFD48A" : "#000000";
+        else context.fillStyle = (row + column) % 3 === 0 ? "#6C8FAE" : "#56778F";
+        context.fillRect(column * 16 + 3, row * 16 + 4, 10, 9);
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  };
+  return { map: paint(false), emissive: paint(true) };
+}
+
+/** Kotak gedung dengan UV dalam meter agar jendela tidak melar. */
+function buildingGeometry(width: number, height: number, depth: number): THREE.BoxGeometry {
+  const geometry = new THREE.BoxGeometry(width, height, depth);
+  const uv = geometry.attributes.uv as THREE.BufferAttribute;
+  // Urutan sisi BoxGeometry: +x, -x, +y, -y, +z, -z (masing-masing 4 vertex).
+  const spans: Array<[number, number]> = [
+    [depth, height],
+    [depth, height],
+    [width, depth],
+    [width, depth],
+    [width, height],
+    [width, height],
+  ];
+  spans.forEach(([u, v], face) => {
+    for (let vertex = 0; vertex < 4; vertex += 1) {
+      const index = face * 4 + vertex;
+      uv.setXY(index, (uv.getX(index) * u) / FACADE_TILE, (uv.getY(index) * v) / FACADE_TILE);
+    }
+  });
+  uv.needsUpdate = true;
+  return geometry;
+}
 
 function makeWaterTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -38,6 +91,9 @@ export class ScenicWindowView {
   private readonly lakeMaterial: THREE.MeshPhysicalMaterial;
   private readonly waterTexture: THREE.CanvasTexture;
   private readonly mountainMaterials: THREE.MeshStandardMaterial[] = [];
+  private readonly mountainGroup = new THREE.Group();
+  private readonly cityGroup = new THREE.Group();
+  private readonly cityMaterial: THREE.MeshStandardMaterial;
   private readonly cloudGroups: THREE.Group[] = [];
   private readonly stars: THREE.Points;
   private readonly starMaterial: THREE.PointsMaterial;
@@ -91,7 +147,19 @@ export class ScenicWindowView {
     this.sun.position.set(39, 32, -142);
     this.group.add(this.sun);
 
+    this.group.add(this.mountainGroup);
     this.createMountains();
+    const facade = makeFacadeTextures();
+    this.cityMaterial = new THREE.MeshStandardMaterial({
+      color: "#FFFFFF",
+      map: facade.map,
+      emissive: "#FFFFFF",
+      emissiveMap: facade.emissive,
+      emissiveIntensity: 0,
+      roughness: 0.7,
+      metalness: 0.15,
+    });
+    this.createCity();
     this.createTerrace();
     this.createTrees();
     this.createClouds();
@@ -189,8 +257,40 @@ export class ScenicWindowView {
       const mountain = new THREE.Mesh(geometry, material);
       mountain.position.z = layer.z;
       mountain.receiveShadow = true;
-      this.group.add(mountain);
+      this.mountainGroup.add(mountain);
     }
+  }
+
+  /** Siluet kota untuk toko yang memilih pemandangan urban. */
+  private createCity(): void {
+    this.cityGroup.name = "city-skyline";
+    this.cityGroup.visible = false;
+    const rows = [
+      { z: -58, count: 15, minHeight: 9, maxHeight: 22, spread: 120 },
+      { z: -82, count: 17, minHeight: 16, maxHeight: 38, spread: 150 },
+      { z: -108, count: 19, minHeight: 22, maxHeight: 52, spread: 190 },
+    ];
+    rows.forEach((row, rowIndex) => {
+      for (let index = 0; index < row.count; index += 1) {
+        const seed = Math.abs(Math.sin((index + 1) * 12.9898 + rowIndex * 78.233));
+        const width = 6 + Math.round(seed * 5);
+        const depth = 6 + Math.round((1 - seed) * 4);
+        const height = row.minHeight + seed * (row.maxHeight - row.minHeight);
+        const building = new THREE.Mesh(buildingGeometry(width, height, depth), this.cityMaterial);
+        const x = -row.spread / 2 + (index + 0.5) * (row.spread / row.count) + (seed - 0.5) * 3;
+        building.position.set(x, LAKE_LEVEL + height / 2, row.z - seed * 6);
+        building.receiveShadow = true;
+        this.cityGroup.add(building);
+      }
+    });
+    this.group.add(this.cityGroup);
+  }
+
+  /** Ganti pemandangan jendela antara pegunungan dan kota. */
+  setScenery(scenery: WindowScenery): void {
+    const city = scenery === "kota";
+    this.cityGroup.visible = city;
+    this.mountainGroup.visible = !city;
   }
 
   private createTerrace(): void {
@@ -361,6 +461,8 @@ export class ScenicWindowView {
 
   setTheme(theme: ResolvedTheme): void {
     const night = theme === "dark";
+    this.cityMaterial.emissiveIntensity = night ? 1.3 : 0;
+    this.cityMaterial.color.set(night ? "#56657A" : "#FFFFFF");
     const uniforms = this.skyMaterial.uniforms;
     uniforms.topColor.value.set(night ? "#071426" : "#79B9E7");
     uniforms.bottomColor.value.set(night ? "#1D3557" : "#F6DDB6");

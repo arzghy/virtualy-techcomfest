@@ -4,6 +4,8 @@ import { BOUTIQUE_DIMENSIONS, BoutiqueRoom, FITTING_ROOM_INTERACTION } from "./B
 import { DisplayRacks, MAX_PRODUCTS_PER_CATEGORY } from "./DisplayRacks";
 import { GarmentLoader, type GarmentInstance } from "./GarmentLoader";
 import { ScenicWindowView } from "./ScenicWindowView";
+import { StoreBrandBanner } from "./StoreBrandBanner";
+import type { StoreTheme } from "./store-theme";
 import { BASKET_COLLISION, ShoppingBasket } from "./ShoppingBasket";
 import { CASHIER_INTERACTION, CASHIER_VIEW } from "./CashierCounter3D";
 import {
@@ -75,6 +77,7 @@ export class BoutiqueEngine {
   private readonly room: BoutiqueRoom;
   private readonly scenic: ScenicWindowView;
   private readonly racks: DisplayRacks;
+  private readonly banner: StoreBrandBanner;
   private readonly obstacles: THREE.Box3[];
   private readonly basket: ShoppingBasket;
   private readonly loader = new GarmentLoader();
@@ -144,6 +147,7 @@ export class BoutiqueEngine {
     this.scenic = new ScenicWindowView(this.scene);
     this.room = new BoutiqueRoom(this.scene);
     this.racks = new DisplayRacks(this.scene);
+    this.banner = new StoreBrandBanner(this.scene);
     const halfWidth = BOUTIQUE_DIMENSIONS.width * 0.5 - 0.08;
     const halfDepth = BOUTIQUE_DIMENSIONS.depth * 0.5 - 0.08;
     const height = BOUTIQUE_DIMENSIONS.height;
@@ -902,6 +906,20 @@ export class BoutiqueEngine {
     }
   }
 
+  /** Desain 3D khusus lapak: dipanggil saat masuk toko dan saat pemilik mengubah desain. */
+  applyStoreTheme(theme: StoreTheme, storeName: string): void {
+    if (this.disposed) return;
+    this.room.applyStoreTheme(theme);
+    this.racks.setFrameColor(theme.rackColor);
+    this.scenic.setScenery(theme.windowView);
+    void this.banner.setContent({
+      storeName,
+      tagline: theme.tagline,
+      accentColor: theme.accentColor,
+      logoUrl: theme.logoUrl,
+    });
+  }
+
   private setTheme(theme: ResolvedTheme): void {
     this.room.setTheme(theme);
     this.scenic.setTheme(theme);
@@ -966,6 +984,7 @@ export class BoutiqueEngine {
     this.basket.dispose();
     this.loader.dispose();
     this.racks.dispose();
+    this.banner.dispose();
     this.room.dispose();
     this.scenic.dispose();
     this.scene.clear();

@@ -27,6 +27,8 @@ func Register(mux *http.ServeMux, repo Repository, requireAuth func(http.Handler
 	mux.HandleFunc("GET /api/v1/stores", h.listStores)
 	mux.Handle("POST /api/v1/stores", protect(h.createStore))
 	mux.HandleFunc("GET /api/v1/stores/{storeID}", h.getStore)
+	mux.Handle("PUT /api/v1/stores/{storeID}/theme", protect(h.updateTheme))
+	mux.Handle("DELETE /api/v1/stores/{storeID}/theme", protect(h.resetTheme))
 
 	mux.HandleFunc("GET /api/v1/stores/{storeID}/products", h.listProducts)
 	mux.Handle("POST /api/v1/stores/{storeID}/products", protect(h.createProduct))
@@ -96,6 +98,42 @@ func (h *handler) getStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	store, err := h.repo.GetStore(r.Context(), storeID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"store": store})
+}
+
+// updateTheme menyimpan tampilan ruang 3D toko. Hanya pemilik toko.
+func (h *handler) updateTheme(w http.ResponseWriter, r *http.Request) {
+	storeID, ok := h.requireOwner(w, r)
+	if !ok {
+		return
+	}
+	var theme StoreTheme
+	if !decodeJSON(w, r, &theme) {
+		return
+	}
+	if err := theme.Normalize(); err != nil {
+		writeError(w, err)
+		return
+	}
+	store, err := h.repo.UpdateStoreTheme(r.Context(), storeID, &theme)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"store": store})
+}
+
+// resetTheme mengembalikan ruang 3D toko ke tampilan bawaan.
+func (h *handler) resetTheme(w http.ResponseWriter, r *http.Request) {
+	storeID, ok := h.requireOwner(w, r)
+	if !ok {
+		return
+	}
+	store, err := h.repo.UpdateStoreTheme(r.Context(), storeID, nil)
 	if err != nil {
 		writeError(w, err)
 		return

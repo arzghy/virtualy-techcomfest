@@ -82,6 +82,18 @@ func (f *fakeRepo) CreateStore(_ context.Context, owner string, input StoreInput
 	return store, nil
 }
 
+func (f *fakeRepo) UpdateStoreTheme(_ context.Context, id string, theme *StoreTheme) (Store, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	store, ok := f.stores[id]
+	if !ok {
+		return Store{}, ErrNotFound
+	}
+	store.Theme = theme
+	f.stores[id] = store
+	return store, nil
+}
+
 func (f *fakeRepo) StoreOwner(ctx context.Context, id string) (string, error) {
 	store, err := f.GetStore(ctx, id)
 	return store.OwnerID, err
@@ -201,6 +213,10 @@ func tokenFor(t *testing.T, userID string) string {
 
 const validStoreBody = `{"name":"Tenun Dago","address":"Jl. Ir. H. Juanda 142","location":{"type":"Point","coordinates":[107.61362,-6.88531]}}`
 
+const validThemeBody = `{"preset":"sport","wall_color":"#f4f6fa","floor_style":"beton","floor_color":"#9AA3AE",
+  "accent_color":"#E4572E","rack_color":"#1B1F24","lighting":"dingin","window_view":"kota",
+  "logo_url":null,"tagline":"  Lari   lebih jauh "}`
+
 const validProductBody = `{
   "name": "Kemeja tenun Garut", "category": "kemeja_panjang", "price": 345000, "stock": 8,
   "sizes": "M, L, XL", "discountPercent": 15, "colorName": "Biru royal",
@@ -250,6 +266,23 @@ func TestRoutes(t *testing.T) {
 		{name: "update missing product", method: http.MethodPut, path: storePath + "/products/" + missingID, user: ownerID, body: validProductBody, wantStatus: http.StatusNotFound},
 		{name: "delete product by non-owner", method: http.MethodDelete, path: storePath + "/products/" + productID, user: buyerID, wantStatus: http.StatusForbidden},
 		{name: "delete product by owner", method: http.MethodDelete, path: storePath + "/products/" + productID, user: ownerID, wantStatus: http.StatusNoContent},
+
+		{name: "theme requires token", method: http.MethodPut, path: storePath + "/theme", body: validThemeBody, wantStatus: http.StatusUnauthorized},
+		{name: "theme by non-owner", method: http.MethodPut, path: storePath + "/theme", user: buyerID, body: validThemeBody, wantStatus: http.StatusForbidden, wantCode: "forbidden"},
+		{name: "theme by owner", method: http.MethodPut, path: storePath + "/theme", user: ownerID, body: validThemeBody, wantStatus: http.StatusOK,
+			wantBody: `"wall_color":"#F4F6FA","floor_style":"beton"`},
+		{name: "theme tagline normalized", method: http.MethodPut, path: storePath + "/theme", user: ownerID, body: validThemeBody, wantStatus: http.StatusOK, wantBody: `"tagline":"Lari lebih jauh"`},
+		{name: "theme unknown preset", method: http.MethodPut, path: storePath + "/theme", user: ownerID,
+			body: strings.Replace(validThemeBody, `"sport"`, `"neon"`, 1), wantStatus: http.StatusUnprocessableEntity, wantBody: `"field":"preset"`},
+		{name: "theme bad color", method: http.MethodPut, path: storePath + "/theme", user: ownerID,
+			body: strings.Replace(validThemeBody, `"#E4572E"`, `"red"`, 1), wantStatus: http.StatusUnprocessableEntity, wantBody: `"field":"accent_color"`},
+		{name: "theme script logo rejected", method: http.MethodPut, path: storePath + "/theme", user: ownerID,
+			body: strings.Replace(validThemeBody, `"logo_url":null`, `"logo_url":"javascript:alert(1)"`, 1), wantStatus: http.StatusUnprocessableEntity, wantBody: `"field":"logo_url"`},
+		{name: "theme svg logo rejected", method: http.MethodPut, path: storePath + "/theme", user: ownerID,
+			body: strings.Replace(validThemeBody, `"logo_url":null`, `"logo_url":"data:image/svg+xml;base64,PHN2Zz4="`, 1), wantStatus: http.StatusUnprocessableEntity, wantBody: `"field":"logo_url"`},
+		{name: "theme missing store", method: http.MethodPut, path: "/api/v1/stores/" + missingID + "/theme", user: ownerID, body: validThemeBody, wantStatus: http.StatusNotFound},
+		{name: "reset theme by owner", method: http.MethodDelete, path: storePath + "/theme", user: ownerID, wantStatus: http.StatusOK, wantBody: `"theme":null`},
+		{name: "reset theme by non-owner", method: http.MethodDelete, path: storePath + "/theme", user: buyerID, wantStatus: http.StatusForbidden},
 
 		{name: "list reviews is public", method: http.MethodGet, path: storePath + "/reviews", wantStatus: http.StatusOK, wantBody: `"reviews":[`},
 		{name: "list reviews bad limit", method: http.MethodGet, path: storePath + "/reviews?limit=0", wantStatus: http.StatusUnprocessableEntity},

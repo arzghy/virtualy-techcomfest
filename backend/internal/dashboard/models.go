@@ -44,6 +44,8 @@ type Store struct {
 	Reviews     []Review  `json:"reviews"`
 	CreatedAt   time.Time `json:"created_at"`
 	DistanceM   *float64  `json:"distance_m,omitempty"`
+	// Theme nil berarti ruang 3D memakai tampilan bawaan.
+	Theme *StoreTheme `json:"theme"`
 }
 
 // Appearance mengikuti GarmentAppearance di store3d/catalog.ts.
@@ -125,6 +127,8 @@ type Repository interface {
 	GetStore(ctx context.Context, storeID string) (Store, error)
 	CreateStore(ctx context.Context, ownerID string, input StoreInput) (Store, error)
 	StoreOwner(ctx context.Context, storeID string) (string, error)
+	// UpdateStoreTheme menyimpan tema ruang 3D; nil mengembalikan ke bawaan.
+	UpdateStoreTheme(ctx context.Context, storeID string, theme *StoreTheme) (Store, error)
 
 	ListProducts(ctx context.Context, storeID string) ([]Product, error)
 	GetProduct(ctx context.Context, storeID, productID string) (Product, error)

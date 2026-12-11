@@ -10,6 +10,7 @@ import {
   MapPin,
   Minus,
   Navigation,
+  Palette,
   Plus,
   RefreshCw,
   ScanLine,
@@ -18,7 +19,13 @@ import {
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { storeSlug } from "@/dashboard/stores";
+import { resetStoreTheme, saveStoreTheme, storeSlug } from "@/dashboard/stores";
+import {
+  loadLocalStoreTheme,
+  resolveStoreTheme,
+  saveLocalStoreTheme,
+  type StoreTheme,
+} from "@/store3d/store-theme";
 import { BoutiqueEngine } from "@/store3d/BoutiqueEngine";
 import { MAX_PRODUCTS_PER_CATEGORY } from "@/store3d/DisplayRacks";
 import {
@@ -49,6 +56,7 @@ import { CashierCheckout, type CheckoutLine } from "./CashierCheckout";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
 import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { ProductStudio } from "./ProductStudio";
+import { StoreDesigner } from "./StoreDesigner";
 import { TouchJoystick } from "./TouchJoystick";
 
 const MAX_UNITS_PER_LINE = 20;
@@ -87,6 +95,8 @@ export interface BoutiqueStoreContext {
   name: string;
   ratingLabel: string;
   isOwner: boolean;
+  /** Desain 3D tersimpan milik lapak (dari API). */
+  theme?: StoreTheme | null;
 }
 
 type BoutiqueExperienceProps = {
@@ -128,6 +138,10 @@ export function BoutiqueExperience({
   const [cashierNearby, setCashierNearby] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [pickSize, setPickSize] = useState<string | null>(null);
+  const storeName = store?.name ?? "Butik Danau";
+  const remoteTheme = store?.theme ?? null;
+  const [savedTheme, setSavedTheme] = useState<StoreTheme>(() => resolveStoreTheme(storeId, remoteTheme));
+  const [designerOpen, setDesignerOpen] = useState(false);
   const [pickQuantity, setPickQuantity] = useState(1);
   const openCheckoutRef = useRef<() => void>(() => undefined);
   const [lookLocked, setLookLocked] = useState(false);
@@ -265,6 +279,54 @@ export function BoutiqueExperience({
   useEffect(() => {
     if (openStudioOnReady && canEdit && !loadingSamples) setStudioOpen(true);
   }, [openStudioOnReady, canEdit, loadingSamples]);
+
+  // Toko tanpa Go API (simulasi & toko lokal) menyimpan desainnya di browser.
+  useEffect(() => {
+    if (isRemoteStore(storeId)) {
+      setSavedTheme(resolveStoreTheme(storeId, remoteTheme));
+      return;
+    }
+    setSavedTheme(resolveStoreTheme(storeId, loadLocalStoreTheme(storeId) ?? remoteTheme));
+  }, [storeId, remoteTheme]);
+
+  // Engine dibuat di efek sebelumnya, jadi ref sudah terisi saat efek ini berjalan.
+  useEffect(() => {
+    engineRef.current?.applyStoreTheme(savedTheme, storeName);
+  }, [savedTheme, storeName]);
+
+  const previewTheme = useCallback(
+    (theme: StoreTheme) => engineRef.current?.applyStoreTheme(theme, storeName),
+    [storeName],
+  );
+
+  const closeDesigner = useCallback(() => {
+    setDesignerOpen(false);
+    engineRef.current?.applyStoreTheme(savedTheme, storeName);
+  }, [savedTheme, storeName]);
+
+  const saveDesign = useCallback(
+    async (theme: StoreTheme) => {
+      if (isRemoteStore(storeId)) {
+        const record = await saveStoreTheme(storeId, theme);
+        setSavedTheme(record.theme ?? theme);
+      } else {
+        const result = saveLocalStoreTheme(storeId, theme);
+        if (!result.ok) throw new Error(result.message);
+        setSavedTheme(theme);
+      }
+      setDesignerOpen(false);
+      setNotice("Desain toko 3D disimpan.");
+    },
+    [storeId],
+  );
+
+  const resetDesign = useCallback(async () => {
+    if (isRemoteStore(storeId)) await resetStoreTheme(storeId);
+    else saveLocalStoreTheme(storeId, null);
+    setSavedTheme(resolveStoreTheme(storeId, null));
+    setDesignerOpen(false);
+    setNotice("Desain toko kembali ke bawaan.");
+  }, [storeId]);
 
   const reloadSamples = useCallback(async () => {
     const engine = engineRef.current;
@@ -632,6 +694,21 @@ export function BoutiqueExperience({
           )}
           {canEdit ? (
           <button
+            className="action-button"
+            type="button"
+            onClick={() => {
+              setCartOpen(false);
+              setDesignerOpen(true);
+            }}
+            aria-expanded={designerOpen}
+            aria-label="Desain toko 3D"
+            data-tooltip="Desain toko"
+          >
+            <Palette aria-hidden="true" />
+          </button>
+          ) : null}
+          {canEdit ? (
+          <button
             className="action-button action-button--primary"
             type="button"
             onClick={() => setStudioOpen(true)}
@@ -981,6 +1058,16 @@ export function BoutiqueExperience({
       </aside>
 
       <ProductStudio open={studioOpen} onClose={closeStudio} onDisplay={displayProduct} />
+
+      <StoreDesigner
+        open={designerOpen && canEdit}
+        storeName={storeName}
+        theme={savedTheme}
+        onPreview={previewTheme}
+        onSave={saveDesign}
+        onReset={resetDesign}
+        onClose={closeDesigner}
+      />
 
       <CashierCheckout
         open={checkoutOpen}

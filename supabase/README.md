@@ -17,6 +17,7 @@ psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0002_storage.sql
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0003_dashboard_api.sql
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0004_payment_snap.sql
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0005_order_pickup_contact.sql
+psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0006_store_theme.sql
 ```
 
 `0003_dashboard_api.sql` menambah kolom yang dipakai API dashboard Go: `stores.facade_color`, `products.color_name`, `products.texture_mode`, `products.pattern_repeat`, serta membatasi `products.discount_percent` pada 0-99.
@@ -53,3 +54,5 @@ Migrasi mengaktifkan PostGIS, membuat tabel/RLS, serta bucket `store-images`, `p
 `0004_payment_snap.sql` menyimpan token Snap Midtrans pada `orders` agar pembeli bisa melanjutkan pembayaran, dan menambah indeks kode voucher.
 
 `0005_order_pickup_contact.sql` menambah data penerima pesanan ambil di toko: `recipient_name`, `recipient_phone` (format `62…` untuk WhatsApp), `buyer_note`, dan `fulfillment` (`pickup`).
+
+`0006_store_theme.sql` menambah `stores.theme` (jsonb) untuk tampilan ruang 3D per toko: preset, warna dinding/lantai/aksen/rak, jenis lantai, suasana lampu, pemandangan jendela, logo, dan tagline. Diubah pemilik toko lewat `PUT /api/v1/stores/{id}/theme`.

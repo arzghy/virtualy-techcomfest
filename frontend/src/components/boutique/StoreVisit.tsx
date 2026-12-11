@@ -67,7 +67,7 @@ export function StoreVisit({ slug, manage }: { slug: string; manage: boolean }) 
   return (
     <>
       <BoutiqueExperience
-        store={{ id: store.id, name: store.name, ratingLabel: formatRating(store), isOwner }}
+        store={{ id: store.id, name: store.name, ratingLabel: formatRating(store), isOwner, theme: store.theme ?? null }}
         openStudioOnReady={manage && isOwner}
       />
       <div className="boutique-arrival" aria-hidden="true">
