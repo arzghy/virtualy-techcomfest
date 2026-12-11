@@ -31,6 +31,8 @@ import {
   saveLocalProduct,
 } from "@/store3d/product-repository";
 import { checkoutCart, isPaymentEnabled, openSnap } from "@/payment/orders";
+import { VirtyWidget } from "@/components/virty/VirtyWidget";
+import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { ProductStudio } from "./ProductStudio";
 import { TouchJoystick } from "./TouchJoystick";
 
@@ -389,6 +391,38 @@ export function BoutiqueExperience({
     engineRef.current?.setMoveInput(x, y);
   }, []);
 
+  const virtyContext = useCallback(
+    (): VirtyContext => ({ active_view: "store", active_store_id: isRemoteStore(storeId) ? storeId : undefined }),
+    [storeId],
+  );
+
+  // Virty mengubah produk toko ini: muat ulang rak tanpa reload halaman.
+  useVirtyActions((action) => {
+    const engine = engineRef.current;
+    if (!engine || !storeId || action.storeId !== storeId) return false;
+    if (action.type === "REFRESH_3D_STORE") {
+      void (async () => {
+        try {
+          const fresh = await loadProducts(storeId);
+          engine.clearProducts();
+          await engine.restoreUploadedProducts(fresh);
+          if (engineRef.current !== engine) return;
+          setProductCount(engine.getProductCount());
+          setSelected(null);
+          if (action.focusCategory) engine.flyToCategory(action.focusCategory);
+        } catch (reason: unknown) {
+          setError(`Rak belum bisa diperbarui. ${reason instanceof Error ? reason.message : String(reason)}`);
+        }
+      })();
+      return true;
+    }
+    if (action.type === "FOCUS_PRODUCT") {
+      engine.flyToCategory(action.category);
+      return true;
+    }
+    return action.type === "VISIT_STORE";
+  });
+
   const ShellTag = embedded ? "div" : "main";
 
   return (
@@ -724,6 +758,14 @@ export function BoutiqueExperience({
       </aside>
 
       <ProductStudio open={studioOpen} onClose={closeStudio} onDisplay={displayProduct} />
+
+      {store && !embedded ? (
+        <VirtyWidget
+          getContext={virtyContext}
+          canManageProducts={store.isOwner && isRemoteStore(storeId)}
+          anchorClassName="bottom-20 right-4"
+        />
+      ) : null}
     </ShellTag>
   );
 }

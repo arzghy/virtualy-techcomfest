@@ -39,7 +39,9 @@ export async function apiRequest(
   init: { method?: string; body?: unknown; auth?: boolean } = {},
 ): Promise<unknown> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (unggah suara) diberi Content-Type multipart oleh browser sendiri.
+  const isForm = typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (init.auth) headers.Authorization = `Bearer ${await accessToken()}`;
 
   let response: Response;
@@ -47,7 +49,7 @@ export async function apiRequest(
     response = await fetch(`${API_URL}/api/v1${path}`, {
       method: init.method ?? "GET",
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.body === undefined ? undefined : isForm ? (init.body as FormData) : JSON.stringify(init.body),
       cache: "no-store",
     });
   } catch {
