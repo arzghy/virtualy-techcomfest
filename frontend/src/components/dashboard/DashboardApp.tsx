@@ -18,6 +18,8 @@ import { AccountMenu } from "./AccountMenu";
 import { ReviewDialog, Stars } from "./ReviewDialog";
 import { StoreFacade } from "./StoreFacade";
 import { StoreMap, type StoreMapHandle } from "./StoreMap";
+import { VirtyWidget } from "@/components/virty/VirtyWidget";
+import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import "./dashboard.css";
 
 export interface DashboardUser {
@@ -293,6 +295,31 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
     </article>
   ) : null;
 
+  const virtyContext = useCallback(
+    (): VirtyContext => ({ active_view: "dashboard", user_lat: userPosition?.lat, user_lng: userPosition?.lng }),
+    [userPosition],
+  );
+
+  // Aksi dari kartu Virty: fokus ke pin atau masuk ke butik 3D.
+  useVirtyActions((action) => {
+    if (action.type === "SHOW_STORE_ON_MAP") {
+      if (stores.some((store) => store.id === action.storeId)) {
+        selectStore(action.storeId, true);
+      } else {
+        void mapRef.current?.flyTo({ lng: action.longitude, lat: action.latitude }, { zoom: 16, pitch: 45 });
+      }
+      return true;
+    }
+    if (action.type === "VISIT_STORE") {
+      const store = stores.find((item) => item.id === action.storeId);
+      if (!store) return false;
+      void visit(store);
+      return true;
+    }
+    if (action.type === "REFRESH_3D_STORE") setMetaVersion((version) => version + 1);
+    return false;
+  });
+
   return (
     <div className="flex h-dvh flex-col-reverse overflow-hidden bg-canvas lg:grid lg:grid-cols-[360px_1fr]">
       <aside className="flex min-h-0 flex-[1_1_45%] flex-col border-t border-line bg-canvas lg:border-r lg:border-t-0">
@@ -517,6 +544,12 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
           setReviewStore(null);
           setNotice("Ulasan tersimpan, rating toko diperbarui");
         }}
+      />
+
+      <VirtyWidget
+        getContext={virtyContext}
+        canManageProducts={ownStores.length > 0}
+        anchorClassName="bottom-4 right-4 lg:bottom-8 lg:right-14"
       />
     </div>
   );

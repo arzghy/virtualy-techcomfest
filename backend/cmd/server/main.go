@@ -20,6 +20,7 @@ import (
 	"virtualy/backend/internal/auth"
 	"virtualy/backend/internal/dashboard"
 	"virtualy/backend/internal/payment"
+	"virtualy/backend/internal/virty"
 )
 
 func main() {
@@ -74,6 +75,9 @@ func run() error {
 		if err := registerPayments(mux, pool, authMiddleware.Handler, frontendURL); err != nil {
 			return err
 		}
+		if err := registerVirty(mux, pool, repo, authMiddleware.Handler); err != nil {
+			return err
+		}
 	}
 
 	server := &http.Server{
@@ -116,6 +120,37 @@ func run() error {
 }
 
 // registerPayments mengaktifkan checkout Midtrans dan voucher bila MIDTRANS_SERVER_KEY diisi.
+// registerVirty memasang asisten Virty. Tanpa AI_API_KEY chat dimatikan dan
+// tanpa ELEVENLABS_API_KEY mikrofon dimatikan; keduanya menjawab 503.
+func registerVirty(mux *http.ServeMux, pool *pgxpool.Pool, products virty.ProductStore, requireAuth func(http.Handler) http.Handler) error {
+	model, err := virty.NewModel(virty.ModelConfig{
+		Provider: os.Getenv("AI_PROVIDER"),
+		APIKey:   strings.TrimSpace(os.Getenv("AI_API_KEY")),
+		Model:    strings.TrimSpace(os.Getenv("AI_MODEL")),
+		BaseURL:  strings.TrimSpace(os.Getenv("AI_BASE_URL")),
+	})
+	if err != nil {
+		return fmt.Errorf("configure Virty: %w", err)
+	}
+	opts := virty.Options{}
+	if model == nil {
+		log.Printf("AI_API_KEY kosong: chat Virty tidak diaktifkan")
+	} else {
+		opts.Agent = &virty.Agent{Model: model, Data: virty.NewPostgres(pool), Products: products}
+	}
+	if key := strings.TrimSpace(os.Getenv("ELEVENLABS_API_KEY")); key == "" {
+		log.Printf("ELEVENLABS_API_KEY kosong: mikrofon Virty tidak diaktifkan")
+	} else {
+		opts.STT = &virty.ElevenLabs{
+			APIKey:   key,
+			Model:    strings.TrimSpace(os.Getenv("ELEVENLABS_STT_MODEL")),
+			Language: "ind",
+		}
+	}
+	virty.Register(mux, opts, requireAuth)
+	return nil
+}
+
 func registerPayments(mux *http.ServeMux, pool *pgxpool.Pool, requireAuth func(http.Handler) http.Handler, frontendURL string) error {
 	serverKey := strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY"))
 	if serverKey == "" {
