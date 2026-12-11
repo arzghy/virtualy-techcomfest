@@ -20,6 +20,7 @@ import (
 	"virtualy/backend/internal/auth"
 	"virtualy/backend/internal/dashboard"
 	"virtualy/backend/internal/payment"
+	"virtualy/backend/internal/ratelimit"
 	"virtualy/backend/internal/virty"
 )
 
@@ -70,9 +71,22 @@ func run() error {
 		if err := repo.Ping(context.Background()); err != nil {
 			return fmt.Errorf("connect database: %w", err)
 		}
-		dashboard.Register(mux, repo, authMiddleware.Handler)
+		// Operasi tulis dibatasi per pengguna setelah token terverifikasi.
+		limitWrites := ratelimit.Middleware(
+			func(r *http.Request) string {
+				user, _ := auth.UserFromContext(r.Context())
+				return user.ID
+			},
+			ratelimit.Rule{Name: "checkout", Match: ratelimit.PathSuffix("/orders/checkout"), Limiter: ratelimit.New(10, time.Minute)},
+			ratelimit.Rule{Name: "review", Match: ratelimit.PathSuffix("/reviews"), Limiter: ratelimit.New(5, time.Minute)},
+			ratelimit.Rule{Name: "write", Limiter: ratelimit.New(60, time.Minute)},
+		)
+		limitedAuth := func(next http.Handler) http.Handler {
+			return authMiddleware.Handler(limitWrites(next))
+		}
+		dashboard.Register(mux, repo, limitedAuth)
 
-		if err := registerPayments(mux, pool, authMiddleware.Handler, frontendURL); err != nil {
+		if err := registerPayments(mux, pool, limitedAuth, frontendURL); err != nil {
 			return err
 		}
 		if err := registerVirty(mux, pool, repo, authMiddleware.Handler); err != nil {
@@ -82,7 +96,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              net.JoinHostPort("", port),
-		Handler:           cors(frontendURL, mux),
+		Handler:           securityHeaders(cors(frontendURL, limitWebhook(mux))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -192,6 +206,36 @@ func meHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"user": user})
+}
+
+// limitWebhook membatasi webhook Midtrans per IP. Tanpa ini, request bertanda
+// tangan palsu tetap tercatat di payment_webhook_logs dan bisa membanjiri tabel.
+func limitWebhook(next http.Handler) http.Handler {
+	trustProxy, _ := strconv.ParseBool(strings.TrimSpace(os.Getenv("TRUST_PROXY")))
+	return ratelimit.Middleware(
+		func(r *http.Request) string { return ratelimit.ClientIP(r, trustProxy) },
+		ratelimit.Rule{
+			Name:    "midtrans-webhook",
+			Match:   ratelimit.PathEquals("/api/v1/payments/midtrans-webhook"),
+			Limiter: ratelimit.New(120, time.Minute),
+		},
+	)(next)
+}
+
+// securityHeaders: API hanya mengirim JSON, jadi tidak boleh dirender, di-frame,
+// atau disimpan cache bersama.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("X-Frame-Options", "DENY")
+		header.Set("Referrer-Policy", "no-referrer")
+		header.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			header.Set("Cache-Control", "no-store")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func cors(frontendURL string, next http.Handler) http.Handler {
