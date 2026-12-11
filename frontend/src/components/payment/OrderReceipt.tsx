@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Check, Copy, Download, MapPin, Navigation, Printer, RefreshCw, Star } from "lucide-react";
+import { setPendingMapFocus } from "@/dashboard/stores";
 import { formatRupiah } from "@/store3d/catalog";
 import {
   ORDER_STATUS_LABEL,
@@ -227,7 +228,8 @@ export function OrderReceipt({ code }: { code: string }) {
         <p className="text-sm text-muted">{order.store.address}</p>
         <div className="mt-3 flex flex-wrap gap-2 print:hidden">
           <Link
-            href={`/dashboard?toko=${encodeURIComponent(order.store.id)}`}
+            href="/dashboard"
+            onClick={() => setPendingMapFocus(order.store.id)}
             className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:border-primary"
           >
             <MapPin className="size-4" strokeWidth={1.6} aria-hidden="true" /> Lihat di peta
@@ -242,7 +244,8 @@ export function OrderReceipt({ code }: { code: string }) {
           </a>
           {paid ? (
             <Link
-              href={`/dashboard?toko=${encodeURIComponent(order.store.id)}`}
+              href="/dashboard"
+              onClick={() => setPendingMapFocus(order.store.id, true)}
               className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:border-primary"
             >
               <Star className="size-4" strokeWidth={1.6} aria-hidden="true" /> Beri rating toko

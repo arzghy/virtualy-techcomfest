@@ -129,6 +129,29 @@
   filter: invert(1) brightness(0.9);
 }
 
+.maplibregl-ctrl-group button.map-3d-toggle {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  background: transparent;
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.maplibregl-ctrl-group button.map-3d-toggle[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.maplibregl-ctrl-group button.map-3d-toggle[aria-pressed="true"]:hover {
+  background: var(--color-primary-hover);
+}
+
 /* Transisi masuk ke butik: kamera menyelam ke pin, lalu layar memudar ke papan nama toko. */
 .teleport-veil {
   opacity: 0;
@@ -176,6 +199,86 @@
   --color-line: rgba(255, 255, 255, 0.22);
   background-color: #4169e1;
   color: var(--color-ink);
+}
+
+/* Panel daftar "Toko di peta" memakai biru brand yang sama dengan rail atas,
+   sudut atas membulat kiri-kanan, serta token teks terang yang kontras. */
+.dashboard-store-sheet {
+  --color-canvas: #4169e1;
+  --color-canvas-soft: rgba(255, 255, 255, 0.16);
+  --color-surface: #ffffff;
+  --color-panel: rgba(255, 255, 255, 0.16);
+  --color-ink: #ffffff;
+  --color-muted: rgba(255, 255, 255, 0.9);
+  --color-line: rgba(255, 255, 255, 0.26);
+  --color-cornflower: #ffffff;
+  background-color: #4169e1;
+  color: var(--color-ink);
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+}
+
+.dashboard-store-sheet__list {
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+.dashboard-sidebar {
+  transform: translate3d(0, 0, 0);
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 0s;
+  will-change: transform;
+}
+
+.dashboard-sidebar[data-open="false"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 100%, 0);
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 220ms;
+}
+
+@media (min-width: 1024px) {
+  .dashboard-sidebar[data-open="false"] {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+/* Kontrol zoom, kompas, dan atribusi peta disejajarkan tepat di bawah tombol profil. */
+.dashboard-map-stage .maplibregl-ctrl-top-right {
+  top: 60px;
+  right: 2px;
+}
+
+@media (max-width: 440px) {
+  .dashboard-map-stage .maplibregl-ctrl-top-right {
+    top: 112px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-map-stage .maplibregl-ctrl-top-right {
+    top: 56px;
+    right: 9px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .dashboard-map-stage .maplibregl-ctrl-bottom-left {
+    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .dashboard-map-stage[data-sidebar-open="true"] .maplibregl-ctrl-bottom-left {
+    transform: translate3d(0, -45dvh, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-sidebar,
+  .dashboard-sidebar[data-open="false"],
+  .dashboard-map-stage .maplibregl-ctrl-bottom-left {
+    transition: none;
+  }
 }
 
 /* Dropdown akun berada di dalam strip biru, jadi token warna dikembalikan

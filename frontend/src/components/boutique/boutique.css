@@ -339,6 +339,11 @@
   pointer-events: none;
 }
 
+.control-guide--with-virty {
+  right: 84px;
+  max-width: calc(100vw - 100px);
+}
+
 .control-guide__wasd {
   display: grid;
   gap: 3px;

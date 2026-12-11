@@ -519,3 +519,38 @@ export function formatRating(store: Pick<StoreRecord, "rating_avg" | "rating_cou
   if (store.rating_count === 0) return "Belum ada rating";
   return `${store.rating_avg.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${store.rating_count} ulasan)`;
 }
+
+const PENDING_MAP_FOCUS_KEY = "virtualy:dashboard:focus:v1";
+
+export interface PendingMapFocus {
+  storeId: string;
+  openReview?: boolean;
+}
+
+/** Simpan target toko di sessionStorage agar URL /dashboard tetap bersih tanpa ?toko=. */
+export function setPendingMapFocus(storeId: string, openReview = false): void {
+  if (typeof window === "undefined" || !storeId) return;
+  try {
+    window.sessionStorage.setItem(
+      PENDING_MAP_FOCUS_KEY,
+      JSON.stringify({ storeId, openReview } satisfies PendingMapFocus),
+    );
+  } catch {
+    // Penyimpanan sesi diblokir/penuh: navigasi ke /dashboard tetap berjalan.
+  }
+}
+
+/** Ambil lalu hapus target fokus peta sekali pakai dari sessionStorage. */
+export function consumePendingMapFocus(): PendingMapFocus | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_MAP_FOCUS_KEY);
+    if (!raw) return null;
+    window.sessionStorage.removeItem(PENDING_MAP_FOCUS_KEY);
+    const parsed = JSON.parse(raw) as Partial<PendingMapFocus> | null;
+    if (!parsed || typeof parsed.storeId !== "string" || !parsed.storeId) return null;
+    return { storeId: parsed.storeId, openReview: parsed.openReview === true };
+  } catch {
+    return null;
+  }
+}

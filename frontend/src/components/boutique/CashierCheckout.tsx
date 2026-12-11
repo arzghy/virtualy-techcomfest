@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CheckCircle2, Clock3, QrCode, ShoppingBag, Star, Store, X } from "lucide-react";
+import { setPendingMapFocus } from "@/dashboard/stores";
 import { finalPrice, formatRupiah, type BoutiqueProduct } from "@/store3d/catalog";
 import {
   checkoutCart,
@@ -461,7 +462,8 @@ function Receipt({ order, storeId, onDone }: { order: Order; storeId?: string; o
         </Link>
         {storeId ? (
           <Link
-            href={`/dashboard?toko=${encodeURIComponent(storeId)}&ulas=1`}
+            href="/dashboard"
+            onClick={() => setPendingMapFocus(storeId, true)}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-line px-4 py-3 text-sm font-semibold"
           >
             <Star className="size-4" aria-hidden="true" /> Beri ulasan toko
