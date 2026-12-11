@@ -3,6 +3,7 @@ import type { ResolvedTheme } from "@/lib/theme";
 import { disposeObject } from "./dispose";
 import { Cashier } from "./Cashier";
 import { CashierCounter3D } from "./CashierCounter3D";
+import type { FloorStyle, LightingMood, StoreTheme } from "./store-theme";
 
 export const BOUTIQUE_DIMENSIONS = Object.freeze({ width: 18, depth: 15, height: 4.2 });
 export const PANORAMA_WINDOW = Object.freeze({ width: 11, height: 3.6, z: -7.5 });
@@ -79,6 +80,57 @@ function createWeaveTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+function createConcreteTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(256, 256, (context, width, height) => {
+    context.fillStyle = "#E6E6E6";
+    context.fillRect(0, 0, width, height);
+    for (let index = 0; index < 1400; index += 1) {
+      const x = Math.abs(Math.sin(index * 12.9898)) * width;
+      const y = Math.abs(Math.sin(index * 78.233)) * height;
+      const shade = 200 + Math.round(Math.abs(Math.sin(index * 3.7)) * 55);
+      context.fillStyle = `rgba(${shade}, ${shade}, ${shade}, .35)`;
+      context.fillRect(x, y, 2, 2);
+    }
+    context.strokeStyle = "rgba(90, 90, 90, .18)";
+    context.lineWidth = 2;
+    context.strokeRect(0, 0, width, height);
+  });
+  texture.repeat.set(4.5, 3.75);
+  return texture;
+}
+
+function createMarbleTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(512, 512, (context, width, height) => {
+    context.fillStyle = "#FAFAF8";
+    context.fillRect(0, 0, width, height);
+    for (let vein = 0; vein < 9; vein += 1) {
+      context.strokeStyle = `rgba(120, 124, 130, ${0.08 + (vein % 3) * 0.05})`;
+      context.lineWidth = 1 + (vein % 2);
+      context.beginPath();
+      let y = (vein / 9) * height;
+      context.moveTo(0, y);
+      for (let x = 0; x <= width; x += 16) {
+        y += Math.sin(x * 0.03 + vein * 2.3) * 6;
+        context.lineTo(x, y);
+      }
+      context.stroke();
+    }
+    context.strokeStyle = "rgba(150, 150, 150, .22)";
+    context.lineWidth = 2;
+    context.strokeRect(0, 0, width / 2, height / 2);
+    context.strokeRect(width / 2, height / 2, width / 2, height / 2);
+  });
+  texture.repeat.set(3, 2.5);
+  return texture;
+}
+
+/** Warna lampu sorot [siang, malam] per suasana. */
+const LIGHTING_COLORS: Record<LightingMood, { day: string; night: string; led: string }> = {
+  hangat: { day: "#FFE5BC", night: "#FFF1DC", led: "#FFE1A8" },
+  netral: { day: "#FFF6EA", night: "#FFF8F0", led: "#FFF4E0" },
+  dingin: { day: "#EAF2FF", night: "#E8F0FF", led: "#DCEBFF" },
+};
+
 export class BoutiqueRoom {
   readonly group = new THREE.Group();
 
@@ -90,6 +142,14 @@ export class BoutiqueRoom {
   private readonly emissiveMaterials: THREE.MeshStandardMaterial[] = [];
   private readonly collisionObjects: THREE.Object3D[] = [];
   private readonly cashier: Cashier;
+  private readonly floorMaterial: THREE.MeshStandardMaterial;
+  private readonly wallMaterial: THREE.MeshStandardMaterial;
+  private readonly ceilingMaterial: THREE.MeshStandardMaterial;
+  private readonly rugMaterial: THREE.MeshStandardMaterial;
+  private readonly floorTextures = new Map<FloorStyle, THREE.Texture>();
+  private ledMaterial: THREE.MeshStandardMaterial | null = null;
+  private lighting: LightingMood = "hangat";
+  private night = false;
   cashierCounter!: CashierCounter3D;
 
   constructor(scene: THREE.Scene) {
@@ -106,6 +166,10 @@ export class BoutiqueRoom {
     });
     const ivory = new THREE.MeshStandardMaterial({ color: "#F6F3EC", roughness: 0.91 });
     const ceilingMaterial = new THREE.MeshStandardMaterial({ color: "#FAF8F2", roughness: 0.96 });
+    this.floorMaterial = floorMaterial;
+    this.wallMaterial = ivory;
+    this.ceilingMaterial = ceilingMaterial;
+    this.floorTextures.set("kayu", oakTexture);
     const iron = new THREE.MeshStandardMaterial({ color: "#242827", roughness: 0.48, metalness: 0.72 });
     const oak = new THREE.MeshStandardMaterial({ color: "#B99B70", roughness: 0.66, metalness: 0.01 });
 
@@ -192,15 +256,13 @@ export class BoutiqueRoom {
       this.group.add(frame);
     }
 
-    const rug = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.6, 4.1),
-      new THREE.MeshStandardMaterial({
-        color: "#DDD5C4",
-        map: createWeaveTexture(),
-        roughness: 1,
-        metalness: 0,
-      }),
-    );
+    this.rugMaterial = new THREE.MeshStandardMaterial({
+      color: "#DDD5C4",
+      map: createWeaveTexture(),
+      roughness: 1,
+      metalness: 0,
+    });
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.1), this.rugMaterial);
     rug.rotation.x = -Math.PI / 2;
     rug.position.set(0, 0.012, 0.15);
     rug.receiveShadow = true;
@@ -254,6 +316,7 @@ export class BoutiqueRoom {
       roughness: 0.45,
     });
     this.emissiveMaterials.push(led);
+    this.ledMaterial = led;
 
     for (const x of LIGHT_X_POSITIONS) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 12.5), iron);
@@ -470,8 +533,43 @@ export class BoutiqueRoom {
     this.cashierCounter.update(delta);
   }
 
+  /** Terapkan desain lapak: dinding, lantai, karpet, dan suasana lampu. */
+  applyStoreTheme(theme: StoreTheme): void {
+    const wall = new THREE.Color(theme.wallColor);
+    this.wallMaterial.color.copy(wall);
+    this.ceilingMaterial.color.copy(wall).lerp(new THREE.Color("#FFFFFF"), 0.35);
+
+    let texture = this.floorTextures.get(theme.floorStyle);
+    if (!texture) {
+      texture =
+        theme.floorStyle === "beton"
+          ? createConcreteTexture()
+          : theme.floorStyle === "marmer"
+            ? createMarbleTexture()
+            : createWeaveTexture();
+      if (theme.floorStyle === "karpet") texture.repeat.set(14, 12);
+      this.floorTextures.set(theme.floorStyle, texture);
+    }
+    this.floorMaterial.map = texture;
+    this.floorMaterial.color.set(theme.floorColor);
+    this.floorMaterial.roughness =
+      theme.floorStyle === "marmer" ? 0.22 : theme.floorStyle === "beton" ? 0.78 : theme.floorStyle === "karpet" ? 1 : 0.58;
+    this.floorMaterial.needsUpdate = true;
+
+    this.rugMaterial.color.set(theme.accentColor).lerp(new THREE.Color("#F2EEE6"), 0.72);
+    this.lighting = theme.lighting;
+    this.applyLighting();
+  }
+
+  private applyLighting(): void {
+    const colors = LIGHTING_COLORS[this.lighting];
+    this.spots.forEach((spot) => spot.color.set(this.night ? colors.night : colors.day));
+    this.ledMaterial?.emissive.set(colors.led);
+  }
+
   setTheme(theme: ResolvedTheme): void {
     const night = theme === "dark";
+    this.night = night;
     this.sun.color.set(night ? "#A9C7EA" : "#FFE2AC");
     this.sun.intensity = night ? 0.22 : 3.1;
     this.sun.position.set(night ? 5 : -4.5, night ? 10 : 8.5, -9);
@@ -498,6 +596,7 @@ export class BoutiqueRoom {
     this.emissiveMaterials.forEach((material) => {
       material.emissiveIntensity = night ? 2.6 : 0.2;
     });
+    this.applyLighting();
     this.cashierCounter.setTheme(night);
   }
 
@@ -521,6 +620,8 @@ export class BoutiqueRoom {
     this.ambient.dispose();
     this.spots.length = 0;
     this.emissiveMaterials.length = 0;
+    this.floorTextures.forEach((texture) => texture.dispose());
+    this.floorTextures.clear();
     this.collisionObjects.length = 0;
   }
 }

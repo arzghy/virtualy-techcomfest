@@ -37,7 +37,7 @@ var storeSelect = fmt.Sprintf(`
 SELECT
     s.id::text, s.owner_id::text, s.name, s.image_url, s.facade_color, s.address,
     ST_X(s.location::geometry), ST_Y(s.location::geometry),
-    s.rating_avg::float8, s.rating_count, s.created_at,
+    s.rating_avg::float8, s.rating_count, s.created_at, s.theme,
     coalesce(recent.reviews, '[]'::json)%%s
 FROM public.stores AS s%%s
 LEFT JOIN LATERAL (
@@ -60,12 +60,13 @@ func scanStore(row rowScanner, withDistance bool) (Store, error) {
 	var (
 		store       Store
 		reviewsJSON []byte
+		themeJSON   []byte
 		distance    float64
 	)
 	dest := []any{
 		&store.ID, &store.OwnerID, &store.Name, &store.ImageURL, &store.FacadeColor, &store.Address,
 		&store.Longitude, &store.Latitude, &store.RatingAvg, &store.RatingCount, &store.CreatedAt,
-		&reviewsJSON,
+		&themeJSON, &reviewsJSON,
 	}
 	if withDistance {
 		dest = append(dest, &distance)
@@ -74,6 +75,13 @@ func scanStore(row rowScanner, withDistance bool) (Store, error) {
 		return Store{}, err
 	}
 	store.Location = GeoPoint{Type: "Point", Coordinates: [2]float64{store.Longitude, store.Latitude}}
+	if len(themeJSON) > 0 && string(themeJSON) != "null" {
+		var theme StoreTheme
+		if err := json.Unmarshal(themeJSON, &theme); err != nil {
+			return Store{}, fmt.Errorf("decode store theme: %w", err)
+		}
+		store.Theme = &theme
+	}
 	store.Reviews = []Review{}
 	if err := json.Unmarshal(reviewsJSON, &store.Reviews); err != nil {
 		return Store{}, fmt.Errorf("decode store reviews: %w", err)
@@ -150,6 +158,27 @@ RETURNING id::text`,
 	).Scan(&storeID)
 	if err != nil {
 		return Store{}, mapWriteError("create store", err)
+	}
+	return p.GetStore(ctx, storeID)
+}
+
+func (p *Postgres) UpdateStoreTheme(ctx context.Context, storeID string, theme *StoreTheme) (Store, error) {
+	var payload any
+	if theme != nil {
+		raw, err := json.Marshal(theme)
+		if err != nil {
+			return Store{}, fmt.Errorf("encode store theme: %w", err)
+		}
+		payload = string(raw)
+	}
+	tag, err := p.pool.Exec(ctx,
+		`UPDATE public.stores SET theme = $2::jsonb WHERE id = $1 AND is_active`, storeID, payload,
+	)
+	if err != nil {
+		return Store{}, mapWriteError("update store theme", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return Store{}, ErrNotFound
 	}
 	return p.GetStore(ctx, storeID)
 }

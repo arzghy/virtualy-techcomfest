@@ -96,6 +96,7 @@ export class DisplayRacks {
   private readonly slots: RackSlot[] = [];
   private readonly units = new Map<GarmentCategoryId, RackUnit>();
   private readonly productSlots = new Map<string, RackSlot>();
+  private frameMaterial: THREE.MeshStandardMaterial | null = null;
 
   constructor(scene: THREE.Scene) {
     this.group.name = "ten-category-double-tier-racks";
@@ -118,6 +119,7 @@ export class DisplayRacks {
         metalness: 0.88,
       }),
     };
+    this.frameMaterial = materials.frameBlack;
 
     for (const category of GARMENT_CATEGORIES) {
       this.buildDoubleTierRack(category.id, materials);
@@ -316,6 +318,11 @@ export class DisplayRacks {
     const position = target.clone().addScaledVector(forward, QUICK_VIEW_DISTANCE);
     position.y = 1.65;
     return { position, target };
+  }
+
+  /** Warna rangka rak mengikuti tema toko. */
+  setFrameColor(color: string): void {
+    this.frameMaterial?.color.set(color);
   }
 
   dispose(): void {

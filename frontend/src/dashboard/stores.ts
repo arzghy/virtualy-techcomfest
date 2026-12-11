@@ -7,6 +7,7 @@ import {
 import { ApiError, apiRequest, isApiEnabled } from "@/lib/api-client";
 import { createSampleAppearance } from "@/store3d/sample-products";
 import { loadStoredProducts, writeStoredProducts } from "@/store3d/storage";
+import { parseStoreTheme, themeToApi, type StoreTheme } from "@/store3d/store-theme";
 import { toGeoPoint, type GeoPoint, type LngLat } from "./spatial";
 
 /**
@@ -39,6 +40,8 @@ export interface StoreRecord {
   rating_count: number;
   reviews: StoreReview[];
   created_at: string;
+  /** Desain ruang 3D milik lapak; kosong berarti memakai tema bawaan. */
+  theme?: StoreTheme | null;
 }
 
 export interface NewStoreInput {
@@ -126,6 +129,7 @@ function parseStore(value: unknown): StoreRecord | null {
     rating_count,
     reviews,
     created_at: value.created_at,
+    theme: parseStoreTheme(value.theme),
   };
 }
 
@@ -460,6 +464,25 @@ export async function addReview(storeId: string, review: NewReviewInput): Promis
     method: "POST",
     auth: true,
     body: { rating: Math.min(5, Math.max(1, Math.round(review.rating))), comment: review.comment.trim() },
+  });
+  return storeFromPayload(payload);
+}
+
+/** Simpan desain 3D lapak ke server. Hanya pemilik toko yang diizinkan backend. */
+export async function saveStoreTheme(storeId: string, theme: StoreTheme): Promise<StoreRecord> {
+  const payload = await apiRequest(`/stores/${encodeURIComponent(storeId)}/theme`, {
+    method: "PUT",
+    auth: true,
+    body: themeToApi(theme),
+  });
+  return storeFromPayload(payload);
+}
+
+/** Kembalikan lapak ke desain bawaan. */
+export async function resetStoreTheme(storeId: string): Promise<StoreRecord> {
+  const payload = await apiRequest(`/stores/${encodeURIComponent(storeId)}/theme`, {
+    method: "DELETE",
+    auth: true,
   });
   return storeFromPayload(payload);
 }
