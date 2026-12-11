@@ -53,7 +53,7 @@ func TestFinalUnitPriceMatchesFrontend(t *testing.T) {
 
 func catalog() map[string]CatalogProduct {
 	return map[string]CatalogProduct{
-		productA: {ID: productA, StoreID: storeID, Name: "Kaos hijau", Category: 1, Price: 250000, DiscountPercent: 30, Stock: 3, ColorName: ptr("Hijau")},
+		productA: {ID: productA, StoreID: storeID, Name: "Kaos hijau", Category: 1, Price: 250000, DiscountPercent: 30, Stock: 3, ColorName: ptr("Hijau"), Sizes: []string{"S", "M", "L"}},
 		productB: {ID: productB, StoreID: storeID, Name: "Chino ivory", Category: 3, Price: 199000, Stock: 1},
 	}
 }
@@ -269,6 +269,10 @@ func (m *memRepo) CreateOrder(_ context.Context, o NewOrder) (Order, error) {
 		ID: o.Code, Code: o.Code, UserID: o.UserID, Status: StatusPending, Items: o.Lines,
 		Subtotal: o.Totals.Subtotal, DiscountTotal: o.Totals.DiscountTotal, Total: o.Totals.Total,
 		Store: StoreSummary{ID: o.StoreID, OwnerID: ownerID, Name: "Kemeja Braga"}, CreatedAt: fixedNow,
+		Fulfillment: FulfillmentPickup,
+	}
+	if o.Contact != nil {
+		order.RecipientName, order.RecipientPhone = &o.Contact.RecipientName, &o.Contact.Phone
 	}
 	m.orders[o.Code] = order
 	return *order, nil
@@ -437,16 +441,26 @@ func (e testEnv) do(t *testing.T, method, path, user string, body any) (int, map
 	return rec.Code, out
 }
 
+var testContact = map[string]any{"recipient_name": "Rani Putri", "phone": "0812-3456-7890", "note": "Ambil sore"}
+
 func checkout(t *testing.T, e testEnv) string {
 	t.Helper()
 	code, body := e.do(t, http.MethodPost, "/api/v1/orders/checkout", "", map[string]any{
 		"store_id": storeID,
-		"items":    []map[string]any{{"product_id": productA, "quantity": 1}},
+		"items":    []map[string]any{{"product_id": productA, "quantity": 1, "selected_size": "m"}},
+		"contact":  testContact,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("checkout = %d %v", code, body)
 	}
 	order := body["order"].(map[string]any)
+	if order["recipient_phone"] != "6281234567890" || order["fulfillment"] != FulfillmentPickup {
+		t.Fatalf("kontak penerima = %v / %v", order["recipient_phone"], order["fulfillment"])
+	}
+	item := order["items"].([]any)[0].(map[string]any)
+	if item["selected_size"] != "M" {
+		t.Fatalf("ukuran harus mengikuti katalog, dapat %v", item["selected_size"])
+	}
 	if order["total"].(float64) != 175000 || order["snap_token"] != "snap-token" {
 		t.Fatalf("order = %v", order)
 	}
@@ -542,6 +556,7 @@ func TestCheckoutGuards(t *testing.T) {
 	e := newEnv()
 	if code, _ := e.do(t, http.MethodPost, "/api/v1/orders/checkout", ownerID, map[string]any{
 		"store_id": storeID, "items": []map[string]any{{"product_id": productA, "quantity": 1}},
+		"contact": testContact,
 	}); code != http.StatusUnprocessableEntity {
 		t.Fatalf("pemilik membeli tokonya sendiri = %d", code)
 	}
@@ -549,6 +564,7 @@ func TestCheckoutGuards(t *testing.T) {
 	e.gateway.snapErr = errors.New("midtrans down")
 	code, _ := e.do(t, http.MethodPost, "/api/v1/orders/checkout", "", map[string]any{
 		"store_id": storeID, "items": []map[string]any{{"product_id": productA, "quantity": 1}},
+		"contact": testContact,
 	})
 	if code != http.StatusBadGateway {
 		t.Fatalf("snap gagal = %d", code)
@@ -557,5 +573,45 @@ func TestCheckoutGuards(t *testing.T) {
 		if o.Status != StatusFailed {
 			t.Fatalf("pesanan gagal Snap harus failed, dapat %s", o.Status)
 		}
+	}
+}
+
+func TestPriceOrderValidatesSize(t *testing.T) {
+	bad := []CheckoutItem{{ProductID: productA, Quantity: 1, SelectedSize: ptr("XXL")}}
+	if _, _, err := PriceOrder(bad, catalog(), storeID); err == nil {
+		t.Fatal("ukuran yang tidak dijual harus ditolak")
+	}
+	noSizes := []CheckoutItem{{ProductID: productB, Quantity: 1, SelectedSize: ptr("M")}}
+	if _, _, err := PriceOrder(noSizes, catalog(), storeID); err == nil {
+		t.Fatal("produk tanpa ukuran tidak boleh menerima ukuran")
+	}
+	lines, _, err := PriceOrder([]CheckoutItem{{ProductID: productA, Quantity: 1, SelectedSize: ptr("l")}}, catalog(), storeID)
+	if err != nil || *lines[0].SelectedSize != "L" {
+		t.Fatalf("ukuran = %v, err = %v", lines, err)
+	}
+}
+
+func TestNormalizeContact(t *testing.T) {
+	cases := map[string]string{
+		"0812 3456 7890":   "6281234567890",
+		"+62 812-3456-789": "628123456789",
+		"81234567890":      "6281234567890",
+	}
+	for raw, want := range cases {
+		got, err := NormalizeContact(&CheckoutContact{RecipientName: "  Rani   Putri ", Phone: raw})
+		if err != nil || got.Phone != want || got.RecipientName != "Rani Putri" {
+			t.Fatalf("%q -> %+v, %v", raw, got, err)
+		}
+	}
+	for _, raw := range []string{"", "021555", "0812abc4567", "62812"} {
+		if _, err := NormalizeContact(&CheckoutContact{RecipientName: "Rani", Phone: raw}); err == nil {
+			t.Fatalf("nomor %q harus ditolak", raw)
+		}
+	}
+	if _, err := NormalizeContact(nil); err == nil {
+		t.Fatal("kontak kosong harus ditolak")
+	}
+	if _, err := NormalizeContact(&CheckoutContact{RecipientName: "R", Phone: "081234567890"}); err == nil {
+		t.Fatal("nama satu huruf harus ditolak")
 	}
 }

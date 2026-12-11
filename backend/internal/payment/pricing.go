@@ -108,11 +108,15 @@ func PriceOrder(items []CheckoutItem, catalog map[string]CatalogProduct, storeID
 		if color == nil {
 			color = product.ColorName
 		}
+		size, err := matchSize(item.SelectedSize, product)
+		if err != nil {
+			return nil, Totals{}, invalid(fmt.Sprintf("items[%d].selected_size", i), err.Error())
+		}
 		line := OrderLine{
 			ProductID:       product.ID,
 			ProductName:     product.Name,
 			Category:        product.Category,
-			SelectedSize:    item.SelectedSize,
+			SelectedSize:    size,
 			SelectedColor:   color,
 			Quantity:        item.Quantity,
 			UnitPrice:       unit,
@@ -152,4 +156,80 @@ func isUUID(value string) bool {
 		}
 	}
 	return true
+}
+
+// matchSize memastikan ukuran yang dipilih memang dijual untuk produk itu.
+// Ukuran dikembalikan dengan penulisan dari katalog (mis. "xl" -> "XL").
+// Produk tanpa daftar ukuran menerima ukuran kosong saja.
+func matchSize(selected *string, product CatalogProduct) (*string, error) {
+	if selected == nil {
+		return nil, nil
+	}
+	for _, size := range product.Sizes {
+		if strings.EqualFold(strings.TrimSpace(size), *selected) {
+			canonical := strings.TrimSpace(size)
+			return &canonical, nil
+		}
+	}
+	if len(product.Sizes) == 0 {
+		return nil, fmt.Errorf("%s tidak memiliki pilihan ukuran.", product.Name)
+	}
+	return nil, fmt.Errorf("Ukuran %s tidak tersedia untuk %s. Pilih: %s.",
+		*selected, product.Name, strings.Join(product.Sizes, ", "))
+}
+
+const (
+	maxRecipientName = 80
+	maxBuyerNote     = 280
+)
+
+// NormalizeContact merapikan data penerima. Nomor WhatsApp disimpan dalam
+// format 62xxxxxxxxxx agar bisa langsung dipakai tautan wa.me.
+func NormalizeContact(contact *CheckoutContact) (*CheckoutContact, error) {
+	if contact == nil {
+		return nil, invalid("contact.recipient_name", "Isi nama penerima dan nomor WhatsApp.")
+	}
+	name := strings.Join(strings.Fields(contact.RecipientName), " ")
+	if len([]rune(name)) < 2 {
+		return nil, invalid("contact.recipient_name", "Nama penerima minimal 2 huruf.")
+	}
+	if len([]rune(name)) > maxRecipientName {
+		return nil, invalid("contact.recipient_name", "Nama penerima maksimal 80 karakter.")
+	}
+	phone, ok := normalizePhone(contact.Phone)
+	if !ok {
+		return nil, invalid("contact.phone", "Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890.")
+	}
+	note := strings.TrimSpace(contact.Note)
+	if len([]rune(note)) > maxBuyerNote {
+		return nil, invalid("contact.note", "Catatan maksimal 280 karakter.")
+	}
+	return &CheckoutContact{RecipientName: name, Phone: phone, Note: note}, nil
+}
+
+func normalizePhone(raw string) (string, bool) {
+	var digits strings.Builder
+	for i, r := range strings.TrimSpace(raw) {
+		switch {
+		case r >= '0' && r <= '9':
+			digits.WriteRune(r)
+		case r == '+' && i == 0, r == ' ', r == '-', r == '.', r == '(', r == ')':
+		default:
+			return "", false
+		}
+	}
+	number := digits.String()
+	switch {
+	case strings.HasPrefix(number, "62"):
+	case strings.HasPrefix(number, "0"):
+		number = "62" + number[1:]
+	case strings.HasPrefix(number, "8"):
+		number = "62" + number
+	default:
+		return "", false
+	}
+	if !strings.HasPrefix(number, "628") || len(number) < 10 || len(number) > 15 {
+		return "", false
+	}
+	return number, true
 }

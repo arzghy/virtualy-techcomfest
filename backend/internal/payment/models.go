@@ -51,7 +51,18 @@ type CatalogProduct struct {
 	DiscountPercent float64
 	Stock           int
 	ColorName       *string
+	Sizes           []string
 }
+
+// CheckoutContact adalah data penerima untuk ambil di toko.
+type CheckoutContact struct {
+	RecipientName string `json:"recipient_name"`
+	Phone         string `json:"phone"`
+	Note          string `json:"note"`
+}
+
+// FulfillmentPickup adalah satu-satunya cara serah terima saat ini.
+const FulfillmentPickup = "pickup"
 
 // CheckoutItem adalah satu baris keranjang dari frontend.
 type CheckoutItem struct {
@@ -63,8 +74,9 @@ type CheckoutItem struct {
 
 // CheckoutInput adalah body POST /orders/checkout.
 type CheckoutInput struct {
-	StoreID string         `json:"store_id"`
-	Items   []CheckoutItem `json:"items"`
+	StoreID string           `json:"store_id"`
+	Items   []CheckoutItem   `json:"items"`
+	Contact *CheckoutContact `json:"contact"`
 }
 
 // OrderLine adalah order_items yang dihitung server.
@@ -96,6 +108,7 @@ type NewOrder struct {
 	Lines     []OrderLine
 	Totals    Totals
 	ExpiresAt time.Time
+	Contact   *CheckoutContact
 }
 
 // StoreSummary dipakai voucher untuk menunjukkan lokasi penukaran.
@@ -127,6 +140,10 @@ type Order struct {
 	UserID          string       `json:"user_id"`
 	BuyerName       string       `json:"buyer_name"`
 	Status          string       `json:"status"`
+	RecipientName   *string      `json:"recipient_name"`
+	RecipientPhone  *string      `json:"recipient_phone"`
+	BuyerNote       *string      `json:"buyer_note"`
+	Fulfillment     string       `json:"fulfillment"`
 	Store           StoreSummary `json:"store"`
 	Items           []OrderLine  `json:"items"`
 	Subtotal        int64        `json:"subtotal"`

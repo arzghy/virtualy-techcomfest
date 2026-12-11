@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { ResolvedTheme } from "@/lib/theme";
 import { disposeObject } from "./dispose";
 import { Cashier } from "./Cashier";
+import { CashierCounter3D } from "./CashierCounter3D";
 
 export const BOUTIQUE_DIMENSIONS = Object.freeze({ width: 18, depth: 15, height: 4.2 });
 export const PANORAMA_WINDOW = Object.freeze({ width: 11, height: 3.6, z: -7.5 });
@@ -89,6 +90,7 @@ export class BoutiqueRoom {
   private readonly emissiveMaterials: THREE.MeshStandardMaterial[] = [];
   private readonly collisionObjects: THREE.Object3D[] = [];
   private readonly cashier: Cashier;
+  cashierCounter!: CashierCounter3D;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -283,6 +285,7 @@ export class BoutiqueRoom {
     desk.add(top);
     this.group.add(desk);
     this.collisionObjects.push(desk);
+    this.cashierCounter = new CashierCounter3D(desk, this.group);
   }
 
   private addFittingRooms(oak: THREE.Material, iron: THREE.Material): void {
@@ -464,6 +467,7 @@ export class BoutiqueRoom {
 
   update(playerPosition: THREE.Vector3, delta: number): void {
     this.cashier.update(playerPosition, delta);
+    this.cashierCounter.update(delta);
   }
 
   setTheme(theme: ResolvedTheme): void {
@@ -494,10 +498,12 @@ export class BoutiqueRoom {
     this.emissiveMaterials.forEach((material) => {
       material.emissiveIntensity = night ? 2.6 : 0.2;
     });
+    this.cashierCounter.setTheme(night);
   }
 
   dispose(): void {
     this.cashier.dispose();
+    this.cashierCounter.dispose();
     disposeObject(this.group);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.mapPass?.dispose();

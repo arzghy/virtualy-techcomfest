@@ -3,7 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Armchair, ArrowLeft, DoorOpen, MapPin, Plus, RefreshCw, ShoppingBasket, Trash2, X } from "lucide-react";
+import {
+  Armchair,
+  ArrowLeft,
+  DoorOpen,
+  MapPin,
+  Minus,
+  Navigation,
+  Plus,
+  RefreshCw,
+  ScanLine,
+  ShoppingBasket,
+  Trash2,
+  X,
+} from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { storeSlug } from "@/dashboard/stores";
 import { BoutiqueEngine } from "@/store3d/BoutiqueEngine";
@@ -12,6 +25,7 @@ import {
   CATEGORY_BY_ID,
   finalPrice,
   formatRupiah,
+  parseSizes,
   type AssetLoadReport,
   type BoutiqueProduct,
   type GarmentCategoryId,
@@ -30,11 +44,29 @@ import {
   loadProducts,
   saveLocalProduct,
 } from "@/store3d/product-repository";
-import { checkoutCart, isPaymentEnabled, openSnap } from "@/payment/orders";
+import { isPaymentEnabled } from "@/payment/orders";
+import { CashierCheckout, type CheckoutLine } from "./CashierCheckout";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
 import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { ProductStudio } from "./ProductStudio";
 import { TouchJoystick } from "./TouchJoystick";
+
+const MAX_UNITS_PER_LINE = 20;
+
+function cartLineKey(product: BoutiqueProduct): string {
+  return `${product.id}|${product.selectedSize ?? ""}`;
+}
+
+function groupCart(items: readonly BoutiqueProduct[]): CheckoutLine[] {
+  const lines = new Map<string, CheckoutLine>();
+  for (const item of items) {
+    const key = cartLineKey(item);
+    const current = lines.get(key);
+    if (current) current.quantity += 1;
+    else lines.set(key, { key, product: item, size: item.selectedSize, quantity: 1 });
+  }
+  return Array.from(lines.values());
+}
 
 function mergeReports(reports: readonly AssetLoadReport[]): AssetLoadReport {
   const seen = new Set<string>();
@@ -93,6 +125,11 @@ export function BoutiqueExperience({
   const [cartItems, setCartItems] = useState<BoutiqueProduct[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [fittingRoomNearby, setFittingRoomNearby] = useState(false);
+  const [cashierNearby, setCashierNearby] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [pickSize, setPickSize] = useState<string | null>(null);
+  const [pickQuantity, setPickQuantity] = useState(1);
+  const openCheckoutRef = useRef<() => void>(() => undefined);
   const [lookLocked, setLookLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -114,8 +151,26 @@ export function BoutiqueExperience({
   }, [notice]);
 
   useEffect(() => {
-    engineRef.current?.setOverlayOpen(selected !== null || cartOpen || studioOpen);
-  }, [selected, cartOpen, studioOpen]);
+    engineRef.current?.setOverlayOpen(selected !== null || cartOpen || studioOpen || checkoutOpen);
+  }, [selected, cartOpen, studioOpen, checkoutOpen]);
+
+  useEffect(() => {
+    engineRef.current?.setCartCount(cartItems.length);
+  }, [cartItems.length, loadingSamples]);
+
+  // Keranjang tersimpan di sesi: tampilkan isinya di keranjang tangan setelah butik siap.
+  const cartRestored = useRef(false);
+  useEffect(() => {
+    if (loadingSamples || cartRestored.current || !engineRef.current) return;
+    cartRestored.current = true;
+    engineRef.current.syncCart(cartItems);
+  }, [loadingSamples, cartItems]);
+
+  useEffect(() => {
+    const sizes = selected ? parseSizes(selected.sizes) : [];
+    setPickSize(sizes.length === 1 ? sizes[0] : null);
+    setPickQuantity(1);
+  }, [selected]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -140,6 +195,12 @@ export function BoutiqueExperience({
           },
           onFittingRoomNearby: (nearby) => {
             if (active) setFittingRoomNearby(nearby);
+          },
+          onCashierNearby: (nearby) => {
+            if (active) setCashierNearby(nearby);
+          },
+          onCashierRequested: () => {
+            if (active) openCheckoutRef.current();
           },
           onLookModeChange: (locked) => {
             if (active) setLookLocked(locked);
@@ -302,31 +363,86 @@ export function BoutiqueExperience({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [lookLocked, cartOpen, closeCart]);
 
-  const addToCart = useCallback(() => {
-    const engine = engineRef.current;
-    if (!engine || !selected) return;
-    try {
-      engine.addProductToCart(selected.id);
-      const nextCart = [...cartItems, selected];
+  const selectedSizes = selected ? parseSizes(selected.sizes) : [];
+  const selectedInCart = selected ? cartItems.filter((item) => item.id === selected.id).length : 0;
+  const selectedAvailable = selected ? Math.max(0, selected.stock - selectedInCart) : 0;
+  const maxPick = Math.min(selectedAvailable, MAX_UNITS_PER_LINE);
+
+  const persistCart = useCallback(
+    (nextCart: BoutiqueProduct[]) => {
       setCartItems(nextCart);
       const saved = saveStoredCart(nextCart, storeId);
       setError(saved.ok ? null : saved.message);
-      setNotice(`${selected.name} telah ditambahkan ke keranjang.`);
+    },
+    [storeId],
+  );
+
+  const addToCart = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || !selected) return;
+    if (selectedAvailable <= 0) {
+      setError(
+        selected.stock <= 0
+          ? `${selected.name} sedang habis.`
+          : `Semua stok ${selected.name} (${selected.stock}) sudah ada di keranjang.`,
+      );
+      return;
+    }
+    if (selectedSizes.length > 1 && !pickSize) {
+      setError("Pilih ukuran dulu sebelum memasukkan ke keranjang.");
+      return;
+    }
+    const quantity = Math.max(1, Math.min(pickQuantity, maxPick));
+    try {
+      for (let unit = 0; unit < quantity; unit += 1) engine.addProductToCart(selected.id);
+      const item: BoutiqueProduct = { ...selected, selectedSize: pickSize ?? undefined };
+      persistCart([...cartItems, ...Array.from({ length: quantity }, () => item)]);
+      setNotice(
+        `${quantity > 1 ? `${quantity}× ` : ""}${selected.name}${pickSize ? ` (${pickSize})` : ""} masuk keranjang.`,
+      );
       closeProductCard();
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
-  }, [cartItems, selected, closeProductCard, storeId]);
+  }, [cartItems, selected, selectedAvailable, selectedSizes.length, pickSize, pickQuantity, maxPick, persistCart, closeProductCard]);
 
-  const removeFromCart = useCallback((productId: string) => {
-    const nextCart = cartItems.filter((item) => item.id !== productId);
-    if (nextCart.length === cartItems.length) return;
-    setCartItems(nextCart);
-    const saved = saveStoredCart(nextCart, storeId);
-    setError(saved.ok ? null : saved.message);
-    engineRef.current?.syncCart(nextCart);
-    setNotice("Produk dihapus dari keranjang.");
-  }, [cartItems, storeId]);
+  const changeLineQuantity = useCallback(
+    (key: string, delta: number) => {
+      const lineItems = cartItems.filter((item) => cartLineKey(item) === key);
+      const sample = lineItems[0];
+      if (!sample) return;
+      let nextCart: BoutiqueProduct[];
+      if (delta > 0) {
+        const unitsOfProduct = cartItems.filter((item) => item.id === sample.id).length;
+        if (unitsOfProduct >= sample.stock) {
+          setNotice(`Stok ${sample.name} hanya ${sample.stock}.`);
+          return;
+        }
+        if (lineItems.length >= MAX_UNITS_PER_LINE) {
+          setNotice(`Maksimal ${MAX_UNITS_PER_LINE} pcs per produk.`);
+          return;
+        }
+        nextCart = [...cartItems, sample];
+      } else {
+        const index = cartItems.map(cartLineKey).lastIndexOf(key);
+        nextCart = cartItems.filter((_, itemIndex) => itemIndex !== index);
+      }
+      persistCart(nextCart);
+      engineRef.current?.syncCart(nextCart);
+    },
+    [cartItems, persistCart],
+  );
+
+  const removeLine = useCallback(
+    (key: string) => {
+      const nextCart = cartItems.filter((item) => cartLineKey(item) !== key);
+      if (nextCart.length === cartItems.length) return;
+      persistCart(nextCart);
+      engineRef.current?.syncCart(nextCart);
+      setNotice("Produk dihapus dari keranjang.");
+    },
+    [cartItems, persistCart],
+  );
 
   const enterFittingRoom = useCallback(() => {
     const saved = saveStoredCart(cartItems, storeId);
@@ -337,19 +453,8 @@ export function BoutiqueExperience({
     router.push(`/simulation/${store ? storeSlug(store.name) : "butik-danau"}/tryon`);
   }, [cartItems, router, store, storeId]);
 
-  const cartGroups = Array.from(
-    cartItems
-      .reduce((groups, item) => {
-        const current = groups.get(item.id);
-        if (current) current.quantity += 1;
-        else groups.set(item.id, { product: item, quantity: 1 });
-        return groups;
-      }, new Map<string, { product: BoutiqueProduct; quantity: number }>())
-      .values(),
-  );
-
-  const cartTotal = cartGroups.reduce((sum, group) => sum + finalPrice(group.product) * group.quantity, 0);
-  const [paying, setPaying] = useState(false);
+  const cartLines = groupCart(cartItems);
+  const cartTotal = cartLines.reduce((sum, line) => sum + finalPrice(line.product) * line.quantity, 0);
   const payBlockedReason = !store
     ? "Simulasi contoh tidak dapat dibayar. Kunjungi toko dari peta untuk berbelanja."
     : store.isOwner
@@ -358,34 +463,64 @@ export function BoutiqueExperience({
         ? "Pembayaran online belum diaktifkan di server ini."
         : null;
 
-  const payAtCashier = useCallback(async () => {
-    if (payBlockedReason || !storeId || cartGroups.length === 0) return;
-    setPaying(true);
-    setError(null);
-    try {
-      const order = await checkoutCart(
-        storeId,
-        cartGroups.map(({ product, quantity }) => ({ productId: product.id, quantity, color: product.colorName })),
-      );
-      if (!order.snap_token) throw new Error("Token pembayaran tidak diterima dari server.");
-      const result = await openSnap(order.snap_token);
-      if (result === "closed") {
-        setNotice(`Pesanan ${order.code} tersimpan. Lanjutkan pembayaran kapan saja dari menu Pesanan & Voucher.`);
-        return;
-      }
-      if (result === "success" || result === "pending") {
-        // Barang sudah tercatat di pesanan, jadi keranjang dikosongkan.
-        setCartItems([]);
-        saveStoredCart([], storeId);
-        engineRef.current?.syncCart([]);
-      }
-      router.push(`/pesanan/${encodeURIComponent(order.code)}`);
-    } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setPaying(false);
+  const goToCashier = useCallback(() => {
+    setCartOpen(false);
+    cartReturnsToLook.current = false;
+    setSelected(null);
+    engineRef.current?.walkToCashier();
+    engineRef.current?.enterLookMode();
+  }, []);
+
+  const openCheckout = useCallback(() => {
+    if (cartItems.length === 0) {
+      setNotice("Keranjang masih kosong. Ambil produk dari rak dulu.");
+      return;
     }
-  }, [cartGroups, payBlockedReason, router, storeId]);
+    setCartOpen(false);
+    cartReturnsToLook.current = false;
+    setSelected(null);
+    engineRef.current?.exitLookMode();
+    engineRef.current?.placeBasketAtCashier();
+    setCheckoutOpen(true);
+  }, [cartItems.length]);
+  openCheckoutRef.current = openCheckout;
+
+  const closeCheckout = useCallback(() => {
+    setCheckoutOpen(false);
+    engineRef.current?.takeBasketBack();
+    viewportRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const refreshRack = useCallback(
+    async (focusCategory?: GarmentCategoryId) => {
+      const engine = engineRef.current;
+      if (!engine || !isRemoteStore(storeId)) return;
+      try {
+        const fresh = await loadProducts(storeId);
+        if (engineRef.current !== engine) return;
+        engine.clearProducts();
+        await engine.restoreUploadedProducts(fresh);
+        if (engineRef.current !== engine) return;
+        setProductCount(engine.getProductCount());
+        setSelected(null);
+        if (focusCategory) engine.flyToCategory(focusCategory);
+      } catch (reason: unknown) {
+        setError(`Rak belum bisa diperbarui. ${reason instanceof Error ? reason.message : String(reason)}`);
+      }
+    },
+    [storeId],
+  );
+
+  const handleOrderPlaced = useCallback(() => {
+    // Barang sudah tercatat di pesanan: keranjang dikosongkan, belanjaan dibungkus.
+    persistCart([]);
+    engineRef.current?.celebratePurchase();
+  }, [persistCart]);
+
+  const handlePaid = useCallback(() => {
+    // Stok berkurang setelah lunas; produk yang habis hilang dari rak.
+    void refreshRack();
+  }, [refreshRack]);
 
   const moveWithStick = useCallback((x: number, y: number) => {
     engineRef.current?.setMoveInput(x, y);
@@ -401,19 +536,7 @@ export function BoutiqueExperience({
     const engine = engineRef.current;
     if (!engine || !storeId || action.storeId !== storeId) return false;
     if (action.type === "REFRESH_3D_STORE") {
-      void (async () => {
-        try {
-          const fresh = await loadProducts(storeId);
-          engine.clearProducts();
-          await engine.restoreUploadedProducts(fresh);
-          if (engineRef.current !== engine) return;
-          setProductCount(engine.getProductCount());
-          setSelected(null);
-          if (action.focusCategory) engine.flyToCategory(action.focusCategory);
-        } catch (reason: unknown) {
-          setError(`Rak belum bisa diperbarui. ${reason instanceof Error ? reason.message : String(reason)}`);
-        }
-      })();
+      void refreshRack(action.focusCategory);
       return true;
     }
     if (action.type === "FOCUS_PRODUCT") {
@@ -545,12 +668,12 @@ export function BoutiqueExperience({
               <X aria-hidden="true" />
             </button>
           </div>
-          {cartGroups.length === 0 ? (
+          {cartLines.length === 0 ? (
             <p className="cart-panel__empty">Dekati produk maksimal 2 meter, klik produk, lalu masukkan ke keranjang.</p>
           ) : (
             <ul className="cart-panel__list">
-              {cartGroups.map(({ product, quantity }) => (
-                <li key={product.id}>
+              {cartLines.map(({ key, product, size, quantity }) => (
+                <li key={key}>
                   <span className="cart-item__thumb" aria-hidden="true">
                     {product.appearance.patternTexture ? (
                       <img src={product.appearance.patternTexture} alt="" />
@@ -579,20 +702,38 @@ export function BoutiqueExperience({
                       </div>
                       <div>
                         <dt>Ukuran</dt>
-                        <dd>{product.sizes || "—"}</dd>
+                        <dd>{size ?? (parseSizes(product.sizes).length ? "Belum dipilih" : "—")}</dd>
                       </div>
                       <div>
                         <dt>Harga</dt>
-                        <dd>{formatRupiah(finalPrice(product))}</dd>
+                        <dd>{formatRupiah(finalPrice(product) * quantity)}</dd>
                       </div>
                     </dl>
                   </div>
                   <div className="cart-item__side">
-                    <span className="cart-item__quantity">×{quantity}</span>
+                    <div className="qty-stepper qty-stepper--compact" role="group" aria-label={`Jumlah ${product.name}`}>
+                      <button
+                        type="button"
+                        onClick={() => changeLineQuantity(key, -1)}
+                        disabled={quantity <= 1}
+                        aria-label="Kurangi satu"
+                      >
+                        <Minus aria-hidden="true" />
+                      </button>
+                      <output aria-live="polite">{quantity}</output>
+                      <button
+                        type="button"
+                        onClick={() => changeLineQuantity(key, 1)}
+                        disabled={cartItems.filter((item) => item.id === product.id).length >= product.stock}
+                        aria-label="Tambah satu"
+                      >
+                        <Plus aria-hidden="true" />
+                      </button>
+                    </div>
                     <button
                       className="cart-item__remove"
                       type="button"
-                      onClick={() => removeFromCart(product.id)}
+                      onClick={() => removeLine(key)}
                       aria-label={`Hapus ${product.name} dari keranjang`}
                       title="Hapus dari keranjang"
                     >
@@ -603,21 +744,22 @@ export function BoutiqueExperience({
               ))}
             </ul>
           )}
-          {cartGroups.length > 0 ? (
+          {cartLines.length > 0 ? (
             <footer className="cart-panel__checkout">
               <div className="cart-panel__total">
                 <span>Total</span>
                 <strong>{formatRupiah(cartTotal)}</strong>
               </div>
-              <button
-                className="primary-button"
-                type="button"
-                onClick={() => void payAtCashier()}
-                disabled={paying || Boolean(payBlockedReason)}
-              >
-                {paying ? "Menyiapkan pembayaran…" : "Bayar di kasir"}
-              </button>
-              {payBlockedReason ? <small>{payBlockedReason}</small> : <small>QRIS, VA bank, e-wallet, dan kartu lewat Midtrans.</small>}
+              {cashierNearby ? (
+                <button className="primary-button" type="button" onClick={openCheckout}>
+                  <ScanLine aria-hidden="true" /> Checkout di kasir
+                </button>
+              ) : (
+                <button className="primary-button" type="button" onClick={goToCashier}>
+                  <Navigation aria-hidden="true" /> Arahkan ke kasir
+                </button>
+              )}
+              {payBlockedReason ? <small>{payBlockedReason}</small> : <small>Bayar di meja kasir: QRIS, VA bank, e-wallet, dan kartu lewat Midtrans.</small>}
             </footer>
           ) : null}
         </aside>
@@ -677,14 +819,73 @@ export function BoutiqueExperience({
               <strong>{formatRupiah(selected.price)}</strong>
             )}
           </p>
-          <p className="product-card__meta">{selected.colorName ? `${selected.colorName} · ` : ""}{selected.sizes} · stok {selected.stock}</p>
+          <p className="product-card__meta">
+            {selected.colorName ? `${selected.colorName} · ` : ""}
+            {selected.stock <= 0 ? "Stok habis" : `Stok ${selected.stock}`}
+            {selectedInCart > 0 ? ` · ${selectedInCart} di keranjang` : ""}
+          </p>
           <div className="product-card__swatches" aria-label="Warna produk">
             <span style={{ backgroundColor: selected.appearance.primaryColor }} title={selected.appearance.primaryColor} />
             <span style={{ backgroundColor: selected.appearance.secondaryColor }} title={selected.appearance.secondaryColor} />
             <small>{selected.appearance.textureMode === "plain" ? "Kain polos" : selected.appearance.textureMode === "pattern" ? "Motif berulang" : "Sablon depan"}</small>
           </div>
-          <button className="primary-button cart-add-button" type="button" onClick={addToCart}>
-            <ShoppingBasket aria-hidden="true" /> Masukkan keranjang
+          {selectedSizes.length > 0 ? (
+            <div className="size-picker" role="radiogroup" aria-label="Pilih ukuran">
+              <span>Ukuran</span>
+              <div>
+                {selectedSizes.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    role="radio"
+                    aria-checked={pickSize === size}
+                    className={pickSize === size ? "is-active" : undefined}
+                    onClick={() => setPickSize(size)}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {maxPick > 0 ? (
+            <div className="qty-row">
+              <span>Jumlah</span>
+              <div className="qty-stepper" role="group" aria-label="Jumlah yang dibeli">
+                <button
+                  type="button"
+                  onClick={() => setPickQuantity((value) => Math.max(1, value - 1))}
+                  disabled={pickQuantity <= 1}
+                  aria-label="Kurangi jumlah"
+                >
+                  <Minus aria-hidden="true" />
+                </button>
+                <output aria-live="polite">{Math.min(pickQuantity, maxPick)}</output>
+                <button
+                  type="button"
+                  onClick={() => setPickQuantity((value) => Math.min(maxPick, value + 1))}
+                  disabled={pickQuantity >= maxPick}
+                  aria-label="Tambah jumlah"
+                >
+                  <Plus aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ) : null}
+          <button
+            className="primary-button cart-add-button"
+            type="button"
+            onClick={addToCart}
+            disabled={maxPick <= 0 || (selectedSizes.length > 1 && !pickSize)}
+          >
+            <ShoppingBasket aria-hidden="true" />
+            {selected.stock <= 0
+              ? "Stok habis"
+              : maxPick <= 0
+                ? "Stok sudah di keranjang"
+                : selectedSizes.length > 1 && !pickSize
+                  ? "Pilih ukuran dulu"
+                  : "Masukkan keranjang"}
           </button>
           <button className="text-button" type="button" onClick={() => goToCategory(selected.category)}>
             Lihat di rak
@@ -725,8 +926,26 @@ export function BoutiqueExperience({
         </button>
       ) : null}
 
+      {cashierNearby && cartItems.length > 0 && !checkoutOpen ? (
+        <button className="fitting-room-action cashier-action" type="button" onClick={openCheckout}>
+          <ScanLine aria-hidden="true" />
+          <span>
+            <strong>Bayar di kasir</strong>
+            <small>Tekan Enter atau klik meja kasir · {formatRupiah(cartTotal)}</small>
+          </span>
+        </button>
+      ) : !cashierNearby && cartItems.length > 0 && !fittingRoomNearby && !checkoutOpen && !cartOpen && !selected ? (
+        <button className="fitting-room-action cashier-action cashier-action--goto" type="button" onClick={goToCashier}>
+          <Navigation aria-hidden="true" />
+          <span>
+            <strong>Ke kasir</strong>
+            <small>{cartItems.length} produk · ikuti panah biru</small>
+          </span>
+        </button>
+      ) : null}
+
       <TouchJoystick
-        hidden={Boolean(selected) || cartOpen || studioOpen || loadingSamples}
+        hidden={Boolean(selected) || cartOpen || studioOpen || checkoutOpen || loadingSamples}
         onMove={moveWithStick}
       />
 
@@ -747,6 +966,7 @@ export function BoutiqueExperience({
               <li><kbd>Q</kbd><kbd>E</kbd><span>Putar</span></li>
               <li><kbd>Shift</kbd><span>Lari</span></li>
               <li><kbd>F</kbd><span>Keranjang</span></li>
+              {cashierNearby ? <li><kbd>Enter</kbd><span>Bayar</span></li> : null}
               <li><kbd>Esc</kbd><span>Lepas kursor</span></li>
             </>
           ) : (
@@ -762,7 +982,18 @@ export function BoutiqueExperience({
 
       <ProductStudio open={studioOpen} onClose={closeStudio} onDisplay={displayProduct} />
 
-      {store && !embedded ? (
+      <CashierCheckout
+        open={checkoutOpen}
+        storeId={isRemoteStore(storeId) ? storeId : undefined}
+        storeName={store?.name ?? "Butik Danau"}
+        lines={cartLines}
+        blockedReason={payBlockedReason}
+        onClose={closeCheckout}
+        onOrderPlaced={handleOrderPlaced}
+        onPaid={handlePaid}
+      />
+
+      {store && !embedded && !cartOpen && !checkoutOpen ? (
         <VirtyWidget
           getContext={virtyContext}
           canManageProducts={store.isOwner && isRemoteStore(storeId)}

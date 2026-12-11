@@ -121,6 +121,8 @@ type SnapRequest struct {
 	Total         int64
 	Lines         []OrderLine
 	CustomerEmail string
+	CustomerName  string
+	CustomerPhone string
 	FinishURL     string
 }
 
@@ -139,8 +141,18 @@ func (m *Midtrans) CreateSnap(ctx context.Context, req SnapRequest) (token, redi
 		"item_details":        items,
 		"credit_card":         map[string]any{"secure": true},
 	}
+	customer := map[string]any{}
 	if req.CustomerEmail != "" {
-		body["customer_details"] = map[string]any{"email": req.CustomerEmail}
+		customer["email"] = req.CustomerEmail
+	}
+	if req.CustomerName != "" {
+		customer["first_name"] = req.CustomerName
+	}
+	if req.CustomerPhone != "" {
+		customer["phone"] = req.CustomerPhone
+	}
+	if len(customer) > 0 {
+		body["customer_details"] = customer
 	}
 	if req.FinishURL != "" {
 		body["callbacks"] = map[string]any{"finish": req.FinishURL}

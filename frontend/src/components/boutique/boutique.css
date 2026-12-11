@@ -1447,3 +1447,121 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* Pilihan ukuran & jumlah di kartu produk */
+.size-picker,
+.qty-row {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.qty-row {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.size-picker > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.size-picker button {
+  min-width: 38px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(29, 53, 87, 0.22);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.size-picker button:hover {
+  border-color: var(--color-primary);
+}
+
+.size-picker button.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(29, 53, 87, 0.22);
+  border-radius: 8px;
+}
+
+.qty-stepper button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.qty-stepper button:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.qty-stepper svg {
+  width: 14px;
+  height: 14px;
+}
+
+.qty-stepper output {
+  min-width: 28px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.qty-stepper--compact button {
+  width: 26px;
+  height: 26px;
+}
+
+.qty-stepper--compact output {
+  min-width: 22px;
+  font-size: 12px;
+}
+
+:root[data-theme="dark"] .size-picker button,
+:root[data-theme="dark"] .qty-stepper {
+  border-color: rgba(143, 205, 243, 0.3);
+}
+
+.cart-panel__checkout .primary-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Tombol kasir: warna utama supaya beda dari ruang coba */
+.cashier-action {
+  border-color: rgba(143, 205, 243, 0.7);
+  background: rgba(65, 105, 225, 0.95);
+}
+
+.cashier-action--goto {
+  background: rgba(29, 53, 87, 0.94);
+}
+
+@media (pointer: coarse) {
+  .cashier-action--goto {
+    bottom: 150px;
+  }
+}
