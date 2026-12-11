@@ -743,14 +743,17 @@ export function BoutiqueExperience({
           {lookLocked ? (
             <>
               <li><kbd>Klik</kbd><span>Interact</span></li>
-              <li><kbd>Shift</kbd><span>Lari</span></li>
               <li><kbd>Mouse</kbd><span>Menoleh</span></li>
+              <li><kbd>Q</kbd><kbd>E</kbd><span>Putar</span></li>
+              <li><kbd>Shift</kbd><span>Lari</span></li>
               <li><kbd>F</kbd><span>Keranjang</span></li>
               <li><kbd>Esc</kbd><span>Lepas kursor</span></li>
             </>
           ) : (
             <>
               <li><kbd>Klik</kbd><span>Mode FPS</span></li>
+              <li><kbd>Seret</kbd><span>Menoleh</span></li>
+              <li><kbd>Q</kbd><kbd>E</kbd><span>Putar</span></li>
               <li><kbd>Shift</kbd><span>Lari</span></li>
             </>
           )}
