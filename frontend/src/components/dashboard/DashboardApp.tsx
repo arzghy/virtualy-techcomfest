@@ -50,7 +50,16 @@ function StoreImage({ store, meta, className }: { store: StoreRecord; meta?: Sto
   return <StoreFacade name={store.name} color={store.facade_color} garmentColors={meta?.colors ?? []} className={className} />;
 }
 
-export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focusStoreId?: string }) {
+export function DashboardApp({
+  user,
+  focusStoreId,
+  openReview = false,
+}: {
+  user: DashboardUser;
+  focusStoreId?: string;
+  /** Dari struk kasir: langsung buka form ulasan toko yang baru dibeli. */
+  openReview?: boolean;
+}) {
   const router = useRouter();
   const { resolvedTheme } = useTheme();
   const mapRef = useRef<StoreMapHandle>(null);
@@ -147,9 +156,12 @@ export function DashboardApp({ user, focusStoreId }: { user: DashboardUser; focu
     if (focusedOnce.current || !focusStoreId || stores.length === 0) return;
     if (!stores.some((store) => store.id === focusStoreId)) return;
     focusedOnce.current = true;
-    const timer = window.setTimeout(() => selectStore(focusStoreId, true), 600);
+    const timer = window.setTimeout(() => {
+      selectStore(focusStoreId, true);
+      if (openReview) setReviewStore(stores.find((store) => store.id === focusStoreId) ?? null);
+    }, 600);
     return () => window.clearTimeout(timer);
-  }, [focusStoreId, stores, selectStore]);
+  }, [focusStoreId, openReview, stores, selectStore]);
 
   const toggleNearest = () => {
     if (nearest) {

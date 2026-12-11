@@ -162,6 +162,13 @@ export class ShoppingBasket {
   private readonly pendingAnimations: TakeAnimation[] = [];
   private activeAnimation: TakeAnimation | null = null;
   private itemCount = 0;
+  private docking: {
+    startedAt: number;
+    fromPosition: THREE.Vector3;
+    fromQuaternion: THREE.Quaternion;
+    toPosition: THREE.Vector3;
+    toQuaternion: THREE.Quaternion;
+  } | null = null;
 
   constructor(camera: THREE.PerspectiveCamera, scene: THREE.Scene) {
     this.camera = camera;
@@ -397,7 +404,61 @@ export class ShoppingBasket {
     });
   }
 
+  get isDocked(): boolean {
+    return this.docking !== null;
+  }
+
+  /** Letakkan keranjang di meja kasir (koordinat dunia). */
+  dockAt(position: THREE.Vector3, quaternion: THREE.Quaternion): void {
+    if (this.docking) return;
+    this.finishAnimations();
+    this.scene.attach(this.group);
+    this.docking = {
+      startedAt: -1,
+      fromPosition: this.group.position.clone(),
+      fromQuaternion: this.group.quaternion.clone(),
+      toPosition: position.clone(),
+      toQuaternion: quaternion.clone(),
+    };
+    this.leftHand.hide();
+    this.rightHand.hide();
+  }
+
+  /** Ambil lagi keranjang dari meja ke tangan kiri. */
+  undock(): void {
+    if (!this.docking) return;
+    this.docking = null;
+    this.camera.attach(this.group);
+    this.group.rotation.set(-0.08, 0.12, 0);
+  }
+
+  private finishAnimations(): void {
+    const animations = [this.activeAnimation, ...this.pendingAnimations].filter(
+      (animation): animation is TakeAnimation => animation !== null,
+    );
+    this.activeAnimation = null;
+    this.pendingAnimations.length = 0;
+    for (const animation of animations) {
+      animation.object.removeFromParent();
+      this.placeNeatly(animation.product, animation.slotIndex);
+    }
+  }
+
+  private updateDocking(now: number): void {
+    const docking = this.docking;
+    if (!docking) return;
+    if (docking.startedAt < 0) docking.startedAt = now;
+    const progress = ease((now - docking.startedAt) / 650);
+    this.group.position.lerpVectors(docking.fromPosition, docking.toPosition, progress);
+    this.group.position.y += Math.sin(progress * Math.PI) * 0.12;
+    this.group.quaternion.slerpQuaternions(docking.fromQuaternion, docking.toQuaternion, progress);
+  }
+
   update(now: number, walkPhase: number, walkMotion: number): void {
+    if (this.docking) {
+      this.updateDocking(now);
+      return;
+    }
     const sway = Math.sin(walkPhase) * walkMotion;
     const step = Math.sin(walkPhase * 2) * walkMotion;
     this.group.position.set(

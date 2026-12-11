@@ -265,6 +265,27 @@ export function VoucherDesk() {
               <p className="font-medium">{checkedOrder.buyer_name}</p>
               <p className="text-xs text-muted tabular-nums">{checkedOrder.code}</p>
             </div>
+            {checkedOrder.recipient_name ? (
+              <div className="rounded-lg bg-canvas-soft px-3 py-2 text-sm">
+                <p>
+                  Diambil oleh <span className="font-medium">{checkedOrder.recipient_name}</span>
+                  {checkedOrder.recipient_phone ? (
+                    <>
+                      {" · "}
+                      <a
+                        href={`https://wa.me/${checkedOrder.recipient_phone}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-primary underline-offset-2 hover:underline"
+                      >
+                        +{checkedOrder.recipient_phone}
+                      </a>
+                    </>
+                  ) : null}
+                </p>
+                {checkedOrder.buyer_note ? <p className="mt-1 text-muted">Catatan: {checkedOrder.buyer_note}</p> : null}
+              </div>
+            ) : null}
             <p className="text-sm text-muted">
               {ORDER_STATUS_LABEL[checkedOrder.status]}
               {checkedOrder.voucher ? ` · ${VOUCHER_STATUS_LABEL[checkedOrder.voucher.status]}` : ""}
@@ -305,7 +326,7 @@ export function VoucherDesk() {
             {orders.map((order) => (
               <li key={order.code} className="flex items-center justify-between gap-4 px-6 py-3 text-sm">
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{order.buyer_name}</p>
+                  <p className="truncate font-medium">{order.recipient_name || order.buyer_name}</p>
                   <p className="text-xs text-muted">
                     {formatDateTime(order.created_at)} · {order.voucher?.code ?? order.code}
                   </p>

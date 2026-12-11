@@ -31,6 +31,11 @@ export interface Order {
   user_id: string;
   buyer_name: string;
   status: OrderStatus;
+  recipient_name?: string | null;
+  /** Nomor WhatsApp format 62xxxxxxxxxx. */
+  recipient_phone?: string | null;
+  buyer_note?: string | null;
+  fulfillment?: "pickup";
   store: {
     id: string;
     owner_id: string;
@@ -72,9 +77,16 @@ function ordersFrom(payload: unknown): Order[] {
   return Array.isArray(orders) ? orders : [];
 }
 
+export interface CheckoutContact {
+  recipientName: string;
+  phone: string;
+  note?: string;
+}
+
 export async function checkoutCart(
   storeId: string,
-  lines: ReadonlyArray<{ productId: string; quantity: number; color?: string }>,
+  lines: ReadonlyArray<{ productId: string; quantity: number; color?: string; size?: string }>,
+  contact: CheckoutContact,
 ): Promise<Order> {
   const payload = await apiRequest("/orders/checkout", {
     method: "POST",
@@ -85,7 +97,9 @@ export async function checkoutCart(
         product_id: line.productId,
         quantity: line.quantity,
         selected_color: line.color ?? null,
+        selected_size: line.size ?? null,
       })),
+      contact: { recipient_name: contact.recipientName, phone: contact.phone, note: contact.note ?? "" },
     },
   });
   return orderFrom(payload);
@@ -118,7 +132,7 @@ export async function redeemVoucher(code: string): Promise<Order> {
 
 // Midtrans Snap ---------------------------------------------------------------------
 
-type SnapResult = "success" | "pending" | "error" | "closed";
+export type SnapResult = "success" | "pending" | "error" | "closed";
 
 interface SnapWindow extends Window {
   snap?: {

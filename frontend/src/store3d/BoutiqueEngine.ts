@@ -5,6 +5,7 @@ import { DisplayRacks, MAX_PRODUCTS_PER_CATEGORY } from "./DisplayRacks";
 import { GarmentLoader, type GarmentInstance } from "./GarmentLoader";
 import { ScenicWindowView } from "./ScenicWindowView";
 import { BASKET_COLLISION, ShoppingBasket } from "./ShoppingBasket";
+import { CASHIER_INTERACTION, CASHIER_VIEW } from "./CashierCounter3D";
 import {
   CATEGORY_BY_ID,
   GARMENT_CATEGORIES,
@@ -17,6 +18,9 @@ import { createSampleAppearance } from "./sample-products";
 interface EngineCallbacks {
   onProductSelected: (product: BoutiqueProduct | null) => void;
   onFittingRoomNearby: (nearby: boolean) => void;
+  onCashierNearby?: (nearby: boolean) => void;
+  /** Pembeli menekan Enter di dekat kasir atau mengeklik meja kasir. */
+  onCashierRequested?: () => void;
   onError: (message: string) => void;
   onLookModeChange?: (locked: boolean) => void;
 }
@@ -106,6 +110,7 @@ export class BoutiqueEngine {
   private walkPhase = 0;
   private walkMotion = 0;
   private fittingRoomNearby = false;
+  private cashierNearby = false;
   private frameId = 0;
   private disposed = false;
   private warmupResolve: (() => void) | null = null;
@@ -221,6 +226,12 @@ export class BoutiqueEngine {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const key = event.key.toLowerCase();
+    if (key === "enter" && this.cashierNearby && !event.repeat) {
+      event.preventDefault();
+      this.pressedKeys.clear();
+      this.callbacks.onCashierRequested?.();
+      return;
+    }
     if (key === "shift") {
       this.pressedKeys.add(key);
       return;
@@ -374,7 +385,13 @@ export class BoutiqueEngine {
       if (event.button !== 0 || performance.now() < this.ignoreSelectionUntil) return;
       this.pointer.set(0, 0);
       const id = this.pickProduct();
-      if (!id) return;
+      if (!id) {
+        if (this.pickCashier()) {
+          this.exitLookLock();
+          this.callbacks.onCashierRequested?.();
+        }
+        return;
+      }
       this.selectedId = id;
       this.callbacks.onProductSelected(this.products.get(id)?.data ?? null);
       this.exitLookLock();
@@ -392,6 +409,10 @@ export class BoutiqueEngine {
     this.renderer.domElement.style.cursor = "grab";
     if (!isClick) return;
     const id = this.pickProduct();
+    if (!id && this.pickCashier()) {
+      this.callbacks.onCashierRequested?.();
+      return;
+    }
     this.selectedId = id;
     const product = id ? this.products.get(id)?.data ?? null : null;
     this.callbacks.onProductSelected(product);
@@ -404,6 +425,13 @@ export class BoutiqueEngine {
   private readonly onPointerLeave = (): void => {
     if (!this.pointerLocked && this.activePointerId === null) this.setHovered(null);
   };
+
+  private pickCashier(): boolean {
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    this.raycaster.far = 4.5;
+    return this.raycaster.intersectObject(this.room.cashierCounter.pickRoot, true).length > 0;
+  }
 
   private pickProduct(): string | null {
     if (!this.products.size) return null;
@@ -586,6 +614,46 @@ export class BoutiqueEngine {
     if (product && this.isProductWithinReach(product.instance.object)) return;
     this.selectedId = null;
     this.callbacks.onProductSelected(null);
+  }
+
+  private updateCashierProximity(): void {
+    const distance = Math.hypot(
+      this.camera.position.x - CASHIER_INTERACTION.x,
+      this.camera.position.z - CASHIER_INTERACTION.z,
+    );
+    this.room.cashierCounter.setPlayerAtCounter(distance <= 0.9);
+    const nearby = distance <= CASHIER_INTERACTION.radius;
+    if (!nearby && this.basket.isDocked) this.basket.undock();
+    if (nearby === this.cashierNearby) return;
+    this.cashierNearby = nearby;
+    this.callbacks.onCashierNearby?.(nearby);
+  }
+
+  /** Tampilkan penanda arah ke kasir bila keranjang berisi. */
+  setCartCount(count: number): void {
+    this.room.cashierCounter.setBeaconVisible(count > 0);
+  }
+
+  walkToCashier(): void {
+    this.flyTo(CASHIER_VIEW.position, CASHIER_VIEW.target);
+  }
+
+  /** Taruh keranjang di meja kasir saat modal checkout dibuka. */
+  placeBasketAtCashier(): void {
+    const dock = this.room.cashierCounter.getBasketDock();
+    this.basket.dockAt(dock.position, dock.quaternion);
+  }
+
+  takeBasketBack(): void {
+    this.basket.undock();
+  }
+
+  /** Setelah lunas: keranjang dikosongkan, kantong belanja muncul, Virty merayakan. */
+  celebratePurchase(): void {
+    this.basket.setContents([]);
+    this.basket.undock();
+    this.room.cashierCounter.celebrate(this.reducedMotion);
+    this.room.cashierCounter.setBeaconVisible(false);
   }
 
   private updateFittingRoomProximity(): void {
@@ -854,6 +922,7 @@ export class BoutiqueEngine {
     this.updateMovement(delta);
     this.updateSelectedRange();
     this.updateFittingRoomProximity();
+    this.updateCashierProximity();
     this.updatePopAnimations(now);
     this.room.update(this.camera.position, delta);
     this.basket.update(now, this.walkPhase, this.walkMotion);

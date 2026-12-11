@@ -46,6 +46,18 @@ export interface BoutiqueProduct {
   /** Nama warna yang dibaca pembeli, sesuai kolom `products.color_name`. */
   colorName?: string;
   isSample?: boolean;
+  /** Ukuran yang dipilih pembeli; hanya dipakai untuk item di keranjang. */
+  selectedSize?: string;
+}
+
+/** "S, M, L" -> ["S", "M", "L"]. "Satu ukuran" dan sejenisnya dianggap tanpa pilihan. */
+export function parseSizes(sizes: string): string[] {
+  const values = sizes
+    .split(/[,/;]/)
+    .map((size) => size.trim())
+    .filter(Boolean);
+  if (values.length === 1 && /^(satu ukuran|all ?size|free ?size|-|—)$/i.test(values[0])) return [];
+  return Array.from(new Set(values));
 }
 
 export interface AssetLoadFailure {

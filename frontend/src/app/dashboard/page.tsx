@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ toko?: string | string[] }>;
+  searchParams: Promise<{ toko?: string | string[]; ulas?: string | string[] }>;
 }) {
   const supabase = await createClient();
   const {
@@ -30,13 +30,14 @@ export default async function DashboardPage({
         ? metadata.name
         : "Pengguna Virtualy";
 
-  const { toko } = await searchParams;
+  const { toko, ulas } = await searchParams;
   const focusStoreId = typeof toko === "string" ? toko : undefined;
 
   return (
     <DashboardApp
       user={{ id: user.id, name: fullName, email: user.email ?? null }}
       focusStoreId={focusStoreId}
+      openReview={ulas === "1"}
     />
   );
 }

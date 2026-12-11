@@ -25,7 +25,8 @@ const orderSelect = `
 SELECT
     o.id::text, o.code, o.user_id::text,
     coalesce(nullif(btrim(pr.full_name), ''), 'Pembeli'),
-    o.status, o.subtotal::float8, o.discount_total::float8, o.total::float8,
+    o.status, o.recipient_name, o.recipient_phone, o.buyer_note, o.fulfillment,
+    o.subtotal::float8, o.discount_total::float8, o.total::float8,
     o.payment_method, o.paid_at, o.expires_at, o.created_at, o.snap_token, o.snap_redirect_url,
     s.id::text, s.owner_id::text, s.name, s.address, s.image_url,
     ST_Y(s.location::geometry), ST_X(s.location::geometry),
@@ -68,7 +69,8 @@ func scanOrder(row rowScanner) (Order, error) {
 	)
 	err := row.Scan(
 		&order.ID, &order.Code, &order.UserID, &order.BuyerName,
-		&order.Status, &subtotal, &discount, &total,
+		&order.Status, &order.RecipientName, &order.RecipientPhone, &order.BuyerNote, &order.Fulfillment,
+		&subtotal, &discount, &total,
 		&order.PaymentMethod, &order.PaidAt, &order.ExpiresAt, &order.CreatedAt, &order.SnapToken, &order.SnapRedirectURL,
 		&order.Store.ID, &order.Store.OwnerID, &order.Store.Name, &order.Store.Address, &order.Store.ImageURL,
 		&order.Store.Latitude, &order.Store.Longitude,
@@ -158,7 +160,7 @@ func (p *Postgres) StoreOwner(ctx context.Context, storeID string) (string, erro
 
 func (p *Postgres) CheckoutProducts(ctx context.Context, storeID string, productIDs []string) (map[string]CatalogProduct, error) {
 	rows, err := p.pool.Query(ctx, `
-SELECT id::text, store_id::text, name, category::int, price::float8, discount_percent::float8, stock, color_name
+SELECT id::text, store_id::text, name, category::int, price::float8, discount_percent::float8, stock, color_name, sizes
 FROM public.products
 WHERE store_id = $1 AND is_active AND id = ANY($2::uuid[])`, storeID, productIDs)
 	if err != nil {
@@ -169,7 +171,7 @@ WHERE store_id = $1 AND is_active AND id = ANY($2::uuid[])`, storeID, productIDs
 	for rows.Next() {
 		var product CatalogProduct
 		if err := rows.Scan(&product.ID, &product.StoreID, &product.Name, &product.Category,
-			&product.Price, &product.DiscountPercent, &product.Stock, &product.ColorName); err != nil {
+			&product.Price, &product.DiscountPercent, &product.Stock, &product.ColorName, &product.Sizes); err != nil {
 			return nil, fmt.Errorf("scan checkout product: %w", err)
 		}
 		catalog[product.ID] = product
@@ -184,13 +186,23 @@ func (p *Postgres) CreateOrder(ctx context.Context, order NewOrder) (Order, erro
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // rollback setelah commit tidak berpengaruh.
 
+	var contactName, contactPhone, contactNote *string
+	if order.Contact != nil {
+		contactName, contactPhone = &order.Contact.RecipientName, &order.Contact.Phone
+		if order.Contact.Note != "" {
+			contactNote = &order.Contact.Note
+		}
+	}
 	var orderID string
 	err = tx.QueryRow(ctx, `
-INSERT INTO public.orders (code, user_id, store_id, status, subtotal, discount_total, total, expires_at)
-VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7)
+INSERT INTO public.orders
+    (code, user_id, store_id, status, subtotal, discount_total, total, expires_at,
+     recipient_name, recipient_phone, buyer_note, fulfillment)
+VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8, $9, $10, 'pickup')
 RETURNING id::text`,
 		order.Code, order.UserID, order.StoreID,
 		order.Totals.Subtotal, order.Totals.DiscountTotal, order.Totals.Total, order.ExpiresAt,
+		contactName, contactPhone, contactNote,
 	).Scan(&orderID)
 	if err != nil {
 		return Order{}, mapWriteError("create order", err)

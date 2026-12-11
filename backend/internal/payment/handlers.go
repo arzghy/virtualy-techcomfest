@@ -106,6 +106,11 @@ func (h *handler) checkout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	contact, err := NormalizeContact(input.Contact)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 
 	ctx := r.Context()
 	ownerID, err := h.repo.StoreOwner(ctx, input.StoreID)
@@ -141,6 +146,7 @@ func (h *handler) checkout(w http.ResponseWriter, r *http.Request) {
 		Lines:     lines,
 		Totals:    totals,
 		ExpiresAt: now.Add(PendingValidity),
+		Contact:   contact,
 	})
 	if err != nil {
 		writeError(w, err)
@@ -153,6 +159,7 @@ func (h *handler) checkout(w http.ResponseWriter, r *http.Request) {
 	}
 	token, redirectURL, err := h.gateway.CreateSnap(ctx, SnapRequest{
 		OrderCode: order.Code, Total: order.Total, Lines: lines, CustomerEmail: user.Email, FinishURL: finishURL,
+		CustomerName: contact.RecipientName, CustomerPhone: contact.Phone,
 	})
 	if err != nil {
 		log.Printf("payment: create snap %s: %v", order.Code, err)

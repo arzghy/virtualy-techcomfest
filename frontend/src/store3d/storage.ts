@@ -100,6 +100,8 @@ export function parseStoredProduct(value: unknown): BoutiqueProduct | null {
     colorName: typeof value.colorName === "string" && value.colorName.trim() ? value.colorName.trim() : undefined,
     appearance,
     isSample: false,
+    selectedSize:
+      typeof value.selectedSize === "string" && value.selectedSize.trim() ? value.selectedSize.trim().slice(0, 40) : undefined,
   };
 }
 
