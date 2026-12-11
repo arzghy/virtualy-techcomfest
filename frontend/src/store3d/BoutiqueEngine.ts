@@ -45,7 +45,9 @@ const LOOK_SENSITIVITY = 0.003;
 const MAX_PITCH = Math.PI * 0.47;
 const PRODUCT_INTERACTION_RADIUS = 2;
 const WALK_CYCLE_DISTANCE = 1.55;
-const MOVEMENT_KEYS = ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"];
+const TURN_SPEED = 1.9; // radian per detik saat Q/E ditahan
+const FAST_TURN_SPEED = 2.6;
+const MOVEMENT_KEYS = ["w", "a", "s", "d", "q", "e", "arrowup", "arrowdown", "arrowleft", "arrowright"];
 
 function getViewAngles(position: THREE.Vector3, target: THREE.Vector3): { yaw: number; pitch: number } {
   const direction = target.clone().sub(position).normalize();
@@ -464,6 +466,16 @@ export class BoutiqueEngine {
   }
 
   private updateMovement(delta: number): void {
+    // Q menoleh ke kiri, E ke kanan; arahnya sama dengan menggeser mouse.
+    const turnInput = Number(this.pressedKeys.has("q")) - Number(this.pressedKeys.has("e"));
+    if (turnInput !== 0) {
+      const turnSpeed = this.pressedKeys.has("shift") ? FAST_TURN_SPEED : TURN_SPEED;
+      const nextYaw = this.yaw + turnInput * turnSpeed * delta;
+      if (!this.basketCollides(this.camera.position.x, this.camera.position.z, nextYaw)) {
+        this.yaw = nextYaw;
+        this.applyCameraRotation();
+      }
+    }
     const forwardInput =
       Number(this.pressedKeys.has("w") || this.pressedKeys.has("arrowup")) -
       Number(this.pressedKeys.has("s") || this.pressedKeys.has("arrowdown")) +
