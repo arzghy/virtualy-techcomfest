@@ -45,6 +45,12 @@ type User struct {
 
 type userContextKey struct{}
 
+// ContextWithUser installs an authenticated identity, as Middleware does after
+// verifying a token. Other packages use it to test handlers without signing JWTs.
+func ContextWithUser(ctx context.Context, user User) context.Context {
+	return context.WithValue(ctx, userContextKey{}, user)
+}
+
 // UserFromContext returns the identity installed by Middleware.
 func UserFromContext(ctx context.Context) (User, bool) {
 	user, ok := ctx.Value(userContextKey{}).(User)
@@ -158,7 +164,7 @@ func (m *Middleware) Handler(next http.Handler) http.Handler {
 			role = claims.AppMetadata.Role
 		}
 		user := User{ID: claims.Subject, Email: claims.Email, Role: role}
-		ctx := context.WithValue(r.Context(), userContextKey{}, user)
+		ctx := ContextWithUser(r.Context(), user)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

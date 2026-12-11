@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig, hasSupabaseConfig } from "@/lib/supabase/config";
 
 function isProtectedPath(pathname: string): boolean {
-  return pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  return ["/dashboard", "/pesanan"].some((root) => pathname === root || pathname.startsWith(`${root}/`));
 }
 
 function redirectToLogin(request: NextRequest, error?: string) {

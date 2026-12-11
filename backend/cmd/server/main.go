@@ -19,6 +19,7 @@ import (
 
 	"virtualy/backend/internal/auth"
 	"virtualy/backend/internal/dashboard"
+	"virtualy/backend/internal/payment"
 )
 
 func main() {
@@ -50,6 +51,11 @@ func run() error {
 	mux.Handle("GET /health", http.HandlerFunc(healthHandler))
 	mux.Handle("GET /api/v1/me", authMiddleware.Handler(http.HandlerFunc(meHandler)))
 
+	frontendURL := strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_URL")), "/")
+	if frontendURL == "" {
+		frontendURL = "http://localhost:3000"
+	}
+
 	databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	if databaseURL == "" {
 		log.Printf("DATABASE_URL kosong: API toko/produk/ulasan tidak diaktifkan")
@@ -64,11 +70,10 @@ func run() error {
 			return fmt.Errorf("connect database: %w", err)
 		}
 		dashboard.Register(mux, repo, authMiddleware.Handler)
-	}
 
-	frontendURL := strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_URL")), "/")
-	if frontendURL == "" {
-		frontendURL = "http://localhost:3000"
+		if err := registerPayments(mux, pool, authMiddleware.Handler, frontendURL); err != nil {
+			return err
+		}
 	}
 
 	server := &http.Server{
@@ -108,6 +113,29 @@ func run() error {
 		}
 		return nil
 	}
+}
+
+// registerPayments mengaktifkan checkout Midtrans dan voucher bila MIDTRANS_SERVER_KEY diisi.
+func registerPayments(mux *http.ServeMux, pool *pgxpool.Pool, requireAuth func(http.Handler) http.Handler, frontendURL string) error {
+	serverKey := strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY"))
+	if serverKey == "" {
+		log.Printf("MIDTRANS_SERVER_KEY kosong: checkout dan voucher tidak diaktifkan")
+		return nil
+	}
+	secret := strings.TrimSpace(os.Getenv("VOUCHER_HMAC_SECRET"))
+	if len(secret) < 32 {
+		return errors.New("VOUCHER_HMAC_SECRET wajib diisi minimal 32 karakter acak bila MIDTRANS_SERVER_KEY aktif")
+	}
+	isProduction, _ := strconv.ParseBool(strings.TrimSpace(os.Getenv("MIDTRANS_IS_PRODUCTION")))
+	gateway := payment.NewMidtrans(payment.MidtransConfig{ServerKey: serverKey, IsProduction: isProduction})
+	payment.Register(mux, payment.NewPostgres(pool), gateway, payment.NewSigner(secret), requireAuth,
+		payment.Options{FrontendURL: frontendURL})
+	mode := "sandbox"
+	if isProduction {
+		mode = "production"
+	}
+	log.Printf("Midtrans %s aktif: checkout dan voucher tersedia", mode)
+	return nil
 }
 
 func healthHandler(w http.ResponseWriter, _ *http.Request) {
