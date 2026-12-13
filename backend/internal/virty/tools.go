@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"virtualy/backend/internal/dashboard"
+	"virtualy/backend/internal/ratelimit"
 )
 
 // ProductStore adalah operasi produk dari repository dashboard. Virty memakai
@@ -20,6 +21,9 @@ type ProductStore interface {
 	CreateProduct(ctx context.Context, storeID string, input dashboard.ProductInput) (dashboard.Product, error)
 	UpdateProduct(ctx context.Context, storeID, productID string, input dashboard.ProductInput) (dashboard.Product, error)
 	DeleteProduct(ctx context.Context, storeID, productID string) error
+	// RestoreProducts mengaktifkan kembali produk nonaktif yang cocok dengan
+	// filter nama/kategori (keyword/category kosong = semua) di sebuah toko.
+	RestoreProducts(ctx context.Context, storeID, keyword, category string) ([]dashboard.Product, error)
 }
 
 const (
@@ -29,6 +33,9 @@ const (
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// orderCodePattern mengikuti payment.NewOrderCode (ORD-YYYYMMDD-6heksadesimal).
+var orderCodePattern = regexp.MustCompile(`^ORD-\d{8}-[0-9A-Fa-f]{6}$`)
 
 // Tool schema helpers -----------------------------------------------------------
 
@@ -90,9 +97,10 @@ func ReadTools() []Tool {
 		},
 		{
 			Name:        "search_stores",
-			Description: "Cari toko UMKM, termasuk toko terdekat dari sebuah titik (radius dalam km).",
+			Description: "Cari toko UMKM dan lihat hasilnya sebagai kartu: berdasarkan wilayah (region), kata kunci, rating, kategori, atau toko terdekat dari sebuah titik (radius dalam km). Pakai ini untuk MENJAWAB pertanyaan seperti 'ada toko apa saja di Bogor' — lalu ringkas hasilnya (nama, jumlah, rating).",
 			Parameters: object(map[string]any{
-				"query":        strParam("Nama toko, kota, atau alamat."),
+				"query":        strParam("Nama toko atau kata kunci alamat."),
+				"region":       strParam("Nama kota/kabupaten, misalnya Bogor, Bandung, Jakarta Selatan. Tanpa prefiks Kota/Kabupaten juga boleh."),
 				"min_rating":   numParam("Rating minimal 1 sampai 5."),
 				"has_category": categoryParam("Hanya toko yang menjual jenis pakaian ini."),
 				"near_lat":     numParam("Lintang titik pusat. Pakai lokasi pengguna dari konteks bila diminta toko terdekat."),
@@ -123,6 +131,13 @@ func ReadTools() []Tool {
 				"scope": enumParam("Jenis ringkasan.", "overview", "category_breakdown", "top_stores", "top_discounts", "low_stock_my_store"),
 			}, "scope"),
 		},
+		{
+			Name:        "get_my_orders",
+			Description: "Daftar pesanan milik pengguna sendiri sebagai pembeli: kode, status (pending/paid/expired/cancelled/refunded), total, dan barangnya. Pakai untuk 'pesanan saya sampai mana', 'riwayat belanja saya'.",
+			Parameters: object(map[string]any{
+				"limit": numParam("Jumlah pesanan terbaru, bawaan 5, maksimal 20."),
+			}),
+		},
 	}
 }
 
@@ -136,8 +151,6 @@ func WriteTools() []Tool {
 			"price":             numParam("Harga sebelum diskon dalam rupiah, bilangan bulat."),
 			"discount_percent":  numParam("Diskon 0 sampai 99 persen."),
 			"sizes":             sizesParam(),
-			"color_name":        strParam("Nama warna, misalnya Navy."),
-			"primary_color_hex": strParam("Warna utama format #RRGGBB."),
 			"stock":             numParam("Jumlah stok, bilangan bulat >= 0."),
 		}
 	}
@@ -159,32 +172,84 @@ func WriteTools() []Tool {
 		},
 		{
 			Name:        "create_product",
-			Description: "Tambah produk baru ke toko milik pengguna dan pajang di rak 3D. Bila ada foto terlampir, warna dan motifnya dipakai otomatis.",
+			Description: "Tambah produk baru ke toko milik pengguna dan pajang di rak 3D. WAJIB ada foto produk terlampir pada pesan ini (tombol foto di widget): warna, motif, dan foto produk diambil dari foto itu. Bila belum ada foto, minta pengguna mengirimnya dulu — jangan memanggil tool ini tanpa foto. Jangan meminta pengguna mengetik nama/kode warna.",
 			Parameters:  object(createFields, "name", "category_template", "price", "stock"),
 		},
 		{
 			Name:        "update_product",
-			Description: "Ubah satu produk milik pengguna. Isi hanya field yang ingin diubah.",
+			Description: "Ubah satu produk milik pengguna. Isi hanya field yang ingin diubah. Warna/motif/foto hanya bisa diubah lewat foto baru: lampirkan foto dan isi use_attached_photo=true. Bila pengguna ingin ganti warna tanpa foto, minta fotonya dulu.",
 			Parameters:  object(updateFields, "product_id"),
 		},
 		{
 			Name:        "bulk_update_my_products",
-			Description: "Ubah diskon atau stok banyak produk sekaligus di toko milik pengguna.",
+			Description: "Ubah harga, diskon, stok, atau kategori banyak produk sekaligus di toko milik pengguna berdasarkan filter nama/kategori. Maksimal 100 produk per panggilan.",
 			Parameters: object(map[string]any{
 				"filter_category":      categoryParam("Hanya produk jenis ini."),
 				"filter_keyword":       strParam("Hanya produk yang namanya mengandung kata ini."),
+				"set_price":            numParam("Harga baru sebelum diskon dalam rupiah, bilangan bulat > 0."),
 				"set_discount_percent": numParam("Diskon baru 0 sampai 99 persen."),
 				"adjust_stock_delta":   numParam("Tambah (positif) atau kurangi (negatif) stok."),
 				"set_stock":            numParam("Setel stok ke angka ini."),
+				"set_category":         categoryParam("Pindahkan semua produk yang cocok ke jenis pakaian ini."),
 				"store_id":             strParam("UUID toko milik pengguna; kosongkan untuk toko yang sedang dibuka atau toko pertamanya."),
 			}),
 		},
 		{
 			Name:        "delete_product",
-			Description: "Minta penghapusan produk milik pengguna. Produk tidak langsung terhapus: pengguna akan melihat tombol konfirmasi.",
+			Description: "Minta penghapusan satu produk milik pengguna. Produk tidak langsung terhapus: pengguna akan melihat tombol konfirmasi.",
 			Parameters: object(map[string]any{
 				"product_id": strParam("UUID produk milik pengguna."),
 			}, "product_id"),
+		},
+		{
+			Name:        "bulk_delete_my_products",
+			Description: "Minta penghapusan banyak produk sekaligus cukup dari nama/kategorinya (misal 'hapus semua sepatu'). Wajib isi filter_keyword, filter_category, atau all_products=true (untuk SEMUA produk toko). Tidak langsung terhapus: pengguna melihat daftar produk dan tombol konfirmasi. Maksimal 100 produk. Produk yang terhapus masih bisa dipulihkan lewat restore_product.",
+			Parameters: object(map[string]any{
+				"filter_keyword":  strParam("Hapus produk yang namanya mengandung kata ini."),
+				"filter_category": categoryParam("Hapus semua produk jenis ini."),
+				"all_products":    boolParam("true untuk menghapus SEMUA produk di toko (tetap lewat konfirmasi)."),
+				"store_id":        strParam("UUID toko milik pengguna; kosongkan untuk toko yang sedang dibuka atau toko pertamanya."),
+			}),
+		},
+		{
+			Name:        "get_sales_summary",
+			Description: "Analitik penjualan toko milik pengguna: omzet (rupiah), jumlah transaksi paid/pending/batal, rata-rata nilai pesanan, dan produk terlaris. Untuk 'berapa omzet saya', 'penjualan minggu ini', 'produk apa yang paling laku'.",
+			Parameters: object(map[string]any{
+				"period":   enumParam("Periode pesanan.", "today", "7d", "30d", "all"),
+				"store_id": strParam("UUID toko milik pengguna; kosongkan untuk semua tokonya."),
+			}),
+		},
+		{
+			Name:        "get_store_orders",
+			Description: "Daftar pesanan masuk di toko milik pengguna (sebagai penjual): kode, status, pembeli tidak ditampilkan, total, dan barangnya. Untuk 'ada pesanan baru?', 'pesanan yang belum dibayar'.",
+			Parameters: object(map[string]any{
+				"store_id": strParam("UUID toko milik pengguna; kosongkan untuk toko aktif/pertama."),
+				"limit":    numParam("Jumlah pesanan terbaru, bawaan 10, maksimal 20."),
+			}),
+		},
+		{
+			Name:        "verify_voucher",
+			Description: "Periksa voucher pembeli yang ditunjukkan di toko milik pengguna (kode VRT-XXXX-XXXX atau isi QR). Melaporkan status pesanan, status voucher (active/redeemed/expired), total, barang, dan apakah bisa ditukar. Hanya membaca, tidak mengubah apa pun. Pakai sebelum redeem_voucher.",
+			Parameters: object(map[string]any{
+				"code": strParam("Kode voucher (VRT-XXXX-XXXX) atau isi QR lengkap dari pembeli."),
+			}, "code"),
+		},
+		{
+			Name:        "redeem_voucher",
+			Description: "Minta penukaran voucher aktif milik toko pengguna (barang diserahkan ke pembeli). SEKALI PAKAI dan tidak bisa dibatalkan. Tidak langsung ditukar: pengguna melihat ringkasan voucher dan tombol konfirmasi; minta mereka menekannya bila yakin. Disarankan verify_voucher dulu. Voucher harus untuk toko milik pengguna sendiri.",
+			Parameters: object(map[string]any{
+				"code": strParam("Kode voucher (VRT-XXXX-XXXX) atau isi QR lengkap yang akan ditukar."),
+			}, "code"),
+		},
+		{
+			Name:        "restore_product",
+			Description: "Pulihkan (aktifkan kembali) produk yang sebelumnya diturunkan/dihapus dari toko milik pengguna, berdasarkan nama/kategori. Produk yang dihapus sebenarnya hanya dinonaktifkan, jadi bisa dikembalikan ke rak. Wajib isi filter_keyword, filter_category, atau all_products=true.",
+			Parameters: object(map[string]any{
+				"filter_keyword":  strParam("Pulihkan produk nonaktif yang namanya mengandung kata ini."),
+				"filter_category": categoryParam("Pulihkan semua produk nonaktif jenis ini."),
+				"all_products":    boolParam("true untuk memulihkan semua produk nonaktif di toko."),
+				"store_id":        strParam("UUID toko milik pengguna; kosongkan untuk toko yang sedang dibuka atau toko pertamanya."),
+			}),
 		},
 	}
 }
@@ -194,6 +259,21 @@ func isWriteTool(name string) bool {
 		if tool.Name == name {
 			return true
 		}
+	}
+	return false
+}
+
+// isDBWriteTool menandai tool yang langsung menulis ke database. Tool ini
+// dibatasi per pengguna (sama dengan batas tulis dashboard) karena satu giliran
+// chat bisa memicu banyak tool call; tanpa ini batas 20 chat/menit bisa
+// berlipat menjadi ratusan tulis/menit. Tool konfirmasi (delete/redeem) tidak
+// menulis di sini — eksekusinya lewat jalur konfirmasi yang juga dibatasi.
+func isDBWriteTool(name string) bool {
+	switch name {
+	case "create_product", "update_product", "bulk_update_my_products",
+		"create_store", "update_store", "update_store_theme",
+		"restore_product", "restore_store":
+		return true
 	}
 	return false
 }
@@ -215,17 +295,28 @@ func failure(code, message string) error { return &toolError{Code: code, Message
 type executor struct {
 	data       Data
 	products   ProductStore
+	stores     StoreWriter
+	vouchers   VoucherService
 	userID     string
 	owned      []StoreRef
+	view       string
 	activeID   string
 	userLat    *float64
 	userLng    *float64
 	attachment *Attachment
+	cart       []CartItem
+	worn       []WornGarment
+	// geocode mengubah alamat menjadi koordinat (Nominatim); nil = nonaktif.
+	geocode func(ctx context.Context, address string) (float64, float64, error)
+	// writeLimiter membatasi tulis database per pengguna lintas giliran chat.
+	writeLimiter *ratelimit.Limiter
 
 	executed []string
 	cards    Cards
 	actions  []UIAction
 	pending  *PendingDelete
+	redeem   *PendingRedeem
+	consumed bool
 }
 
 func (e *executor) ownedName(storeID string) (string, bool) {
@@ -248,7 +339,7 @@ func (e *executor) ownedIDs() []string {
 // targetStore memilih toko tujuan operasi tulis dan menolak toko orang lain.
 func (e *executor) targetStore(requested string) (string, error) {
 	if len(e.owned) == 0 {
-		return "", failure("NO_STORE", "Pengguna belum memiliki toko. Arahkan untuk membuat toko dari peta di Dashboard.")
+		return "", failure("NO_STORE", "Pengguna belum memiliki toko. Tawarkan membuatkan toko lewat create_store.")
 	}
 	requested = strings.TrimSpace(requested)
 	if requested != "" {
@@ -351,7 +442,12 @@ func (e *executor) Run(ctx context.Context, name string, args json.RawMessage) (
 		args = json.RawMessage(`{}`)
 	}
 	if isWriteTool(name) && len(e.owned) == 0 {
-		return encodeResult(nil, failure("FORBIDDEN_NOT_OWNER", "Hanya pemilik toko yang dapat mengubah produk. Arahkan pengguna membuat toko di Dashboard."))
+		return encodeResult(nil, failure("FORBIDDEN_NOT_OWNER", "Hanya pemilik toko yang dapat mengubah produk. Tawarkan membuatkan toko lewat create_store."))
+	}
+	if isDBWriteTool(name) && e.writeLimiter != nil {
+		if ok, _ := e.writeLimiter.Allow(e.userID); !ok {
+			return encodeResult(nil, failure("WRITE_RATE_LIMITED", "Terlalu banyak perubahan dalam satu menit. Tunggu sebentar lalu coba lagi."))
+		}
 	}
 	var (
 		result any
@@ -378,6 +474,72 @@ func (e *executor) Run(ctx context.Context, name string, args json.RawMessage) (
 		result, err = e.bulkUpdate(ctx, args)
 	case "delete_product":
 		result, err = e.requestDelete(ctx, args)
+	case "create_store":
+		result, err = e.createStore(ctx, args)
+	case "update_store":
+		result, err = e.updateStore(ctx, args)
+	case "update_store_theme":
+		result, err = e.updateStoreTheme(ctx, args)
+	case "delete_store":
+		result, err = e.deleteStore(ctx, args)
+	case "get_sales_summary":
+		result, err = e.salesSummary(ctx, args)
+	case "get_store_orders":
+		result, err = e.storeOrders(ctx, args)
+	case "get_my_orders":
+		result, err = e.myOrders(ctx, args)
+	case "bulk_delete_my_products":
+		result, err = e.bulkDelete(ctx, args)
+	case "verify_voucher":
+		result, err = e.verifyVoucher(ctx, args)
+	case "redeem_voucher":
+		result, err = e.redeemVoucher(ctx, args)
+	case "restore_product":
+		result, err = e.restoreProduct(ctx, args)
+	case "restore_store":
+		result, err = e.restoreStore(ctx, args)
+	case "visit_store":
+		result, err = e.visitStore(ctx, args)
+	case "show_store_on_map":
+		result, err = e.showStoreOnMap(ctx, args)
+	case "apply_store_filters":
+		result, err = e.applyStoreFilters(ctx, args)
+	case "locate_me":
+		result, err = e.locateMe(ctx, args)
+	case "set_map_view":
+		result, err = e.setMapView(ctx, args)
+	case "focus_product":
+		result, err = e.focusProduct(ctx, args)
+	case "walk_to":
+		result, err = e.walkTo(ctx, args)
+	case "add_to_cart":
+		result, err = e.addToCart(ctx, args)
+	case "update_cart_item":
+		result, err = e.updateCartItem(ctx, args)
+	case "remove_from_cart":
+		result, err = e.removeFromCart(ctx, args)
+	case "clear_cart":
+		result, err = e.clearCart(ctx, args)
+	case "try_on_product":
+		result, err = e.tryOnProduct(ctx, args)
+	case "open_cart":
+		result, err = e.openCart(ctx, args)
+	case "exit_store":
+		result, err = e.exitStore(ctx, args)
+	case "open_page":
+		result, err = e.openPage(ctx, args)
+	case "exit_tryon":
+		result, err = e.exitTryOn(ctx, args)
+	case "remove_garment":
+		result, err = e.removeGarment(ctx, args)
+	case "take_hd_photo":
+		result, err = e.takeHdPhoto(ctx, args)
+	case "download_photo":
+		result, err = e.downloadPhoto(ctx, args)
+	case "camera":
+		result, err = e.camera(ctx, args)
+	case "logout":
+		result, err = e.logout(ctx, args)
 	default:
 		err = failure("UNKNOWN_TOOL", "Tool tidak dikenal.")
 	}
@@ -391,6 +553,8 @@ func (e *executor) Run(ctx context.Context, name string, args json.RawMessage) (
 		err = failure("INVALID_INPUT", fmt.Sprintf("%s: %s", validation.Field, validation.Message))
 	case errors.Is(err, dashboard.ErrNotFound), errors.Is(err, ErrNotFound):
 		err = failure("NOT_FOUND", "Data tidak ditemukan.")
+	case errors.Is(err, dashboard.ErrStoreLimit):
+		err = failure("STORE_LIMIT", "Setiap pengguna hanya boleh memiliki 1 toko. Pengguna sudah punya toko; tawarkan mengubahnya lewat update_store, bukan membuat lagi.")
 	default:
 		return nil, err
 	}
@@ -494,6 +658,7 @@ func (e *executor) searchProducts(ctx context.Context, args json.RawMessage) (an
 func (e *executor) searchStores(ctx context.Context, args json.RawMessage) (any, error) {
 	var in struct {
 		Query       string   `json:"query"`
+		Region      string   `json:"region"`
 		MinRating   *float64 `json:"min_rating"`
 		HasCategory string   `json:"has_category"`
 		NearLat     *float64 `json:"near_lat"`
@@ -510,6 +675,7 @@ func (e *executor) searchStores(ctx context.Context, args json.RawMessage) (any,
 	}
 	filter := StoreFilter{
 		Query:       strings.TrimSpace(in.Query),
+		Region:      strings.TrimSpace(in.Region),
 		MinRating:   in.MinRating,
 		HasCategory: category,
 		SortBy:      in.SortBy,
@@ -604,6 +770,68 @@ func (e *executor) summary(ctx context.Context, args json.RawMessage) (any, erro
 	return e.data.Summary(ctx, in.Scope, e.ownedIDs())
 }
 
+func (e *executor) salesSummary(ctx context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		Period  string `json:"period"`
+		StoreID string `json:"store_id"`
+	}
+	if err := decodeArgs(args, &in); err != nil {
+		return nil, err
+	}
+	if len(e.owned) == 0 {
+		return nil, failure("NO_STORE", "Pengguna belum memiliki toko, jadi belum ada penjualan.")
+	}
+	period := strings.TrimSpace(in.Period)
+	switch period {
+	case "", "all":
+		period = "all"
+	case "today", "7d", "30d":
+	default:
+		return nil, failure("INVALID_PERIOD", "period harus today, 7d, 30d, atau all.")
+	}
+	stores := e.ownedIDs()
+	if id := strings.TrimSpace(in.StoreID); id != "" {
+		if _, ok := e.ownedName(id); !ok {
+			return nil, failure("FORBIDDEN_NOT_OWNER", "Toko itu bukan milik pengguna.")
+		}
+		stores = []string{id}
+	}
+	return e.data.SalesSummary(ctx, stores, period)
+}
+
+func (e *executor) storeOrders(ctx context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		StoreID string   `json:"store_id"`
+		Limit   *float64 `json:"limit"`
+	}
+	if err := decodeArgs(args, &in); err != nil {
+		return nil, err
+	}
+	storeID, err := e.targetStore(in.StoreID)
+	if err != nil {
+		return nil, err
+	}
+	orders, err := e.data.StoreOrders(ctx, storeID, clampLimit(in.Limit, 10, 20))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"count": len(orders), "orders": orders}, nil
+}
+
+func (e *executor) myOrders(ctx context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		Limit *float64 `json:"limit"`
+	}
+	if err := decodeArgs(args, &in); err != nil {
+		return nil, err
+	}
+	orders, err := e.data.BuyerOrders(ctx, e.userID, clampLimit(in.Limit, 5, 20))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"count": len(orders), "orders": orders}, nil
+}
+
 // Write tools -----------------------------------------------------------------
 
 func toHit(product dashboard.Product, storeName string) ProductHit {
@@ -618,6 +846,7 @@ func toHit(product dashboard.Product, storeName string) ProductHit {
 		FinalPrice:      FinalPrice(product.Price, product.DiscountPercent),
 		Sizes:           splitSizes(product.Sizes),
 		PrimaryColor:    product.Appearance.PrimaryColor,
+		ImageURL:        product.ImageURL,
 		Stock:           product.Stock,
 	}
 	if product.ColorName != nil {
@@ -714,14 +943,13 @@ type productArgs struct {
 	Price           *float64        `json:"price"`
 	DiscountPercent *float64        `json:"discount_percent"`
 	Sizes           json.RawMessage `json:"sizes"`
-	ColorName       *string         `json:"color_name"`
-	PrimaryColorHex *string         `json:"primary_color_hex"`
 	Stock           *float64        `json:"stock"`
 	UseAttached     bool            `json:"use_attached_photo"`
 }
 
-// apply menimpa field input dengan argumen yang diisi model.
-func (in productArgs) apply(input *dashboard.ProductInput, colorFromName bool) error {
+// apply menimpa field input dengan argumen yang diisi model. Warna dan motif
+// tidak punya argumen manual — satu-satunya sumbernya foto terlampir.
+func (in productArgs) apply(input *dashboard.ProductInput) error {
 	if in.Name != nil {
 		input.Name = *in.Name
 	}
@@ -756,19 +984,6 @@ func (in productArgs) apply(input *dashboard.ProductInput, colorFromName bool) e
 		}
 		input.Stock = stock
 	}
-	if in.ColorName != nil {
-		name := strings.TrimSpace(*in.ColorName)
-		input.ColorName = &name
-		if hex, ok := colorHexFor(name); ok && colorFromName && in.PrimaryColorHex == nil {
-			input.Appearance.PrimaryColor = hex
-			input.Appearance.SecondaryColor = shade(hex, 0.78)
-		}
-	}
-	if in.PrimaryColorHex != nil {
-		hex := strings.ToUpper(strings.TrimSpace(*in.PrimaryColorHex))
-		input.Appearance.PrimaryColor = hex
-		input.Appearance.SecondaryColor = shade(hex, 0.78)
-	}
 	return nil
 }
 
@@ -778,6 +993,10 @@ func (e *executor) applyAttachment(input *dashboard.ProductInput) {
 	input.Appearance.SecondaryColor = a.SecondaryColor
 	input.Appearance.TextureMode = a.TextureMode
 	input.Appearance.PatternTexture = a.PatternTexture
+	if strings.TrimSpace(a.ImageURL) != "" {
+		photo := strings.TrimSpace(a.ImageURL)
+		input.ImageURL = &photo
+	}
 	if input.ColorName == nil && strings.TrimSpace(a.ColorName) != "" {
 		name := strings.TrimSpace(a.ColorName)
 		input.ColorName = &name
@@ -796,15 +1015,15 @@ func (e *executor) createProduct(ctx context.Context, args json.RawMessage) (any
 	if in.Name == nil || in.Category == nil || in.Price == nil || in.Stock == nil {
 		return nil, failure("MISSING_FIELDS", "Nama, kategori, harga, dan stok wajib diisi. Tanyakan yang belum disebut pengguna.")
 	}
+	if e.attachment == nil {
+		return nil, failure("MISSING_PHOTO", "Foto produk wajib ada. Minta pengguna mengirim foto produk lewat tombol foto (ikon gambar) di widget, lalu panggil create_product lagi pada pesan berfoto itu.")
+	}
 	input := dashboard.ProductInput{
 		Appearance: dashboard.Appearance{PrimaryColor: "#8A8F98", SecondaryColor: "#6B7079", TextureMode: "plain"},
 	}
-	// Foto terlampir menentukan warna dulu; nama warna dari model hanya label.
-	colorFromName := e.attachment == nil
-	if e.attachment != nil {
-		e.applyAttachment(&input)
-	}
-	if err := in.apply(&input, colorFromName); err != nil {
+	// Warna, motif, dan foto produk seluruhnya berasal dari foto terlampir.
+	e.applyAttachment(&input)
+	if err := in.apply(&input); err != nil {
 		return nil, err
 	}
 	if err := input.Normalize(); err != nil {
@@ -818,6 +1037,7 @@ func (e *executor) createProduct(ctx context.Context, args json.RawMessage) (any
 	hit := toHit(product, name)
 	e.addProductCards(hit)
 	e.refresh(storeID, product.Category)
+	e.consumed = true
 	return map[string]any{"product": hit, "used_attached_photo": e.attachment != nil}, nil
 }
 
@@ -838,17 +1058,16 @@ func (e *executor) updateProduct(ctx context.Context, args json.RawMessage) (any
 		Sizes:           current.Sizes,
 		DiscountPercent: current.DiscountPercent,
 		ColorName:       current.ColorName,
+		ImageURL:        current.ImageURL,
 		Appearance:      current.Appearance,
 	}
-	useAttachment := in.UseAttached && e.attachment != nil
 	if in.UseAttached && e.attachment == nil {
-		return nil, failure("NO_ATTACHMENT", "Tidak ada foto terlampir pada pesan ini.")
+		return nil, failure("NO_ATTACHMENT", "Tidak ada foto terlampir pada pesan ini. Minta pengguna mengirim foto baru dulu.")
 	}
-	if useAttachment {
+	if in.UseAttached {
 		e.applyAttachment(&input)
 	}
-	// Ganti nama warna tanpa hex dan tanpa foto: tebak warnanya agar rak 3D ikut berubah.
-	if err := in.apply(&input, !useAttachment && current.Appearance.TextureMode == "plain"); err != nil {
+	if err := in.apply(&input); err != nil {
 		return nil, err
 	}
 	if err := input.Normalize(); err != nil {
@@ -857,6 +1076,11 @@ func (e *executor) updateProduct(ctx context.Context, args json.RawMessage) (any
 	product, err := e.products.UpdateProduct(ctx, current.StoreID, current.ID, input)
 	if err != nil {
 		return nil, err
+	}
+	// Foto baru dilepas dari lampiran hanya setelah perubahan benar-benar
+	// tersimpan; bila gagal, pengguna tidak perlu mengunggah ulang.
+	if in.UseAttached {
+		e.consumed = true
 	}
 	name, _ := e.ownedName(product.StoreID)
 	hit := toHit(product, name)
@@ -867,18 +1091,20 @@ func (e *executor) updateProduct(ctx context.Context, args json.RawMessage) (any
 
 func (e *executor) bulkUpdate(ctx context.Context, args json.RawMessage) (any, error) {
 	var in struct {
-		Category   string   `json:"filter_category"`
-		Keyword    string   `json:"filter_keyword"`
-		Discount   *float64 `json:"set_discount_percent"`
-		StockDelta *float64 `json:"adjust_stock_delta"`
-		SetStock   *float64 `json:"set_stock"`
-		StoreID    string   `json:"store_id"`
+		Category    string   `json:"filter_category"`
+		Keyword     string   `json:"filter_keyword"`
+		SetPrice    *float64 `json:"set_price"`
+		Discount    *float64 `json:"set_discount_percent"`
+		StockDelta  *float64 `json:"adjust_stock_delta"`
+		SetStock    *float64 `json:"set_stock"`
+		SetCategory string   `json:"set_category"`
+		StoreID     string   `json:"store_id"`
 	}
 	if err := decodeArgs(args, &in); err != nil {
 		return nil, err
 	}
-	if in.Discount == nil && in.StockDelta == nil && in.SetStock == nil {
-		return nil, failure("NOTHING_TO_CHANGE", "Isi set_discount_percent, adjust_stock_delta, atau set_stock.")
+	if in.SetPrice == nil && in.Discount == nil && in.StockDelta == nil && in.SetStock == nil && in.SetCategory == "" {
+		return nil, failure("NOTHING_TO_CHANGE", "Isi set_price, set_discount_percent, adjust_stock_delta, set_stock, atau set_category.")
 	}
 	if in.StockDelta != nil && in.SetStock != nil {
 		return nil, failure("CONFLICTING_STOCK", "Pilih salah satu: adjust_stock_delta atau set_stock.")
@@ -886,6 +1112,20 @@ func (e *executor) bulkUpdate(ctx context.Context, args json.RawMessage) (any, e
 	category, err := validCategory(in.Category)
 	if err != nil {
 		return nil, err
+	}
+	newCategory, err := validCategory(in.SetCategory)
+	if err != nil {
+		return nil, err
+	}
+	var newPrice int
+	if in.SetPrice != nil {
+		newPrice, err = wholeNumber("set_price", *in.SetPrice)
+		if err != nil {
+			return nil, err
+		}
+		if newPrice <= 0 {
+			return nil, failure("INVALID_PRICE", "set_price harus lebih dari 0.")
+		}
 	}
 	storeID, err := e.targetStore(in.StoreID)
 	if err != nil {
@@ -918,7 +1158,13 @@ func (e *executor) bulkUpdate(ctx context.Context, args json.RawMessage) (any, e
 		input := dashboard.ProductInput{
 			Name: product.Name, Category: product.Category, Price: product.Price, Stock: product.Stock,
 			Sizes: product.Sizes, DiscountPercent: product.DiscountPercent, ColorName: product.ColorName,
-			Appearance: product.Appearance,
+			ImageURL: product.ImageURL, Appearance: product.Appearance,
+		}
+		if in.SetPrice != nil {
+			input.Price = float64(newPrice)
+		}
+		if newCategory != "" {
+			input.Category = newCategory
 		}
 		if in.Discount != nil {
 			input.DiscountPercent = *in.Discount
@@ -946,8 +1192,8 @@ func (e *executor) bulkUpdate(ctx context.Context, args json.RawMessage) (any, e
 		}
 		updated = append(updated, toHit(saved, storeName))
 	}
-	focus := ""
-	if category != "" {
+	focus := newCategory
+	if focus == "" {
 		focus = category
 	}
 	e.refresh(storeID, focus)
@@ -965,7 +1211,7 @@ func (e *executor) requestDelete(ctx context.Context, args json.RawMessage) (any
 	if err != nil {
 		return nil, err
 	}
-	e.pending = &PendingDelete{ProductID: product.ID, ProductName: product.Name, StoreID: product.StoreID}
+	e.pending = &PendingDelete{Kind: "product", ProductID: product.ID, ProductName: product.Name, StoreID: product.StoreID}
 	return map[string]any{
 		"status":  "awaiting_user_confirmation",
 		"product": product.Name,
@@ -973,51 +1219,58 @@ func (e *executor) requestDelete(ctx context.Context, args json.RawMessage) (any
 	}, nil
 }
 
-// Colors ----------------------------------------------------------------------
-
-var colorNames = []struct {
-	words []string
-	hex   string
-}{
-	{[]string{"hitam", "black"}, "#1F1F22"},
-	{[]string{"putih", "white"}, "#F4F4F1"},
-	{[]string{"navy", "dongker"}, "#1E3A5F"},
-	{[]string{"royal", "biru tua"}, "#4169E1"},
-	{[]string{"biru muda", "baby blue", "sky"}, "#8FCDF3"},
-	{[]string{"biru", "blue"}, "#3D6FB6"},
-	{[]string{"pink", "merah muda", "dusty"}, "#E8A0B4"},
-	{[]string{"merah marun", "maroon", "marun"}, "#7A2E3A"},
-	{[]string{"merah", "red"}, "#C0392B"},
-	{[]string{"hijau army", "army", "olive", "zaitun"}, "#5B6B3A"},
-	{[]string{"hijau", "green", "sage"}, "#3E8E5E"},
-	{[]string{"kuning", "yellow", "mustard"}, "#E0B43C"},
-	{[]string{"oranye", "orange", "jingga"}, "#E07B39"},
-	{[]string{"ungu", "purple", "lilac", "lavender"}, "#7B5EA7"},
-	{[]string{"coklat", "cokelat", "brown", "mocca", "moka"}, "#7B5236"},
-	{[]string{"krem", "cream", "beige", "nude"}, "#E6D5B8"},
-	{[]string{"abu", "grey", "gray", "abu-abu"}, "#8A8F98"},
-	{[]string{"denim"}, "#3B5B8C"},
-	{[]string{"khaki", "khakis"}, "#BDA77A"},
-}
-
-func colorHexFor(name string) (string, bool) {
-	lower := strings.ToLower(name)
-	for _, entry := range colorNames {
-		for _, word := range entry.words {
-			if strings.Contains(lower, word) {
-				return entry.hex, true
-			}
+// bulkDelete mengumpulkan produk yang cocok dengan filter nama/kategori dan
+// meminta konfirmasi massal. Penghapusan terjadi hanya setelah user menekan tombol.
+func (e *executor) bulkDelete(ctx context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		Keyword     string `json:"filter_keyword"`
+		Category    string `json:"filter_category"`
+		AllProducts bool   `json:"all_products"`
+		StoreID     string `json:"store_id"`
+	}
+	if err := decodeArgs(args, &in); err != nil {
+		return nil, err
+	}
+	keyword := strings.ToLower(strings.TrimSpace(in.Keyword))
+	category, err := validCategory(in.Category)
+	if err != nil {
+		return nil, err
+	}
+	if keyword == "" && category == "" && !in.AllProducts {
+		return nil, failure("MISSING_FILTER", "Isi filter_keyword (kata pada nama produk), filter_category, atau all_products=true untuk menghapus semua produk.")
+	}
+	storeID, err := e.targetStore(in.StoreID)
+	if err != nil {
+		return nil, err
+	}
+	products, err := e.products.ListProducts(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	matched := make([]PendingProduct, 0)
+	for _, product := range products {
+		if category != "" && product.Category != category {
+			continue
 		}
+		if keyword != "" && !strings.Contains(strings.ToLower(product.Name), keyword) {
+			continue
+		}
+		matched = append(matched, PendingProduct{ProductID: product.ID, ProductName: product.Name})
 	}
-	return "", false
+	if len(matched) == 0 {
+		return map[string]any{"matched": 0, "message": "Tidak ada produk yang cocok dengan filter."}, nil
+	}
+	if len(matched) > maxBulkProducts {
+		return nil, failure("TOO_MANY_PRODUCTS", fmt.Sprintf("Filter mengenai %d produk; persempit filternya (maksimal %d).", len(matched), maxBulkProducts))
+	}
+	storeName, _ := e.ownedName(storeID)
+	e.pending = &PendingDelete{Kind: "products", StoreID: storeID, StoreName: storeName, Products: matched}
+	return map[string]any{
+		"status":   "awaiting_user_confirmation",
+		"matched":  len(matched),
+		"products": matched,
+		"message":  "Produk belum dihapus. Pengguna melihat daftar dan tombol konfirmasi; minta mereka menekannya bila yakin.",
+	}, nil
 }
 
-// shade menggelapkan warna #RRGGBB untuk warna kedua garmen.
-func shade(hex string, factor float64) string {
-	var r, g, b int
-	if _, err := fmt.Sscanf(strings.TrimPrefix(hex, "#"), "%02x%02x%02x", &r, &g, &b); err != nil || len(hex) != 7 {
-		return hex
-	}
-	scale := func(value int) int { return int(math.Round(float64(value) * factor)) }
-	return fmt.Sprintf("#%02X%02X%02X", scale(r), scale(g), scale(b))
-}
+

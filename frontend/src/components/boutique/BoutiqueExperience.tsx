@@ -54,7 +54,7 @@ import {
 import { isPaymentEnabled } from "@/payment/orders";
 import { CashierCheckout, type CheckoutLine } from "./CashierCheckout";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
-import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
+import { consumeQueuedVirtyAction, runVirtyAction, useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { ProductStudio } from "./ProductStudio";
 import { StoreDesigner } from "./StoreDesigner";
 import { TouchJoystick } from "./TouchJoystick";
@@ -356,7 +356,7 @@ export function BoutiqueExperience({
     setSelected(null);
     setReport({ loaded: 0, failed: [] });
     setProductCount(0);
-    engine.flyToMain();
+    engine.walkToMain();
     setNotice("Semua produk telah dikosongkan dari rak.");
   }, [loadingSamples]);
 
@@ -369,7 +369,7 @@ export function BoutiqueExperience({
       // Simpan ke server dulu supaya id produk di rak sama dengan id di database.
       displayed = await createRemoteProduct(storeId, product);
       await engine.restoreUploadedProducts([displayed]);
-      engine.flyToCategory(displayed.category);
+      engine.walkToCategory(displayed.category);
       saved = { ok: true };
     } else {
       displayed = await engine.addUploadedProduct(product);
@@ -388,7 +388,7 @@ export function BoutiqueExperience({
   }, [storeId]);
 
   const goToCategory = useCallback((category: GarmentCategoryId) => {
-    engineRef.current?.flyToCategory(category);
+    engineRef.current?.walkToCategory(category);
   }, []);
 
   const closeStudio = useCallback(() => setStudioOpen(false), []);
@@ -565,7 +565,7 @@ export function BoutiqueExperience({
         if (engineRef.current !== engine) return;
         setProductCount(engine.getProductCount());
         setSelected(null);
-        if (focusCategory) engine.flyToCategory(focusCategory);
+        if (focusCategory) engine.walkToCategory(focusCategory);
       } catch (reason: unknown) {
         setError(`Rak belum bisa diperbarui. ${reason instanceof Error ? reason.message : String(reason)}`);
       }
@@ -589,11 +589,24 @@ export function BoutiqueExperience({
   }, []);
 
   const virtyContext = useCallback(
-    (): VirtyContext => ({ active_view: "store", active_store_id: isRemoteStore(storeId) ? storeId : undefined }),
-    [storeId],
+    (): VirtyContext => ({
+      active_view: "store",
+      active_store_id: isRemoteStore(storeId) ? storeId : undefined,
+      selected_product_id: selected?.id,
+      // Isi keranjang per baris (produk + ukuran) agar Virty bisa mengubahnya.
+      cart: groupCart(cartItems).map((line) => ({
+        product_id: line.product.id,
+        name: line.product.name,
+        size: line.size ?? "",
+        quantity: line.quantity,
+      })),
+    }),
+    [storeId, selected, cartItems],
   );
 
-  // Virty mengubah produk toko ini: muat ulang rak tanpa reload halaman.
+
+
+  // Virty mengendalikan toko ini: rak 3D, keranjang, ruang coba, dan navigasi.
   useVirtyActions((action) => {
     const engine = engineRef.current;
     if (!engine || !storeId || action.storeId !== storeId) return false;
@@ -602,11 +615,179 @@ export function BoutiqueExperience({
       return true;
     }
     if (action.type === "FOCUS_PRODUCT") {
-      engine.flyToCategory(action.category);
+      const productId = action.productId;
+      // Detail dibuka setelah avatar tiba di rak, bukan saat masih berjalan.
+      const openDetail = () => {
+        if (!productId) return;
+        void loadProducts(storeId)
+          .then((items) => {
+            const product = items.find((item) => item.id === productId);
+            if (product) setSelected(product);
+          })
+          .catch(() => undefined);
+      };
+      if (action.focusCategory) engine.walkToCategory(action.focusCategory, openDetail);
+      else openDetail();
+      return true;
+    }
+    if (action.type === "WALK_TO") {
+      // Virty mengantar avatar berjalan; tutup panel detail agar pemandangan jelas.
+      setSelected(null);
+      if (action.destination === "cashier") engine.walkToCashier();
+      else if (action.destination === "fitting_room") engine.walkToFittingRoom();
+      else if (action.destination === "entrance") engine.walkToMain();
+      else if (action.focusCategory) engine.walkToCategory(action.focusCategory);
+      return true;
+    }
+    if (action.type === "ADD_TO_CART") {
+      if (!action.productId) return true;
+      const productId = action.productId;
+      const quantity = Math.max(1, Math.min(action.quantity ?? 1, MAX_UNITS_PER_LINE));
+      void loadProducts(storeId)
+        .then((items) => {
+          const product = items.find((item) => item.id === productId);
+          if (!product) {
+            setNotice("Produk itu sudah tidak ada di rak.");
+            return;
+          }
+          const inCart = cartItems.filter((item) => item.id === product.id).length;
+          const available = Math.max(0, product.stock - inCart);
+          if (available <= 0) {
+            setNotice(`Stok ${product.name} sudah habis di keranjang.`);
+            return;
+          }
+          const count = Math.min(quantity, available);
+          const item: BoutiqueProduct = { ...product, selectedSize: action.size || undefined };
+          const nextCart = [...cartItems, ...Array.from({ length: count }, () => item)];
+          persistCart(nextCart);
+          engine.syncCart(nextCart);
+          if (action.focusCategory) engine.walkToCategory(action.focusCategory);
+          setNotice(`${count > 1 ? `${count}× ` : ""}${product.name}${action.size ? ` (${action.size})` : ""} masuk keranjang.`);
+        })
+        .catch(() => setNotice("Keranjang belum bisa diisi. Coba lagi."));
+      return true;
+    }
+    if (action.type === "TRY_ON") {
+      const slug = store ? storeSlug(store.name) : "butik-danau";
+      const go = (cart: BoutiqueProduct[]) => {
+        const saved = saveStoredCart(cart, storeId);
+        if (!saved.ok) {
+          setError(saved.message);
+          return;
+        }
+        router.push(`/simulation/${slug}/tryon${action.productId ? `?wear=${action.productId}` : ""}`);
+      };
+      if (action.productId && !cartItems.some((item) => item.id === action.productId)) {
+        const productId = action.productId;
+        void loadProducts(storeId)
+          .then((items) => {
+            const product = items.find((item) => item.id === productId);
+            if (!product || product.stock <= 0) {
+              go(cartItems);
+              return;
+            }
+            const nextCart = [...cartItems, product];
+            persistCart(nextCart);
+            engine.syncCart(nextCart);
+            go(nextCart);
+          })
+          .catch(() => go(cartItems));
+      } else {
+        go(cartItems);
+      }
+      return true;
+    }
+    if (action.type === "UPDATE_CART") {
+      if (!action.productId) return true;
+      const productId = action.productId;
+      const size = action.size ?? "";
+      // Cocokkan baris keranjang: ukuran persis, atau baris tanpa ukuran
+      // (produk satu ukuran yang dimasukkan manual tanpa memilih ukuran).
+      const lineOf = (item: BoutiqueProduct) =>
+        item.id === productId && ((item.selectedSize ?? "") === size || !item.selectedSize);
+      const lineItems = cartItems.filter(lineOf);
+      const sample = lineItems[0];
+      if (!sample) {
+        setNotice("Produk itu belum ada di keranjang.");
+        return true;
+      }
+      const target = Math.max(0, Math.min(action.quantity ?? 0, MAX_UNITS_PER_LINE, sample.stock));
+      let nextCart: BoutiqueProduct[];
+      if (target === 0) {
+        nextCart = cartItems.filter((item) => !lineOf(item));
+      } else if (target >= lineItems.length) {
+        nextCart = [...cartItems, ...Array.from({ length: target - lineItems.length }, () => sample)];
+      } else {
+        let toRemove = lineItems.length - target;
+        nextCart = [...cartItems];
+        for (let index = nextCart.length - 1; index >= 0 && toRemove > 0; index -= 1) {
+          if (lineOf(nextCart[index])) {
+            nextCart.splice(index, 1);
+            toRemove -= 1;
+          }
+        }
+      }
+      persistCart(nextCart);
+      engine.syncCart(nextCart);
+      setNotice(target === 0 ? `${sample.name} dihapus dari keranjang.` : `Jumlah ${sample.name} kini ${target} pcs.`);
+      return true;
+    }
+    if (action.type === "REMOVE_FROM_CART") {
+      if (!action.productId) return true;
+      const productId = action.productId;
+      const size = action.size ?? "";
+      const removes = (item: BoutiqueProduct) =>
+        item.id === productId && (!size || (item.selectedSize ?? "") === size || !item.selectedSize);
+      const nextCart = cartItems.filter((item) => !removes(item));
+      if (nextCart.length === cartItems.length) {
+        setNotice("Produk itu tidak ada di keranjang.");
+        return true;
+      }
+      persistCart(nextCart);
+      engine.syncCart(nextCart);
+      setNotice("Produk dihapus dari keranjang.");
+      return true;
+    }
+    if (action.type === "CLEAR_CART") {
+      persistCart([]);
+      engine.syncCart([]);
+      setNotice("Keranjang dikosongkan.");
+      return true;
+    }
+    if (action.type === "STORE_UPDATED") {
+      void refreshRack();
+      router.refresh();
+      setNotice("Profil/tampilan toko diperbarui oleh Virty.");
+      return true;
+    }
+    if (action.type === "STORE_DELETED") {
+      router.push("/dashboard");
+      return true;
+    }
+    if (action.type === "OPEN_CART") {
+      cartReturnsToLook.current = lookLockedRef.current;
+      setSelected(null);
+      setCartOpen(true);
+      return true;
+    }
+    if (action.type === "EXIT_STORE") {
+      setPendingMapFocus(storeId);
+      router.push("/dashboard");
       return true;
     }
     return action.type === "VISIT_STORE";
   });
+
+  // Aksi Virty yang diucapkan di halaman lain (mis. "masukkan ke keranjang"
+  // dari Dashboard) dijalankan begitu toko ini siap dan keranjang terpulihkan.
+  const queuedActionDone = useRef(false);
+  useEffect(() => {
+    if (queuedActionDone.current || !storeId || loadingSamples) return;
+    const queued = consumeQueuedVirtyAction(storeId);
+    if (!queued) return;
+    queuedActionDone.current = true;
+    runVirtyAction(queued);
+  }, [storeId, loadingSamples, cartItems]);
 
   const showVirty = Boolean(store && !embedded && !cartOpen && !checkoutOpen);
   const ShellTag = embedded ? "div" : "main";
@@ -890,6 +1071,10 @@ export function BoutiqueExperience({
             <X aria-hidden="true" />
           </button>
           <p className="product-card__category">Unit {CATEGORY_BY_ID[selected.category].unit} · {CATEGORY_BY_ID[selected.category].label}</p>
+          {selected.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={selected.imageUrl} alt={`Foto ${selected.name}`} className="product-card__photo" />
+          ) : null}
           <h2>{selected.name}</h2>
           <p className="product-card__price">
             {selected.discountPercent ? (

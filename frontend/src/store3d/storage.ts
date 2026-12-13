@@ -98,6 +98,7 @@ export function parseStoredProduct(value: unknown): BoutiqueProduct | null {
         ? Math.min(99, Math.max(0, value.discountPercent))
         : undefined,
     colorName: typeof value.colorName === "string" && value.colorName.trim() ? value.colorName.trim() : undefined,
+    imageUrl: typeof value.imageUrl === "string" && value.imageUrl.trim() ? value.imageUrl.trim() : null,
     appearance,
     isSample: false,
     selectedSize:

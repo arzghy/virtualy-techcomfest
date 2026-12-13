@@ -27,10 +27,11 @@ const (
 
 // fakeRepo adalah Repository in-memory untuk menguji routing, auth, dan validasi.
 type fakeRepo struct {
-	mu       sync.Mutex
-	stores   map[string]Store
-	products map[string]Product
-	reviews  []Review
+	mu        sync.Mutex
+	stores    map[string]Store
+	products  map[string]Product
+	reviews   []Review
+	hasOrders map[string]bool // toko yang punya pesanan: hapus permanen ditolak
 }
 
 func newFakeRepo() *fakeRepo {
@@ -47,6 +48,7 @@ func newFakeRepo() *fakeRepo {
 		products: map[string]Product{
 			productID: {ID: productID, StoreID: storeID, Name: "Kemeja kotak", Category: "kemeja_pendek", Price: 229000},
 		},
+		hasOrders: map[string]bool{},
 	}
 }
 
@@ -73,6 +75,12 @@ func (f *fakeRepo) GetStore(_ context.Context, id string) (Store, error) {
 func (f *fakeRepo) CreateStore(_ context.Context, owner string, input StoreInput) (Store, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	// Meniru guard repository asli: maksimal 1 toko aktif per pengguna.
+	for _, existing := range f.stores {
+		if existing.OwnerID == owner {
+			return Store{}, ErrStoreLimit
+		}
+	}
 	store := Store{
 		ID: missingID, OwnerID: owner, Name: input.Name, ImageURL: input.ImageURL, FacadeColor: input.FacadeColor,
 		Address: input.Address, Longitude: input.Location.Coordinates[0], Latitude: input.Location.Coordinates[1],
@@ -80,6 +88,42 @@ func (f *fakeRepo) CreateStore(_ context.Context, owner string, input StoreInput
 	}
 	f.stores[store.ID] = store
 	return store, nil
+}
+
+func (f *fakeRepo) UpdateStore(_ context.Context, id string, input StoreInput) (Store, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	store, ok := f.stores[id]
+	if !ok {
+		return Store{}, ErrNotFound
+	}
+	store.Name, store.ImageURL, store.FacadeColor, store.Address, store.Location = input.Name, input.ImageURL, input.FacadeColor, input.Address, input.Location
+	store.Longitude, store.Latitude = input.Location.Coordinates[0], input.Location.Coordinates[1]
+	f.stores[id] = store
+	return store, nil
+}
+
+func (f *fakeRepo) DeleteStore(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.stores[id]; !ok {
+		return ErrNotFound
+	}
+	delete(f.stores, id)
+	return nil
+}
+
+func (f *fakeRepo) PurgeStore(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.stores[id]; !ok {
+		return ErrNotFound
+	}
+	if f.hasOrders[id] {
+		return ErrStoreHasOrders
+	}
+	delete(f.stores, id)
+	return nil
 }
 
 func (f *fakeRepo) UpdateStoreTheme(_ context.Context, id string, theme *StoreTheme) (Store, error) {
@@ -128,7 +172,7 @@ func productFromInput(id, store string, input ProductInput) Product {
 	return Product{
 		ID: id, StoreID: store, Name: input.Name, Category: input.Category, Price: input.Price,
 		Stock: input.Stock, Sizes: input.Sizes, DiscountPercent: input.DiscountPercent,
-		ColorName: input.ColorName, Appearance: input.Appearance,
+		ColorName: input.ColorName, ImageURL: input.ImageURL, Appearance: input.Appearance,
 	}
 }
 
@@ -220,6 +264,7 @@ const validThemeBody = `{"preset":"sport","wall_color":"#f4f6fa","floor_style":"
 const validProductBody = `{
   "name": "Kemeja tenun Garut", "category": "kemeja_panjang", "price": 345000, "stock": 8,
   "sizes": "M, L, XL", "discountPercent": 15, "colorName": "Biru royal",
+  "imageUrl": "https://project.supabase.co/storage/v1/object/public/product-photos/kemeja-tenun.jpg",
   "appearance": {"primaryColor": "#4169E1", "secondaryColor": "#1D3557", "textureMode": "plain", "patternTexture": null}
 }`
 
@@ -244,6 +289,7 @@ func TestRoutes(t *testing.T) {
 
 		{name: "create store requires token", method: http.MethodPost, path: "/api/v1/stores", body: validStoreBody, wantStatus: http.StatusUnauthorized, wantCode: "unauthorized"},
 		{name: "create store", method: http.MethodPost, path: "/api/v1/stores", user: buyerID, body: validStoreBody, wantStatus: http.StatusCreated, wantBody: `"owner_id":"` + buyerID + `"`},
+		{name: "create second store rejected", method: http.MethodPost, path: "/api/v1/stores", user: ownerID, body: validStoreBody, wantStatus: http.StatusUnprocessableEntity, wantCode: "store_limit"},
 		{name: "create store rejects lat/lng order", method: http.MethodPost, path: "/api/v1/stores", user: buyerID,
 			body:       `{"name":"Tenun","address":"Dago","location":{"type":"Point","coordinates":[-6.88531,107.61362]}}`,
 			wantStatus: http.StatusUnprocessableEntity, wantCode: "validation_failed", wantBody: `"field":"location"`},
@@ -252,6 +298,10 @@ func TestRoutes(t *testing.T) {
 		{name: "create store body too large", method: http.MethodPost, path: "/api/v1/stores", user: buyerID,
 			body:       `{"name":"` + strings.Repeat("a", maxBodyBytes) + `"}`,
 			wantStatus: http.StatusRequestEntityTooLarge, wantCode: "payload_too_large"},
+
+		{name: "delete store requires token", method: http.MethodDelete, path: storePath, wantStatus: http.StatusUnauthorized, wantCode: "unauthorized"},
+		{name: "delete store by non-owner", method: http.MethodDelete, path: storePath, user: buyerID, wantStatus: http.StatusForbidden, wantCode: "forbidden"},
+		{name: "deactivate store by owner", method: http.MethodDelete, path: storePath, user: ownerID, wantStatus: http.StatusOK, wantBody: `"deleted":true`},
 
 		{name: "list products is public", method: http.MethodGet, path: storePath + "/products", wantStatus: http.StatusOK, wantBody: `"products":[`},
 		{name: "list products of missing store", method: http.MethodGet, path: "/api/v1/stores/" + missingID + "/products", wantStatus: http.StatusNotFound},
@@ -262,6 +312,12 @@ func TestRoutes(t *testing.T) {
 		{name: "create product discount 100", method: http.MethodPost, path: storePath + "/products", user: ownerID,
 			body:       strings.Replace(validProductBody, `"discountPercent": 15`, `"discountPercent": 100`, 1),
 			wantStatus: http.StatusUnprocessableEntity, wantBody: `"field":"discountPercent"`},
+		{name: "create product without photo", method: http.MethodPost, path: storePath + "/products", user: ownerID,
+			body:       strings.Replace(validProductBody, `"imageUrl": "https://project.supabase.co/storage/v1/object/public/product-photos/kemeja-tenun.jpg",`, "", 1),
+			wantStatus: http.StatusUnprocessableEntity, wantBody: `"field":"imageUrl"`},
+		{name: "create product external photo rejected", method: http.MethodPost, path: storePath + "/products", user: ownerID,
+			body:       strings.Replace(validProductBody, "https://project.supabase.co/storage/v1/object/public/product-photos/kemeja-tenun.jpg", "https://evil.example.com/pixel.jpg", 1),
+			wantStatus: http.StatusUnprocessableEntity, wantBody: `"field":"imageUrl"`},
 		{name: "update product by owner", method: http.MethodPut, path: storePath + "/products/" + productID, user: ownerID, body: validProductBody, wantStatus: http.StatusOK, wantBody: `"colorName":"Biru royal"`},
 		{name: "update missing product", method: http.MethodPut, path: storePath + "/products/" + missingID, user: ownerID, body: validProductBody, wantStatus: http.StatusNotFound},
 		{name: "delete product by non-owner", method: http.MethodDelete, path: storePath + "/products/" + productID, user: buyerID, wantStatus: http.StatusForbidden},
@@ -325,6 +381,63 @@ func TestRoutes(t *testing.T) {
 				t.Fatalf("body %s does not contain %s", body, test.wantBody)
 			}
 		})
+	}
+}
+
+// TestPurgeStoreRoute menguji hapus PERMANEN: hanya pemilik, ditolak (409) bila
+// toko sudah punya riwayat pesanan, dan baris toko benar-benar hilang bila boleh.
+func TestPurgeStoreRoute(t *testing.T) {
+	middleware, err := auth.NewMiddleware(auth.Config{SupabaseURL: testSupabaseURL, JWTSecret: testJWTSecret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := newFakeRepo()
+	mux := http.NewServeMux()
+	Register(mux, repo, middleware.Handler)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	do := func(user string) (int, string) {
+		req, err := http.NewRequest(http.MethodDelete, server.URL+"/api/v1/stores/"+storeID+"/permanent", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if user != "" {
+			req.Header.Set("Authorization", "Bearer "+tokenFor(t, user))
+		}
+		resp, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var raw json.RawMessage
+		_ = json.NewDecoder(resp.Body).Decode(&raw)
+		return resp.StatusCode, string(raw)
+	}
+
+	if status, _ := do(""); status != http.StatusUnauthorized {
+		t.Fatalf("purge without token = %d, want 401", status)
+	}
+	if status, _ := do(buyerID); status != http.StatusForbidden {
+		t.Fatalf("purge by non-owner = %d, want 403", status)
+	}
+
+	repo.hasOrders[storeID] = true
+	status, body := do(ownerID)
+	if status != http.StatusConflict || !strings.Contains(body, "store_has_orders") {
+		t.Fatalf("purge with orders = %d %s, want 409 store_has_orders", status, body)
+	}
+	if _, ok := repo.stores[storeID]; !ok {
+		t.Fatal("store removed even though it has orders")
+	}
+
+	repo.hasOrders[storeID] = false
+	status, body = do(ownerID)
+	if status != http.StatusOK || !strings.Contains(body, `"purged":true`) {
+		t.Fatalf("purge = %d %s, want 200 purged", status, body)
+	}
+	if _, ok := repo.stores[storeID]; ok {
+		t.Fatal("store still present after permanent delete")
 	}
 }
 

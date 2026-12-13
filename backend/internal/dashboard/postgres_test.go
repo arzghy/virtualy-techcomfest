@@ -88,6 +88,7 @@ func setupIntegrationDatabase(adminURL string) (*pgxpool.Pool, func(), error) {
 		filepath.Join("testdata", "supabase_stub.sql"),
 		filepath.Join("..", "..", "..", "supabase", "migrations", "0001_initial.sql"),
 		filepath.Join("..", "..", "..", "supabase", "migrations", "0003_dashboard_api.sql"),
+		filepath.Join("..", "..", "..", "supabase", "migrations", "0008_store_limit.sql"),
 	}
 	for _, file := range files {
 		sql, err := os.ReadFile(file)
@@ -155,15 +156,20 @@ func TestPostgresStoresNearPoint(t *testing.T) {
 	repo, pool := newIntegrationRepo(t)
 	ctx := context.Background()
 	seedUser(t, pool, ownerID, "owner@example.com", "Pemilik Toko")
+	// Batas 1 toko aktif per pengguna: setiap toko memakai pemilik berbeda.
+	const ownerBraga = "33333333-3333-4333-8333-333333333333"
+	const ownerMenteng = "44444444-4444-4444-8444-444444444444"
+	seedUser(t, pool, ownerBraga, "braga@example.com", "Pemilik Braga")
+	seedUser(t, pool, ownerMenteng, "menteng@example.com", "Pemilik Menteng")
 
 	dago := mustStore(t, repo, ownerID, "Tenun Dago", 107.61362, -6.88531)
-	braga := mustStore(t, repo, ownerID, "Kemeja Braga", 107.60932, -6.91751)
-	jakarta := mustStore(t, repo, ownerID, "Batik Menteng", 106.8456, -6.2088)
+	braga := mustStore(t, repo, ownerBraga, "Kemeja Braga", 107.60932, -6.91751)
+	jakarta := mustStore(t, repo, ownerMenteng, "Batik Menteng", 106.8456, -6.2088)
 
 	if braga.Location.Coordinates != [2]float64{107.60932, -6.91751} || braga.Longitude != 107.60932 || braga.Latitude != -6.91751 {
 		t.Fatalf("location did not round-trip as [lng, lat]: %+v", braga.Location)
 	}
-	if braga.OwnerID != ownerID || braga.RatingCount != 0 || len(braga.Reviews) != 0 {
+	if braga.OwnerID != ownerBraga || braga.RatingCount != 0 || len(braga.Reviews) != 0 {
 		t.Fatalf("unexpected new store: %+v", braga)
 	}
 
@@ -232,6 +238,51 @@ func TestPostgresCreateStoreUnknownOwner(t *testing.T) {
 	}
 	if _, err := repo.CreateStore(context.Background(), missingID, input); !errors.Is(err, ErrUnknownUser) {
 		t.Fatalf("err = %v, want ErrUnknownUser", err)
+	}
+}
+
+func TestPostgresStoreLimitOneActivePerOwner(t *testing.T) {
+	repo, pool := newIntegrationRepo(t)
+	ctx := context.Background()
+	seedUser(t, pool, ownerID, "owner@example.com", "Pemilik Toko")
+	first := mustStore(t, repo, ownerID, "Toko Pertama", 107.6, -6.9)
+
+	secondInput := StoreInput{Name: "Toko Kedua", Address: "Jl. Kedua", Location: GeoPoint{Type: "Point", Coordinates: [2]float64{107.61, -6.91}}}
+	if err := secondInput.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CreateStore(ctx, ownerID, secondInput); !errors.Is(err, ErrStoreLimit) {
+		t.Fatalf("second active store: err = %v, want ErrStoreLimit", err)
+	}
+
+	// Soft delete membuka slot untuk toko baru.
+	if err := repo.DeleteStore(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	second, err := repo.CreateStore(ctx, ownerID, secondInput)
+	if err != nil {
+		t.Fatalf("create after delete: %v", err)
+	}
+
+	// Restore ditolak selama masih ada toko aktif.
+	if _, err := repo.RestoreStore(ctx, ownerID); !errors.Is(err, ErrStoreLimit) {
+		t.Fatalf("restore with active store: err = %v, want ErrStoreLimit", err)
+	}
+
+	// Setelah toko aktif dihapus, restore memulihkan toko yang paling baru
+	// dinonaktifkan (updated_at trigger).
+	if err := repo.DeleteStore(ctx, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := repo.RestoreStore(ctx, ownerID)
+	if err != nil {
+		t.Fatalf("restore after delete: %v", err)
+	}
+	if restored.ID != second.ID || restored.OwnerID != ownerID {
+		t.Fatalf("restored = %+v, want second store %s", restored, second.ID)
+	}
+	if _, err := repo.RestoreStore(ctx, ownerID); !errors.Is(err, ErrStoreLimit) {
+		t.Fatalf("restore twice: err = %v, want ErrStoreLimit", err)
 	}
 }
 

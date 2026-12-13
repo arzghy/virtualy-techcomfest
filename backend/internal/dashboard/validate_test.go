@@ -56,8 +56,16 @@ func TestStoreInputNormalize(t *testing.T) {
 				t.Fatalf("image = %v", *in.ImageURL)
 			}
 		}},
-		{name: "jpeg data url accepted", mutate: func(in *StoreInput) { in.ImageURL = ptr("data:image/jpeg;base64,/9j/4AAQ") }},
-		{name: "https image accepted", mutate: func(in *StoreInput) { in.ImageURL = ptr("https://cdn.example.com/toko.jpg") }},
+		{name: "photo data url rejected", mutate: func(in *StoreInput) { in.ImageURL = ptr("data:image/jpeg;base64,/9j/4AAQ") }, wantField: "image_url"},
+		{name: "supabase storage https accepted", mutate: func(in *StoreInput) {
+			in.ImageURL = ptr("https://project.supabase.co/storage/v1/object/public/store-images/toko.jpg")
+		}},
+		{name: "cloudinary https accepted", mutate: func(in *StoreInput) {
+			in.ImageURL = ptr("https://res.cloudinary.com/demo/image/upload/v1/virtualy/store-images/toko.jpg")
+		}},
+		{name: "external https host rejected", mutate: func(in *StoreInput) { in.ImageURL = ptr("https://cdn.example.com/toko.jpg") }, wantField: "image_url"},
+		{name: "http rejected even on supabase", mutate: func(in *StoreInput) { in.ImageURL = ptr("http://project.supabase.co/toko.jpg") }, wantField: "image_url"},
+		{name: "lookalike host rejected", mutate: func(in *StoreInput) { in.ImageURL = ptr("https://supabase.co.evil.com/toko.jpg") }, wantField: "image_url"},
 		{name: "svg data url rejected", mutate: func(in *StoreInput) { in.ImageURL = ptr("data:image/svg+xml;base64,PHN2Zz4=") }, wantField: "image_url"},
 		{name: "javascript url rejected", mutate: func(in *StoreInput) { in.ImageURL = ptr("javascript:alert(1)") }, wantField: "image_url"},
 		{name: "oversized image rejected", mutate: func(in *StoreInput) {
@@ -134,6 +142,11 @@ func TestProductInputNormalize(t *testing.T) {
 			in.Appearance.PatternRepeat = ptr(4.0)
 		}},
 		{name: "pattern repeat out of range", mutate: func(in *ProductInput) { in.Appearance.PatternRepeat = ptr(0.0) }, wantField: "appearance.patternRepeat"},
+		{name: "photo data url rejected", mutate: func(in *ProductInput) { in.ImageURL = ptr("data:image/jpeg;base64,/9j/4AAQ") }, wantField: "imageUrl"},
+		{name: "photo cloudinary accepted", mutate: func(in *ProductInput) {
+			in.ImageURL = ptr("https://res.cloudinary.com/demo/image/upload/v1/virtualy/product-photos/foto.jpg")
+		}},
+		{name: "photo external host rejected", mutate: func(in *ProductInput) { in.ImageURL = ptr("https://evil.example.com/foto.jpg") }, wantField: "imageUrl"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

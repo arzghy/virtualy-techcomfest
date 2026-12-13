@@ -7,6 +7,7 @@ package dashboard
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -68,8 +69,11 @@ type Product struct {
 	Sizes           string     `json:"sizes"`
 	DiscountPercent float64    `json:"discountPercent"`
 	ColorName       *string    `json:"colorName,omitempty"`
-	Appearance      Appearance `json:"appearance"`
-	CreatedAt       time.Time  `json:"createdAt"`
+	// ImageURL adalah foto produk unggahan penjual (kolom photo_url); warna &
+	// motif 3D diturunkan dari foto ini dan foto tampil di panel detail produk.
+	ImageURL   *string    `json:"imageUrl"`
+	Appearance Appearance `json:"appearance"`
+	CreatedAt  time.Time  `json:"createdAt"`
 }
 
 // StoreInput adalah body POST /stores.
@@ -79,6 +83,52 @@ type StoreInput struct {
 	FacadeColor string   `json:"facade_color"`
 	Address     string   `json:"address"`
 	Location    GeoPoint `json:"location"`
+}
+
+// StoreUpdateInput adalah body PUT /stores/{storeID}. Field nil berarti tidak
+// diubah; ImageURL berisi teks kosong berarti menghapus foto toko.
+type StoreUpdateInput struct {
+	Name        *string   `json:"name"`
+	ImageURL    *string   `json:"image_url"`
+	FacadeColor *string   `json:"facade_color"`
+	Address     *string   `json:"address"`
+	Location    *GeoPoint `json:"location"`
+}
+
+// Merge menimpa field toko yang diisi lalu memvalidasi hasilnya dengan aturan
+// yang sama seperti pembuatan toko (StoreInput.Normalize).
+func (in StoreUpdateInput) Merge(current Store) (StoreInput, error) {
+	merged := StoreInput{
+		Name:        current.Name,
+		ImageURL:    current.ImageURL,
+		FacadeColor: current.FacadeColor,
+		Address:     current.Address,
+		Location:    current.Location,
+	}
+	if in.Name != nil {
+		merged.Name = *in.Name
+	}
+	if in.ImageURL != nil {
+		photo := strings.TrimSpace(*in.ImageURL)
+		if photo == "" {
+			merged.ImageURL = nil
+		} else {
+			merged.ImageURL = &photo
+		}
+	}
+	if in.FacadeColor != nil {
+		merged.FacadeColor = *in.FacadeColor
+	}
+	if in.Address != nil {
+		merged.Address = *in.Address
+	}
+	if in.Location != nil {
+		merged.Location = *in.Location
+	}
+	if err := merged.Normalize(); err != nil {
+		return StoreInput{}, err
+	}
+	return merged, nil
 }
 
 // ReviewInput adalah body POST /stores/{id}/reviews.
@@ -97,6 +147,7 @@ type ProductInput struct {
 	Sizes           string     `json:"sizes"`
 	DiscountPercent float64    `json:"discountPercent"`
 	ColorName       *string    `json:"colorName"`
+	ImageURL        *string    `json:"imageUrl"`
 	Appearance      Appearance `json:"appearance"`
 }
 
@@ -118,6 +169,12 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrUnknownUser berarti pengguna JWT belum tersinkron ke public.users.
 	ErrUnknownUser = errors.New("user is not synced to public.users")
+	// ErrStoreLimit berarti pengguna sudah memiliki toko aktif (maksimal 1).
+	ErrStoreLimit = errors.New("store limit reached")
+	// ErrStoreHasOrders berarti toko tidak bisa dihapus permanen karena sudah
+	// menerima pesanan. Riwayat transaksi wajib dipertahankan (FK RESTRICT),
+	// jadi toko seperti ini hanya boleh dinonaktifkan.
+	ErrStoreHasOrders = errors.New("store has orders")
 )
 
 // Repository adalah penyimpanan data dashboard. Pemeriksaan kepemilikan
@@ -126,6 +183,13 @@ type Repository interface {
 	ListStores(ctx context.Context, query StoreQuery) ([]Store, error)
 	GetStore(ctx context.Context, storeID string) (Store, error)
 	CreateStore(ctx context.Context, ownerID string, input StoreInput) (Store, error)
+	// UpdateStore mengganti profil toko (nama, foto, fasad, alamat, lokasi).
+	UpdateStore(ctx context.Context, storeID string, input StoreInput) (Store, error)
+	// DeleteStore menonaktifkan toko (soft delete, sama seperti produk).
+	DeleteStore(ctx context.Context, storeID string) error
+	// PurgeStore menghapus toko secara PERMANEN. Produk dan ulasan ikut
+	// terhapus; ditolak dengan ErrStoreHasOrders bila toko sudah punya pesanan.
+	PurgeStore(ctx context.Context, storeID string) error
 	StoreOwner(ctx context.Context, storeID string) (string, error)
 	// UpdateStoreTheme menyimpan tema ruang 3D; nil mengembalikan ke bawaan.
 	UpdateStoreTheme(ctx context.Context, storeID string, theme *StoreTheme) (Store, error)

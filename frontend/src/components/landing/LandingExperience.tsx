@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTheme } from "@/components/theme-provider";
+import { VirtyPageWidget } from "@/components/virty/VirtyPageWidget";
 import CloudTeleportSection from "./CloudTeleportSection";
 import FaqSection from "./FaqSection";
 import FeaturesSection from "./FeaturesSection";
@@ -26,6 +27,7 @@ export function LandingExperience() {
           <CloudTeleportSection dark={dark} />
         </div>
       </div>
+      <VirtyPageWidget view="home" />
     </main>
   );
 }

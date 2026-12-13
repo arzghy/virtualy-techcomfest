@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Leaflet.js — Titik, Poligon & Basemap</title>
+
+  <!-- Leaflet CSS (CDN Resmi) -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      height: 100%;
+      width: 100%;
+      font-family: "Segoe UI", Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Kanvas Peta Full Screen */
+    #map {
+      height: 100vh;
+      width: 100%;
+    }
+
+    /* Header / Judul Peta */
+    .map-header {
+      position: absolute;
+      top: 12px;
+      left: 56px;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 10px 16px;
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+      max-width: 340px;
+      pointer-events: auto;
+    }
+
+    .map-header h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1f2937;
+      margin-bottom: 2px;
+    }
+
+    .map-header p {
+      font-size: 12px;
+      color: #4b5563;
+      line-height: 1.35;
+    }
+
+    /* Legenda Peta (Mirip Modul Praktikum) */
+    .map-legend {
+      background: rgba(255, 255, 255, 0.96);
+      padding: 12px 14px;
+      border-radius: 8px;
+      box-shadow: 0 2px 15px rgba(0, 0, 0, 0.22);
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #1f2937;
+      min-width: 175px;
+    }
+
+    .map-legend h4 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .legend-section {
+      margin-bottom: 10px;
+    }
+
+    .legend-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .legend-divider {
+      border: none;
+      border-top: 1px solid #e5e7eb;
+      margin: 8px 0;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 12px;
+    }
+
+    .legend-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .legend-color {
+      width: 18px;
+      height: 18px;
+      margin-right: 8px;
+      border: 1px solid #999;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .legend-point {
+      width: 14px;
+      height: 14px;
+      margin: 0 10px 0 2px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1.5px #1e3a8a;
+      flex-shrink: 0;
+    }
+
+    .legend-label {
+      white-space: nowrap;
+    }
+
+    /* Tombol Reset Zoom */
+    .reset-btn {
+      background: #ffffff;
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 4px;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      color: #1f2937;
+      transition: background 0.15s ease;
+    }
+
+    .reset-btn:hover {
+      background: #f3f4f6;
+    }
+
+    /* Gaya Popup */
+    .popup-card {
+      font-size: 12.5px;
+      line-height: 1.5;
+      min-width: 190px;
+    }
+
+    .popup-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .popup-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .popup-table td {
+      padding: 2px 0;
+      vertical-align: top;
+    }
+
+    .popup-table td.key {
+      font-weight: 600;
+      color: #374151;
+      padding-right: 10px;
+      white-space: nowrap;
+    }
+
+    .popup-table td.val {
+      color: #111827;
+      text-align: right;
+    }
+
+    @media (max-width: 600px) {
+      .map-header {
+        max-width: calc(100vw - 120px);
+        padding: 8px 12px;
+      }
+      .map-header h1 {
+        font-size: 13px;
+      }
+      .map-header p {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Judul Peta -->
+  <div class="map-header">
+    <h1 id="map-title">Peta WebGIS Praktikum</h1>
+    <p id="map-subtitle">Menampilkan layer poligon (choropleth), titik lokasi, dan pilihan basemap.</p>
+  </div>
+
+  <!-- Container Peta Leaflet -->
+  <div id="map"></div>
+
+  <!-- Leaflet JS (CDN Resmi) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    /* =========================================================================
+       1. KONFIGURASI PETA (UBAH SESUAI KEBUTUHAN DATA PRAKTIKUM NANTI)
+       ========================================================================= */
+    const CONFIG = {
+      judulPeta: "WebGIS Praktikum Leaflet.js",
+      subjudulPeta: "Choropleth Poligon, Titik Lokasi & Pilihan Basemap",
+
+      // Nama properti angka pada DATA_POLIGON yang dipakai untuk pewarnaan choropleth
+      // (Sesuai modul: "pop" untuk populasi. Ganti bila nama kolom data nanti berbeda)
+      choroplethField: "pop",
+      judulLegendaPoligon: "Populasi",
+      labelLayerPoligon: "Poligon Wilayah",
+      labelLayerTitik: "Titik Lokasi",
+
+      // Batas kelas & skema warna YlOrRd 7 kelas (sesuai modul praktikum)
+      grades: [0, 50000, 100000, 200000, 500000, 1000000, 2000000],
+      colors: [
+        "#FFEDA0",
+        "#FEB24C",
+        "#FD8D3C",
+        "#FC4E2A",
+        "#E31A1C",
+        "#BD0026",
+        "#800026"
+      ],
+
+      // Warna default titik
+      pointColor: "#2563eb",
+      pointBorderColor: "#1e3a8a",
+
+      // Posisi awal fallback jika data kosong [lat, lng]
+      defaultCenter: [-7.7956, 110.3695],
+      defaultZoom: 11,
+
+      // Otomatis zoom ke cakupan semua data (poligon & titik)
+      autoFitBounds: true,
+
+      // Mapping nama kolom -> label ramah baca di Popup (opsional)
+      // Kolom lain yang tidak ada di sini tetap ditampilkan otomatis!
+      fieldLabels: {
+        county: "Wilayah",
+        nama: "Nama",
+        name: "Nama",
+        land_area: "Luas (km²)",
+        luas: "Luas (km²)",
+        pop: "Populasi",
+        populasi: "Populasi",
+        households: "Rumah Tangga",
+        average_household_size: "Rata-rata Ukuran RT",
+        density: "Kepadatan",
+        kategori: "Kategori",
+        keterangan: "Keterangan"
+      }
+    };
+
+    /* =========================================================================
+       2. DATA GEOJSON (CONTOH SEMENTARA — GANTI DENGAN DATA PRAKTIKUM NANTI)
+          Catatan GeoJSON: urutan koordinat adalah [longitude, latitude]
+       ========================================================================= */
+
+    // --- A. DATA POLIGON (GeoJSON FeatureCollection) ---
+    const DATA_POLIGON = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: {
+            county: "Zona Utara",
+            land_area: 48.2,
+            pop: 2350000,
+            households: 615000,
+            average_household_size: 3.8
+          },
+          geometry: {
+            type: "Polygon",
+            coordinates: [[
+              [110.30, -7.70],
+              [110.42, -7.70],
+              [110.42, -7.77],
+              [110.30, -7.77],
+              [110.30, -7.70]
+            ]]
+          }
+        },
+        {
+          type: "Feature",
+          properties: {
+            county: "Zona Pusat",
+            land_area: 32.5,
+            pop: 1250000,
+            households: 340000,
+            average_household_size: 3.7
+          },
+          geometry: {
+            type: "Polygon",
+            coordinates: [[
+              [110.30, -7.77],
+              [110.42, -7.77],
+              [110.42, -7.84],
+              [110.30, -7.84],
+              [110.30, -7.77]
+            ]]
+          }
+        },
+        {
+          type: "Feature",
+          properties: {
+            county: "Zona Timur",
+            land_area: 54.0,
+            pop: 620000,
+            households: 172000,
+            average_household_size: 3.6
+          },
+          geometry: {
+            type: "Polygon",
+            coordinates: [[
+              [110.42, -7.70],
+              [110.52, -7.70],
+              [110.52, -7.84],
+              [110.42, -7.84],
+              [110.42, -7.70]
+            ]]
+          }
+        },
+        {
+          type: "Feature",
+          properties: {
+            county: "Zona Barat",
+            land_area: 41.8,
+            pop: 185000,
+            households: 53000,
+            average_household_size: 3.5
+          },
+          geometry: {
+            type: "Polygon",
+            coordinates: [[
+              [110.21, -7.73],
+              [110.30, -7.73],
+              [110.30, -7.84],
+              [110.21, -7.84],
+              [110.21, -7.73]
+            ]]
+          }
+        },
+        {
+          type: "Feature",
+          properties: {
+            county: "Zona Selatan",
+            land_area: 63.4,
+            pop: 42000,
+            households: 12800,
+            average_household_size: 3.3
+          },
+          geometry: {
+            type: "Polygon",
+            coordinates: [[
+              [110.25, -7.84],
+              [110.48, -7.84],
+              [110.48, -7.91],
+              [110.25, -7.91],
+              [110.25, -7.84]
+            ]]
+          }
+        }
+      ]
+    };
+
+    // --- B. DATA TITIK (GeoJSON FeatureCollection) ---
+    const DATA_TITIK = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: {
+            nama: "Titik Contoh 1 — Pusat Kota",
+            kategori: "Pemerintahan",
+            keterangan: "Contoh marker titik di Zona Pusat"
+          },
+          geometry: {
+            type: "Point",
+            coordinates: [110.3695, -7.7956]
+          }
+        },
+        {
+          type: "Feature",
+          properties: {
+            nama: "Titik Contoh 2 — Kampus Utara",
+            kategori: "Pendidikan",
+            keterangan: "Contoh marker titik di Zona Utara"
+          },
+          geometry: {
+            type: "Point",
+            coordinates: [110.3775, -7.7450]
+          }
+        },
+        {
+          type: "Feature",
+          properties: {
+            nama: "Titik Contoh 3 — Stasiun Timur",
+            kategori: "Transportasi",
+            keterangan: "Contoh marker titik di Zona Timur"
+          },
+          geometry: {
+            type: "Point",
+            coordinates: [110.4620, -7.7820]
+          }
+        },
+        {
+          type: "Feature",
+          properties: {
+            nama: "Titik Contoh 4 — Fasilitas Barat",
+            kategori: "Kesehatan",
+            keterangan: "Contoh marker titik di Zona Barat"
+          },
+          geometry: {
+            type: "Point",
+            coordinates: [110.2610, -7.7880]
+          }
+        },
+        {
+          type: "Feature",
+          properties: {
+            nama: "Titik Contoh 5 — Pos Selatan",
+            kategori: "Layanan Publik",
+            keterangan: "Contoh marker titik di Zona Selatan"
+          },
+          geometry: {
+            type: "Point",
+            coordinates: [110.3650, -7.8750]
+          }
+        }
+      ]
+    };
+
+    /* =========================================================================
+       3. FUNGSI UTILITAS (WARNA CHOROPLETH & FORMAT POPUP)
+       ========================================================================= */
+
+    // Mengupdate judul & subjudul di header
+    document.getElementById("map-title").textContent = CONFIG.judulPeta;
+    document.getElementById("map-subtitle").textContent = CONFIG.subjudulPeta;
+
+    // Fungsi warna choropleth dinamis berdasarkan CONFIG.grades & CONFIG.colors
+    function getColor(value) {
+      const num = Number(value);
+      if (Number.isNaN(num)) return "#CCCCCC";
+      for (let i = CONFIG.grades.length - 1; i >= 0; i--) {
+        if (num > CONFIG.grades[i]) {
+          return CONFIG.colors[i] || CONFIG.colors[CONFIG.colors.length - 1];
+        }
+      }
+      return CONFIG.colors[0];
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function formatLabel(key) {
+      if (CONFIG.fieldLabels[key]) return CONFIG.fieldLabels[key];
+      return key
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (char) => char.toUpperCase());
+    }
+
+    function formatValue(val) {
+      if (val === null || val === undefined || val === "") return "-";
+      if (typeof val === "number") return val.toLocaleString("id-ID");
+      return escapeHtml(val);
+    }
+
+    // Membuat konten popup otomatis dari seluruh atribut feature.properties
+    function buildPopupHtml(properties, fallbackTitle, extraCoords) {
+      const props = properties || {};
+      const titleKey = ["county", "nama", "name", "wilayah", "title"].find(
+        (k) => props[k] !== undefined && props[k] !== null && props[k] !== ""
+      );
+      const title = titleKey ? escapeHtml(props[titleKey]) : fallbackTitle;
+
+      const rows = Object.entries(props)
+        .filter(([k]) => k !== titleKey)
+        .map(
+          ([k, v]) => `
+            <tr>
+              <td class="key">${escapeHtml(formatLabel(k))}</td>
+              <td class="val">${formatValue(v)}</td>
+            </tr>`
+        )
+        .join("");
+
+      const coordRow = extraCoords
+        ? `<tr>
+             <td class="key">Koordinat</td>
+             <td class="val">${extraCoords[1].toFixed(5)}, ${extraCoords[0].toFixed(5)}</td>
+           </tr>`
+        : "";
+
+      return `
+        <div class="popup-card">
+          <div class="popup-title">${title}</div>
+          <table class="popup-table">
+            ${rows}
+            ${coordRow}
+          </table>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       4. INISIALISASI PETA & BASEMAP
+       ========================================================================= */
+    const map = L.map("map", {
+      center: CONFIG.defaultCenter,
+      zoom: CONFIG.defaultZoom,
+      scrollWheelZoom: true
+    });
+
+    // Pane khusus agar layer titik selalu tampil di atas layer poligon
+    map.createPane("pointsPane");
+    map.getPane("pointsPane").style.zIndex = 620;
+
+    // Pilihan Basemap
+    const osmBasemap = L.tileLayer(
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }
+    );
+
+    const cartoPositron = L.tileLayer(
+      "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+      }
+    );
+
+    const esriSatelit = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri"
+      }
+    );
+
+    // Aktifkan basemap default (OpenStreetMap)
+    osmBasemap.addTo(map);
+
+    /* =========================================================================
+       5. LAYER POLIGON (CHOROPLETH + HOVER HIGHLIGHT + POPUP)
+       ========================================================================= */
+    function polygonStyle(feature) {
+      const value = feature?.properties?.[CONFIG.choroplethField];
+      return {
+        fillColor: getColor(value),
+        weight: 1.2,
+        opacity: 1,
+        color: "#ffffff",
+        fillOpacity: 0.72
+      };
+    }
+
+    let polygonLayer;
+
+    function highlightPolygon(e) {
+      const layer = e.target;
+      layer.setStyle({
+        weight: 2.5,
+        color: "#000000",
+        fillOpacity: 0.9
+      });
+      if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) {
+        layer.bringToFront();
+      }
+    }
+
+    function resetPolygonHighlight(e) {
+      polygonLayer.resetStyle(e.target);
+    }
+
+    polygonLayer = L.geoJSON(DATA_POLIGON, {
+      style: polygonStyle,
+      onEachFeature: function (feature, layer) {
+        layer.bindPopup(
+          buildPopupHtml(feature.properties, "Detail Poligon")
+        );
+        layer.on({
+          mouseover: highlightPolygon,
+          mouseout: resetPolygonHighlight
+        });
+      }
+    }).addTo(map);
+
+    /* =========================================================================
+       6. LAYER TITIK (MARKER + TOOLTIP + HOVER + POPUP)
+       ========================================================================= */
+    const pointLayer = L.geoJSON(DATA_TITIK, {
+      pointToLayer: function (feature, latlng) {
+        return L.circleMarker(latlng, {
+          pane: "pointsPane",
+          radius: 7,
+          fillColor: CONFIG.pointColor,
+          color: "#ffffff",
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.95
+        });
+      },
+      onEachFeature: function (feature, layer) {
+        const coords = feature?.geometry?.coordinates;
+        const props = feature.properties || {};
+        const label = props.nama || props.name || props.county || "Titik Lokasi";
+
+        layer.bindTooltip(escapeHtml(label), {
+          direction: "top",
+          offset: [0, -8]
+        });
+
+        layer.bindPopup(
+          buildPopupHtml(props, "Detail Titik", coords)
+        );
+
+        layer.on({
+          mouseover: function (e) {
+            e.target.setStyle({
+              radius: 9.5,
+              color: CONFIG.pointBorderColor,
+              weight: 2.5
+            });
+          },
+          mouseout: function (e) {
+            e.target.setStyle({
+              radius: 7,
+              color: "#ffffff",
+              weight: 2
+            });
+          }
+        });
+      }
+    }).addTo(map);
+
+    /* =========================================================================
+       7. KONTROL PETA: LAYER SWITCHER, SKALA, RESET VIEW & LEGENDA
+       ========================================================================= */
+
+    // Layer Control (Ganti Basemap & Toggle Poligon/Titik)
+    const baseMaps = {
+      "OpenStreetMap": osmBasemap,
+      "CartoDB Light": cartoPositron,
+      "Citra Satelit (Esri)": esriSatelit
+    };
+
+    const overlayMaps = {};
+    overlayMaps[CONFIG.labelLayerPoligon] = polygonLayer;
+    overlayMaps[CONFIG.labelLayerTitik] = pointLayer;
+
+    L.control.layers(baseMaps, overlayMaps, { collapsed: false }).addTo(map);
+
+    // Skala Peta (Metrik)
+    L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
+
+    // Fungsi Fit Bounds ke semua data
+    function zoomToAllData() {
+      const group = L.featureGroup([polygonLayer, pointLayer]);
+      const bounds = group.getBounds();
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [45, 45] });
+      }
+    }
+
+    if (CONFIG.autoFitBounds) {
+      zoomToAllData();
+    }
+
+    // Tombol Reset View di bawah tombol zoom (+ / -)
+    const ResetControl = L.Control.extend({
+      options: { position: "topleft" },
+      onAdd: function () {
+        const btn = L.DomUtil.create("button", "reset-btn");
+        btn.type = "button";
+        btn.title = "Reset tampilan ke seluruh data";
+        btn.innerHTML = "&#8962;";
+        L.DomEvent.disableClickPropagation(btn);
+        btn.addEventListener("click", zoomToAllData);
+        return btn;
+      }
+    });
+    map.addControl(new ResetControl());
+
+    // Legenda Peta di Kiri Bawah (Poligon Choropleth + Simbol Titik)
+    const LegendControl = L.Control.extend({
+      options: { position: "bottomleft" },
+      onAdd: function () {
+        const div = L.DomUtil.create("div", "map-legend");
+        L.DomEvent.disableClickPropagation(div);
+
+        let html = `<div class="legend-section">`;
+        html += `<h4>${escapeHtml(CONFIG.judulLegendaPoligon)}</h4>`;
+
+        CONFIG.grades.forEach((g, i) => {
+          const next = CONFIG.grades[i + 1];
+          const rangeText = next
+            ? `${g.toLocaleString("id-ID")} – ${next.toLocaleString("id-ID")}`
+            : `${g.toLocaleString("id-ID")}+`;
+
+          html += `
+            <div class="legend-item">
+              <span class="legend-color" style="background:${getColor(g + 1)}"></span>
+              <span class="legend-label">${rangeText}</span>
+            </div>
+          `;
+        });
+
+        html += `</div>`;
+        html += `<hr class="legend-divider" />`;
+        html += `
+          <div class="legend-section">
+            <div class="legend-item">
+              <span class="legend-point"></span>
+              <span class="legend-label">${escapeHtml(CONFIG.labelLayerTitik)}</span>
+            </div>
+          </div>
+        `;
+
+        div.innerHTML = html;
+        return div;
+      }
+    });
+    map.addControl(new LegendControl());
+  </script>
+</body>
+</html>

@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Upload, X } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
+import { ImageCropper } from "@/components/ui/ImageCropper";
+import { prepareImageFile, uploadImage } from "@/lib/upload-image";
 import {
   extractGarmentImage,
   type GarmentExtractionMode,
@@ -36,10 +38,10 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
   const [stock, setStock] = useState("1");
   const [sizes, setSizes] = useState("S, M, L");
   const [discount, setDiscount] = useState("0");
-  const [colorName, setColorName] = useState("");
-  const [colorNameEdited, setColorNameEdited] = useState(false);
-  const [colorOverride, setColorOverride] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [mode, setMode] = useState<GarmentExtractionMode>("auto");
   const [patternRepeat, setPatternRepeat] = useState(2);
   const [extraction, setExtraction] = useState<GarmentExtractionResult | null>(null);
@@ -52,7 +54,8 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !saving) onClose();
+      // Saat pemotong foto terbuka, Escape hanya menutup pemotong.
+      if (event.key === "Escape" && !saving && !cropFile) onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     window.setTimeout(() => nameRef.current?.focus(), 0);
@@ -60,7 +63,17 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose, saving]);
+  }, [open, onClose, saving, cropFile]);
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   useEffect(() => {
     if (!file) {
@@ -88,12 +101,7 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
     };
   }, [file, mode]);
 
-  // Warna terisi otomatis dari foto; koreksi manual pengguna tidak ditimpa.
-  useEffect(() => {
-    setColorOverride(null);
-    if (extraction && !colorNameEdited) setColorName(describeColor(extraction.primaryColor));
-  }, [extraction, colorNameEdited]);
-
+  // Warna & motif 3D seluruhnya dibaca dari foto; tidak ada input warna manual.
   const appearance = useMemo<GarmentAppearance>(() => {
     const definition = CATEGORY_BY_ID[category];
     if (!extraction) {
@@ -106,13 +114,13 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
       };
     }
     return {
-      primaryColor: colorOverride ?? extraction.primaryColor,
+      primaryColor: extraction.primaryColor,
       secondaryColor: extraction.secondaryColor,
       textureMode: extraction.textureMode,
       patternTexture: extraction.patternTexture,
       patternRepeat,
     };
-  }, [category, extraction, patternRepeat, colorOverride]);
+  }, [category, extraction, patternRepeat]);
 
   if (!open) return null;
 
@@ -125,8 +133,8 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
       nameRef.current?.focus();
       return;
     }
-    if (!extraction) {
-      setError("Pilih foto dan tunggu ekstraksi warna selesai sebelum memajang produk.");
+    if (!extraction || !file) {
+      setError("Foto produk wajib diunggah. Pilih foto dan tunggu ekstraksi warna selesai sebelum memajang produk.");
       return;
     }
     const numericPrice = Number(price);
@@ -142,6 +150,8 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
     }
     setSaving(true);
     try {
+      // Foto asli diunggah ke Storage; warna & motif 3D sudah diekstrak dari foto ini.
+      const imageUrl = await uploadImage("product-photos", await prepareImageFile(file));
       await onDisplay({
         name: name.trim(),
         category,
@@ -149,15 +159,15 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
         stock: numericStock,
         sizes: sizes.trim() || "Satu ukuran",
         discountPercent: numericDiscount,
-        colorName: colorName.trim() || describeColor(appearance.primaryColor),
+        colorName: describeColor(extraction.primaryColor),
+        imageUrl,
         appearance,
       });
       setName("");
       setFile(null);
+      setSourceFile(null);
       setExtraction(null);
       setDiscount("0");
-      setColorName("");
-      setColorNameEdited(false);
       onClose();
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -167,7 +177,8 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
   };
 
   return (
-    <div className="studio-overlay">
+    <>
+      <div className="studio-overlay">
       <button className="studio-backdrop" type="button" onClick={onClose} disabled={saving} aria-label="Tutup panel produk" />
       <section className="studio-panel" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
         <header className="studio-header">
@@ -182,6 +193,38 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
 
         <form className="studio-form" onSubmit={submit}>
           <div className="studio-fields">
+            <label className="upload-field field--full">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => {
+                  const selected = event.target.files?.[0] ?? null;
+                  event.target.value = "";
+                  if (selected) {
+                    setSourceFile(selected);
+                    setCropFile(selected);
+                  }
+                }}
+              />
+              <Upload aria-hidden="true" />
+              <span>{file ? file.name : "Unggah foto produk (wajib)"}</span>
+              <small>Foto bisa dipotong dulu · JPEG, PNG, atau WebP · maksimum 10 MiB</small>
+            </label>
+            {previewUrl ? (
+              <div className="upload-preview field--full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={previewUrl} alt="Pratinjau foto produk" />
+                <span>{file?.name}</span>
+                <button
+                  type="button"
+                  className="upload-preview-change"
+                  onClick={() => setCropFile(sourceFile ?? file)}
+                  disabled={!file || saving}
+                >
+                  Potong ulang
+                </button>
+              </div>
+            ) : null}
             <label className="field field--full">
               <span>Nama produk</span>
               <input ref={nameRef} value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} />
@@ -230,42 +273,6 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
                 )}
               </p>
             </div>
-            <label className="field">
-              <span>Warna</span>
-              <input
-                value={colorName}
-                onChange={(event) => {
-                  setColorName(event.target.value);
-                  setColorNameEdited(true);
-                }}
-                maxLength={60}
-                placeholder={extraction ? "" : "Terisi otomatis dari foto"}
-              />
-            </label>
-            <label className="field">
-              <span>Koreksi warna</span>
-              <input
-                className="color-input"
-                type="color"
-                value={appearance.primaryColor.slice(0, 7)}
-                disabled={!extraction}
-                onChange={(event) => {
-                  setColorOverride(event.target.value);
-                  if (!colorNameEdited) setColorName(describeColor(event.target.value));
-                }}
-                aria-label="Koreksi warna utama pakaian"
-              />
-            </label>
-            <label className="upload-field field--full">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              />
-              <Upload aria-hidden="true" />
-              <span>{file ? file.name : "Pilih foto pakaian"}</span>
-              <small>JPEG, PNG, atau WebP · maksimum 10 MiB</small>
-            </label>
             <label className="field">
               <span>Mode tekstur</span>
               <select value={mode} onChange={(event) => setMode(event.target.value as GarmentExtractionMode)}>
@@ -320,6 +327,21 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
           </button>
         </form>
       </section>
-    </div>
+      </div>
+
+      {cropFile ? (
+        <ImageCropper
+          file={cropFile}
+          aspect={4 / 3}
+          title="Potong foto produk"
+          hint="Geser dan zoom foto agar produk pas di bingkai 4:3. Area ini dipakai untuk warna & motif 3D sekaligus foto di panel detail."
+          onCancel={() => setCropFile(null)}
+          onConfirm={(cropped) => {
+            setCropFile(null);
+            setFile(cropped);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

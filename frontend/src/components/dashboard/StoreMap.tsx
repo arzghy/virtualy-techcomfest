@@ -155,6 +155,51 @@ function create3DToggleControl(): import("maplibre-gl").IControl {
   };
 }
 
+/** Kontrol "lokasi saya": meminta lokasi perangkat lalu memusatkan peta ke sana. */
+function createLocateControl(onLocate: () => Promise<void> | void): import("maplibre-gl").IControl {
+  let container: HTMLDivElement | null = null;
+  let button: HTMLButtonElement | null = null;
+
+  return {
+    onAdd() {
+      container = document.createElement("div");
+      container.className = "maplibregl-ctrl maplibregl-ctrl-group";
+
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "map-locate-btn";
+      button.setAttribute("aria-label", "Tampilkan lokasi saya di peta");
+      button.title = "Lokasi saya";
+      button.innerHTML =
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>' +
+        '<path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>';
+
+      button.addEventListener("click", () => {
+        const target = button;
+        if (!target || target.disabled) return;
+        target.disabled = true;
+        target.classList.add("is-locating");
+        void Promise.resolve()
+          .then(() => onLocate())
+          .catch(() => undefined)
+          .finally(() => {
+            target.disabled = false;
+            target.classList.remove("is-locating");
+          });
+      });
+
+      container.appendChild(button);
+      return container;
+    },
+    onRemove() {
+      container?.remove();
+      container = null;
+      button = null;
+    },
+  };
+}
+
 export interface StoreMapHandle {
   flyTo: (
     position: LngLat,
@@ -169,6 +214,8 @@ interface StoreMapProps {
   userPosition: LngLat | null;
   sidebarOpen?: boolean;
   onSelect: (storeId: string | null) => void;
+  /** Dipanggil tombol "lokasi saya" di bawah tombol 3D. */
+  onLocate: () => Promise<void> | void;
   popup: ReactNode;
 }
 
@@ -188,7 +235,7 @@ function tagLabel(store: StoreRecord): string {
 }
 
 export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function StoreMap(
-  { stores, selectedId, theme, userPosition, sidebarOpen = true, onSelect, popup },
+  { stores, selectedId, theme, userPosition, sidebarOpen = true, onSelect, onLocate, popup },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -201,12 +248,14 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
   const sidebarOpenRef = useRef(sidebarOpen);
   const prevSidebarOpenRef = useRef<boolean | null>(null);
   const onSelectRef = useRef(onSelect);
+  const onLocateRef = useRef(onLocate);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [popupNode, setPopupNode] = useState<HTMLDivElement | null>(null);
 
   sidebarOpenRef.current = sidebarOpen;
   onSelectRef.current = onSelect;
+  onLocateRef.current = onLocate;
 
   useImperativeHandle(ref, () => ({
     flyTo: (position, options = {}) =>
@@ -265,6 +314,8 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
         });
         map.addControl(new maplibre.NavigationControl({ visualizePitch: true }), "top-right");
         map.addControl(create3DToggleControl(), "top-right");
+        // Ditambahkan setelah tombol 3D agar tampil tepat di bawahnya.
+        map.addControl(createLocateControl(() => onLocateRef.current()), "top-right");
         map.addControl(new maplibre.AttributionControl({ compact: true }), "top-right");
         const collapseAttribution = () => {
           const attrib = container.querySelector(".maplibregl-ctrl-attrib");

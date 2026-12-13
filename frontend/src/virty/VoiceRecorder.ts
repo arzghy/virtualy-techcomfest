@@ -1,4 +1,4 @@
-const MIN_DURATION_MS = 500;
+export const MIN_DURATION_MS = 500;
 export const MAX_DURATION_MS = 60_000;
 
 const MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];

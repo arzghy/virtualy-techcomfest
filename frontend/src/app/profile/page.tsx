@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { VirtyPageWidget } from "@/components/virty/VirtyPageWidget";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,7 @@ export default async function ProfilePage() {
           </dl>
         </section>
       </div>
+      <VirtyPageWidget view="profile" />
     </main>
   );
 }
