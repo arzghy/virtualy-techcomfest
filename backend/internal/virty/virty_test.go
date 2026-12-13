@@ -1045,6 +1045,42 @@ func TestCreateStoreLimitedToOnePerUser(t *testing.T) {
 	}
 }
 
+// "Buka toko saya" tidak menyebut nama toko: tool wajib membuka toko milik
+// pengguna sendiri, bukan meminta nama toko atau membuat toko baru.
+func TestVisitStoreDefaultsToOwnStore(t *testing.T) {
+	data := newFakeStore()
+	model := &scriptedModel{steps: []func([]Message) Message{
+		call("visit_store", `{}`),
+		say("Membuka toko Butik Senja."),
+	}}
+	agent := &Agent{Model: model, Data: data, Products: data, Stores: data}
+	response, err := agent.Run(context.Background(), ownerID, ChatRequest{
+		Message: "saya ingin buka toko saya",
+		Context: ChatContext{ActiveView: "dashboard"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(response.UIActions) != 1 || response.UIActions[0].Type != "VISIT_STORE" || response.UIActions[0].StoreID != myStore {
+		t.Fatalf("ui actions = %+v", response.UIActions)
+	}
+}
+
+func TestVisitStoreWithoutOwnStoreReturnsNoStore(t *testing.T) {
+	data := newFakeStore()
+	model := &scriptedModel{steps: []func([]Message) Message{
+		call("visit_store", `{}`),
+		say("Kamu belum punya toko."),
+	}}
+	agent := &Agent{Model: model, Data: data, Products: data, Stores: data}
+	if _, err := agent.Run(context.Background(), strangerID, ChatRequest{Message: "buka toko saya"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := resultField(t, model.results[0], "error"); got != "NO_STORE" {
+		t.Fatalf("no store = %v, want NO_STORE", got)
+	}
+}
+
 func TestCreateStoreGeocodesAddress(t *testing.T) {
 	data := newFakeStore()
 	model := &scriptedModel{steps: []func([]Message) Message{
