@@ -34,6 +34,39 @@ async function accessToken(): Promise<string> {
   throw new ApiError("Sesi masuk tidak ditemukan. Masuk ulang lalu coba lagi.", 401);
 }
 
+/**
+ * POST terautentikasi yang mengembalikan Response mentah untuk streaming (SSE).
+ * Pemanggil membaca body bertahap; error non-2xx dilempar sebagai ApiError.
+ */
+export async function apiStream(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  const headers: Record<string, string> = {
+    Accept: "text/event-stream",
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${await accessToken()}`,
+  };
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/v1${path}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal,
+    });
+  } catch {
+    throw new ApiError("Server Virtualy tidak dapat dihubungi. Periksa koneksi lalu coba lagi.", 0);
+  }
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    const apiMessage =
+      isRecord(payload) && isRecord(payload.error) && typeof payload.error.message === "string"
+        ? payload.error.message
+        : null;
+    throw new ApiError(apiMessage ?? `Permintaan gagal (HTTP ${response.status}).`, response.status);
+  }
+  return response;
+}
+
 export async function apiRequest(
   path: string,
   init: { method?: string; body?: unknown; auth?: boolean } = {},

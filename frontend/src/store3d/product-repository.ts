@@ -48,6 +48,7 @@ export async function createRemoteProduct(storeId: string, draft: ProductDraft):
       sizes: draft.sizes,
       discountPercent: draft.discountPercent ?? 0,
       colorName: draft.colorName ?? null,
+      imageUrl: draft.imageUrl ?? null,
       appearance: { ...draft.appearance, patternTexture },
     },
   });

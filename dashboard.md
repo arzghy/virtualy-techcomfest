@@ -119,15 +119,15 @@ Pemilik toko dapat membuka panel **"Kelola / Tambah Produk"** dari Dashboard mau
 3. **Harga (`price`):** Nominal Rupiah (`integer`), misal `185000`.
 4. **Diskon (`discount_percent`):** Persentase `0`–`99`% (otomatis menghitung `final_price = price * (1 - discount_percent / 100)` dan menampilkan tag coret harga + badge diskon di UI detail produk).
 5. **Ukuran (`sizes`):** Pilihan multi-select / tag (contoh pakaian: `S, M, L, XL, XXL`; contoh sepatu: `38, 39, 40, 41, 42, 43, 44`).
-6. **Warna (`color_name` & `primary_color_hex`):** **Terisi otomatis** dari hasil analisis foto yang diunggah (dengan *color swatch* + opsi penyesuaian manual bila user ingin mengoreksi).
+6. **Warna (`color_name` & `primary_color_hex`):** **Terisi otomatis** dari hasil analisis foto yang diunggah (ditampilkan sebagai *color swatch* read-only). Tidak ada input/koreksi warna manual — satu-satunya sumber warna & motif adalah foto produk.
 7. **Jumlah / Stok (`stock`):** Jumlah unit tersedia (`integer >= 0`).
-8. **Foto Produk (`photo_url`):** Upload gambar pakaian (JPG/PNG/WebP).
+8. **Foto Produk (`photo_url`):** **WAJIB** — upload gambar pakaian (JPG/PNG/WebP). Setelah file dipilih, **pemotong foto (cropper)** terbuka: user menggeser, zoom (100–300%), dan memutar 90° untuk menempatkan produk di bingkai **4:3**; hanya area bingkai yang dipakai. Tanpa foto, produk tidak bisa disimpan (backend menolak dengan field `imageUrl`). Foto hasil potongan menjadi sumber warna/motif 3D dan tampil di panel detail produk bersama nama, harga, ukuran, dan stok saat pembeli menekan barang. Tombol **"Potong ulang"** membuka lagi cropper dari file asli.
 
 ### B. Fungsi Otomatis Ekstraksi Warna & Motif Foto → Template 3D `.glb`
 Implementasikan fungsi terpusat (misal `extractGarmentAppearance(imageFile)` dan `applyAppearanceToGlb(glbScene, appearance)`):
 
 1. **Isolasi Objek Pakaian (*Background Removal*):**
-   - Saat user memilih file foto, proses di HTML5 Canvas (atau library background removal client-side) untuk menghilangkan warna latar belakang di tepi gambar agar hanya piksel kain pakaian yang dianalisis.
+   - Saat user memilih file foto, **cropper 4:3** memungkinkan pemilihan area produk (geser/zoom/putar) sebelum diproses di HTML5 Canvas (atau library background removal client-side) untuk menghilangkan warna latar belakang di tepi gambar agar hanya piksel kain pakaian yang dianalisis.
 2. **Ekstraksi Warna Dominan & Sekunder:**
    - Jalankan *color quantization / K-Means* pada piksel kain untuk menghasilkan `primary_color_hex` (otomatis mengisi kolom **Warna**) dan `secondary_color_hex` (untuk aksen kerah/manset `mat_fabric_secondary`).
 3. **Ekstraksi Motif / Tekstur Kain (`pattern_texture_url`):**

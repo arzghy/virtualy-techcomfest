@@ -1,6 +1,7 @@
-// Package virty menjalankan asisten Virty: percakapan dengan function calling
-// ke database proyek dan proxy speech-to-text ElevenLabs. Semua izin tulis
-// diperiksa di sini berdasarkan pengguna JWT, bukan berdasarkan isi prompt.
+// Package virty menjalankan agen Virty: percakapan dengan function calling
+// ke database proyek, kendali UI (peta, toko 3D, keranjang, ruang coba), dan
+// proxy speech-to-text Groq. Semua izin tulis diperiksa di sini
+// berdasarkan pengguna JWT, bukan berdasarkan isi prompt.
 package virty
 
 import (
@@ -73,12 +74,14 @@ type ProductHit struct {
 	Sizes           []string `json:"sizes"`
 	ColorName       string   `json:"color_name"`
 	PrimaryColor    string   `json:"primary_color"`
+	ImageURL        *string  `json:"image_url"`
 	Stock           int      `json:"stock"`
 }
 
 // StoreFilter adalah parameter search_stores.
 type StoreFilter struct {
 	Query       string
+	Region      string
 	MinRating   *float64
 	HasCategory string
 	NearLat     *float64
@@ -124,6 +127,24 @@ type StoreRef struct {
 	Name string `json:"name"`
 }
 
+// OrderLineSummary adalah satu baris pesanan untuk tool baca pesanan.
+type OrderLineSummary struct {
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
+	Size     string `json:"size,omitempty"`
+}
+
+// OrderSummary adalah ringkasan pesanan untuk get_my_orders/get_store_orders.
+type OrderSummary struct {
+	Code      string             `json:"code"`
+	Status    string             `json:"status"`
+	StoreName string             `json:"store_name"`
+	Total     int64              `json:"total"`
+	Items     []OrderLineSummary `json:"items"`
+	CreatedAt string             `json:"created_at"`
+	PaidAt    string             `json:"paid_at,omitempty"`
+}
+
 // Data adalah akses baca lintas toko untuk tool Virty.
 type Data interface {
 	SearchProducts(ctx context.Context, filter ProductFilter) ([]ProductHit, error)
@@ -131,10 +152,28 @@ type Data interface {
 	StoreDetail(ctx context.Context, storeID, storeName string) (StoreDetail, error)
 	Summary(ctx context.Context, scope string, ownedStoreIDs []string) (map[string]any, error)
 	OwnedStores(ctx context.Context, userID string) ([]StoreRef, error)
+	// SalesSummary menghitung omzet dan transaksi toko milik pengguna.
+	SalesSummary(ctx context.Context, storeIDs []string, period string) (map[string]any, error)
+	// BuyerOrders memuat pesanan milik pengguna sendiri (pembeli).
+	BuyerOrders(ctx context.Context, userID string, limit int) ([]OrderSummary, error)
+	// StoreOrders memuat pesanan masuk sebuah toko (penjual).
+	StoreOrders(ctx context.Context, storeID string, limit int) ([]OrderSummary, error)
 }
 
 // ErrNotFound berarti toko atau produk yang diminta tidak ada.
 var ErrNotFound = errors.New("not found")
+
+// Memory menyimpan riwayat percakapan per pengguna di server agar Virty ingat
+// lintas sesi dan lintas perangkat (bukan hanya sessionStorage di satu tab).
+// Nil = nonaktif; Virty lalu memakai riwayat yang dikirim frontend seperti biasa.
+type Memory interface {
+	// LoadHistory memuat giliran terbaru pengguna, terlama ke terbaru.
+	LoadHistory(ctx context.Context, userID string, limit int) ([]ChatTurn, error)
+	// SaveTurns menambahkan giliran baru dan memangkas riwayat lama pengguna.
+	SaveTurns(ctx context.Context, userID string, turns []ChatTurn) error
+	// ClearHistory menghapus seluruh riwayat pengguna (permintaan pengguna).
+	ClearHistory(ctx context.Context, userID string) error
+}
 
 // ChatTurn adalah riwayat percakapan yang dikirim ulang oleh frontend.
 type ChatTurn struct {
@@ -142,44 +181,145 @@ type ChatTurn struct {
 	Text string `json:"text"`
 }
 
-// ChatContext menjelaskan layar yang sedang dibuka pengguna.
+// CartItem adalah satu baris keranjang yang dilaporkan frontend tiap pesan.
+type CartItem struct {
+	ProductID string `json:"product_id"`
+	Name      string `json:"name"`
+	Size      string `json:"size"`
+	Quantity  int    `json:"quantity"`
+}
+
+// WornGarment adalah pakaian yang sedang dipakai di ruang coba.
+type WornGarment struct {
+	Slot      string `json:"slot"`
+	ProductID string `json:"product_id"`
+	Name      string `json:"name"`
+}
+
+// StoreFiltersContext adalah filter Dashboard yang sedang aktif, agar Virty
+// tahu apa yang sedang dilihat pengguna dan bisa mengubahnya dengan tepat.
+type StoreFiltersContext struct {
+	Query     string   `json:"query"`
+	Region    string   `json:"region"`
+	MinRating *float64 `json:"min_rating"`
+	SortBy    string   `json:"sort_by"`
+	Nearest   bool     `json:"nearest"`
+}
+
+// ChatContext menjelaskan layar yang sedang dibuka pengguna beserta isi
+// keranjang, pakaian yang dipakai, dan filter yang aktif.
 type ChatContext struct {
-	ActiveView    string   `json:"active_view"`
-	ActiveStoreID string   `json:"active_store_id"`
-	UserLat       *float64 `json:"user_lat"`
-	UserLng       *float64 `json:"user_lng"`
+	ActiveView        string               `json:"active_view"`
+	ActiveStoreID     string               `json:"active_store_id"`
+	UserLat           *float64             `json:"user_lat"`
+	UserLng           *float64             `json:"user_lng"`
+	Cart              []CartItem           `json:"cart"`
+	Worn              []WornGarment        `json:"worn"`
+	Filters           *StoreFiltersContext `json:"filters"`
+	SelectedStoreID   string               `json:"selected_store_id"`
+	SelectedProductID string               `json:"selected_product_id"`
 }
 
 // Attachment adalah hasil ekstraksi foto pakaian yang dilakukan di browser.
+// ImageURL adalah foto asli produk (unggah Supabase Storage atau data URL);
+// wajib ada untuk create_product dan disimpan sebagai foto produk.
 type Attachment struct {
 	PrimaryColor   string  `json:"primary_color"`
 	SecondaryColor string  `json:"secondary_color"`
 	TextureMode    string  `json:"texture_mode"`
 	PatternTexture *string `json:"pattern_texture_url"`
 	ColorName      string  `json:"color_name"`
+	ImageURL       string  `json:"image_url"`
 }
 
-// ChatRequest adalah body POST /api/v1/virty/chat.
+// ChatRequest adalah body POST /api/v1/virty/chat (dan /chat/stream).
 type ChatRequest struct {
-	Message         string      `json:"message"`
-	History         []ChatTurn  `json:"history"`
-	Context         ChatContext `json:"context"`
-	Attachment      *Attachment `json:"attachment"`
-	ConfirmDeleteID string      `json:"confirm_delete_product_id"`
+	Message            string      `json:"message"`
+	History            []ChatTurn  `json:"history"`
+	Context            ChatContext `json:"context"`
+	Attachment         *Attachment `json:"attachment"`
+	ConfirmDeleteID    string      `json:"confirm_delete_product_id"`
+	ConfirmDeleteIDs   []string    `json:"confirm_delete_product_ids"`
+	ConfirmDeleteStore string      `json:"confirm_delete_store_id"`
+	// ConfirmPurgeStore menjalankan hapus PERMANEN (hard delete) toko setelah
+	// pengguna menekan tombol konfirmasi; tanpa melibatkan model.
+	ConfirmPurgeStore string `json:"confirm_purge_store_id"`
+	// ConfirmRedeemCode menjalankan penukaran voucher setelah pengguna menekan
+	// tombol konfirmasi (tanpa melibatkan model).
+	ConfirmRedeemCode string `json:"confirm_redeem_code"`
 }
 
-// UIAction memberi tahu frontend agar memperbarui peta atau rak 3D.
+// UIAction memerintahkan frontend melakukan sesuatu: memperbarui peta/rak 3D,
+// berpindah halaman, menyetel filter, mengisi keranjang, menggerakkan avatar
+// di dalam toko, atau melepas pakaian di ruang coba. Tipe yang dikenal:
+// REFRESH_3D_STORE, STORE_CREATED, STORE_UPDATED, STORE_DELETED,
+// SHOW_STORE_ON_MAP, VISIT_STORE, APPLY_STORE_FILTERS, FOCUS_PRODUCT,
+// ADD_TO_CART, UPDATE_CART, REMOVE_FROM_CART, CLEAR_CART, TRY_ON, EXIT_STORE,
+// OPEN_CART, WALK_TO, OPEN_PAGE, EXIT_TRYON, REMOVE_GARMENT, LOCATE_ME,
+// SET_MAP_VIEW, TAKE_HD_PHOTO, DOWNLOAD_PHOTO, CAMERA, LOGOUT.
 type UIAction struct {
-	Type          string `json:"type"`
-	StoreID       string `json:"storeId"`
-	FocusCategory string `json:"focusCategory,omitempty"`
+	Type          string   `json:"type"`
+	StoreID       string   `json:"storeId"`
+	StoreName     string   `json:"storeName,omitempty"`
+	FocusCategory string   `json:"focusCategory,omitempty"`
+	// WALK_TO: tujuan avatar — "rack" (pakai FocusCategory), "cashier",
+	// "fitting_room", atau "entrance".
+	Destination string `json:"destination,omitempty"`
+	// OPEN_PAGE: halaman tujuan — "dashboard", "orders", "voucher", "profile", "home".
+	Page string `json:"page,omitempty"`
+	// OPEN_PAGE: bila diisi bersama page="orders", buka detail pesanan dengan kode
+	// ini (halaman /pesanan/{code}), bukan daftar pesanan.
+	OrderCode string `json:"orderCode,omitempty"`
+	// REMOVE_GARMENT: slot pakaian yang dilepas — "top", "bottom", "shoes";
+	// kosong berarti lepas semua (atau hanya ProductID bila diisi).
+	Slot string `json:"slot,omitempty"`
+	Latitude      *float64 `json:"latitude,omitempty"`
+	Longitude     *float64 `json:"longitude,omitempty"`
+	ProductID     string   `json:"productId,omitempty"`
+	ProductName   string   `json:"productName,omitempty"`
+	Size          string   `json:"size,omitempty"`
+	Quantity      int      `json:"quantity,omitempty"`
+	// APPLY_STORE_FILTERS:
+	Query     string   `json:"query,omitempty"`
+	Region    string   `json:"region,omitempty"`
+	MinRating *float64 `json:"minRating,omitempty"`
+	SortBy    string   `json:"sortBy,omitempty"`
+	Nearest   bool     `json:"nearest,omitempty"`
+	Clear     bool     `json:"clear,omitempty"`
+	// SET_MAP_VIEW: tingkat zoom dan kemiringan kamera peta.
+	Zoom  *float64 `json:"zoom,omitempty"`
+	Pitch *float64 `json:"pitch,omitempty"`
+	// CAMERA: operasi kamera ruang coba — "on", "off", atau "flip".
+	CameraOp string `json:"cameraOp,omitempty"`
 }
 
-// PendingDelete meminta pengguna menekan tombol konfirmasi sebelum produk dihapus.
-type PendingDelete struct {
+// PendingProduct adalah satu produk dalam konfirmasi hapus massal.
+type PendingProduct struct {
 	ProductID   string `json:"product_id"`
 	ProductName string `json:"product_name"`
-	StoreID     string `json:"store_id"`
+}
+
+// PendingDelete meminta pengguna menekan tombol konfirmasi sebelum penghapusan.
+// Kind: "product" (satu produk), "products" (hapus massal), "store" (nonaktifkan
+// toko, bisa dipulihkan), "store_purge" (hapus toko PERMANEN, tidak bisa dibatalkan).
+type PendingDelete struct {
+	Kind        string           `json:"kind"`
+	ProductID   string           `json:"product_id,omitempty"`
+	ProductName string           `json:"product_name,omitempty"`
+	StoreID     string           `json:"store_id"`
+	StoreName   string           `json:"store_name,omitempty"`
+	Products    []PendingProduct `json:"products,omitempty"`
+}
+
+// PendingRedeem meminta pengguna menekan tombol konfirmasi sebelum menukar
+// voucher. Penukaran sekali pakai dan tidak bisa dibatalkan, jadi tidak pernah
+// dieksekusi langsung oleh model — sama seperti penghapusan.
+type PendingRedeem struct {
+	Code      string             `json:"code"`
+	OrderCode string             `json:"order_code,omitempty"`
+	StoreName string             `json:"store_name,omitempty"`
+	Total     int64              `json:"total"`
+	Items     []OrderLineSummary `json:"items,omitempty"`
 }
 
 // Cards adalah kartu produk dan toko yang ditampilkan di bawah jawaban.
@@ -195,12 +335,20 @@ type ChatResponse struct {
 	Cards         Cards          `json:"cards"`
 	UIActions     []UIAction     `json:"ui_actions"`
 	ConfirmDelete *PendingDelete `json:"confirm_delete,omitempty"`
+	// ConfirmRedeem meminta konfirmasi pengguna sebelum voucher ditukar.
+	ConfirmRedeem *PendingRedeem `json:"confirm_redeem,omitempty"`
+	// AttachmentConsumed berarti foto terlampir sudah dipakai (produk dibuat /
+	// foto diganti), sehingga frontend boleh melepas lampirannya.
+	AttachmentConsumed bool `json:"attachment_consumed,omitempty"`
 }
 
 // Message adalah satu giliran percakapan dalam format netral penyedia LLM.
 type Message struct {
 	Role        string // "user", "assistant", atau "tool"
 	Text        string
+	// ImageURL membuat pesan user multimodal: penyedia yang mendukung vision
+	// (OpenAI) benar-benar melihat foto, bukan hanya metadata warnanya.
+	ImageURL    string
 	ToolCalls   []ToolCall
 	ToolResults []ToolResult
 	// Raw menyimpan konten asli penyedia (misalnya thought signature Gemini)
@@ -232,4 +380,22 @@ type Tool struct {
 // Model adalah penyedia LLM yang mendukung function calling.
 type Model interface {
 	Generate(ctx context.Context, system string, history []Message, tools []Tool) (Message, error)
+}
+
+// StreamingModel adalah Model yang bisa mengirim potongan teks saat dibuat,
+// sehingga jawaban Virty tampil bertahap (SSE), bukan menunggu selesai.
+type StreamingModel interface {
+	GenerateStream(ctx context.Context, system string, history []Message, tools []Tool, onDelta func(text string)) (Message, error)
+}
+
+// StreamEvent adalah kejadian yang dikirim endpoint /virty/chat/stream.
+// Type: "tool" (tool mulai dijalankan), "delta" (potongan teks jawaban),
+// "done" (respons lengkap), "error".
+type StreamEvent struct {
+	Type     string        `json:"type"`
+	Tool     string        `json:"tool,omitempty"`
+	Text     string        `json:"text,omitempty"`
+	Response *ChatResponse `json:"response,omitempty"`
+	Code     string        `json:"code,omitempty"`
+	Message  string        `json:"message,omitempty"`
 }

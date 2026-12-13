@@ -32,7 +32,7 @@ const finalPriceSQL = `round(p.price * (1 - least(99, greatest(0, p.discount_per
 const productHitSelect = `
 SELECT p.id::text, p.store_id::text, s.name, p.name, p.category, p.price::float8, p.discount_percent::float8,
        ` + finalPriceSQL + `, coalesce(p.sizes, '{}'), coalesce(p.color_name, ''),
-       coalesce(p.dominant_color, '#FFFFFF'), p.stock
+       coalesce(p.dominant_color, '#FFFFFF'), p.photo_url, p.stock
 FROM public.products AS p
 JOIN public.stores AS s ON s.id = p.store_id AND s.is_active`
 
@@ -45,7 +45,7 @@ func scanProductHits(rows pgx.Rows) ([]ProductHit, error) {
 			category int16
 		)
 		if err := rows.Scan(&hit.ID, &hit.StoreID, &hit.StoreName, &hit.Name, &category, &hit.Price,
-			&hit.DiscountPercent, &hit.FinalPrice, &hit.Sizes, &hit.ColorName, &hit.PrimaryColor, &hit.Stock); err != nil {
+			&hit.DiscountPercent, &hit.FinalPrice, &hit.Sizes, &hit.ColorName, &hit.PrimaryColor, &hit.ImageURL, &hit.Stock); err != nil {
 			return nil, fmt.Errorf("scan product: %w", err)
 		}
 		hit.Category = categoryID(category)
@@ -172,6 +172,9 @@ func (p *Postgres) SearchStores(ctx context.Context, filter StoreFilter) ([]Stor
 	if filter.Query != "" {
 		placeholder := next(likePattern(filter.Query))
 		where = append(where, "(s.name ILIKE "+placeholder+" OR s.address ILIKE "+placeholder+")")
+	}
+	if filter.Region != "" {
+		where = append(where, "s.address ILIKE "+next(likePattern(filter.Region)))
 	}
 	if filter.MinRating != nil {
 		where = append(where, "s.rating_avg >= "+next(*filter.MinRating))
