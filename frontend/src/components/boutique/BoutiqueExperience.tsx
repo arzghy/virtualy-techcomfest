@@ -7,14 +7,17 @@ import {
   Armchair,
   ArrowLeft,
   DoorOpen,
+  Keyboard,
   MapPin,
   Minus,
+  MonitorSmartphone,
   Navigation,
   Palette,
   Plus,
   RefreshCw,
   ScanLine,
   ShoppingBasket,
+  Smartphone,
   Trash2,
   X,
 } from "lucide-react";
@@ -58,6 +61,7 @@ import { consumeQueuedVirtyAction, runVirtyAction, useVirtyActions, type VirtyCo
 import { ProductStudio } from "./ProductStudio";
 import { StoreDesigner } from "./StoreDesigner";
 import { TouchJoystick } from "./TouchJoystick";
+import { useExternalInput } from "@/hooks/use-external-input";
 
 const MAX_UNITS_PER_LINE = 20;
 
@@ -116,6 +120,7 @@ export function BoutiqueExperience({
   openStudioOnReady = false,
 }: BoutiqueExperienceProps = {}) {
   const router = useRouter();
+  const { hasExternalInput, mode: inputMode, setMode: setInputMode } = useExternalInput();
   const storeId = store?.id;
   const canEdit = !store || store.isOwner;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -138,6 +143,7 @@ export function BoutiqueExperience({
   const [cashierNearby, setCashierNearby] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [pickSize, setPickSize] = useState<string | null>(null);
+  const [portraitBlocked, setPortraitBlocked] = useState(false);
   const storeName = store?.name ?? "Butik Danau";
   const remoteTheme = store?.theme ?? null;
   const [savedTheme, setSavedTheme] = useState<StoreTheme>(() => resolveStoreTheme(storeId, remoteTheme));
@@ -151,6 +157,43 @@ export function BoutiqueExperience({
   useEffect(() => {
     setCartItems(loadStoredCart(storeId));
   }, [storeId]);
+
+  // Toko 3D hanya bisa dipakai dalam posisi mendatar. Deteksinya memakai ukuran
+  // elemen toko, bukan media query `orientation`/`pointer`: emulator ponsel di
+  // Chrome (extension) tidak mengubah `pointer`/`any-pointer` menjadi `coarse`,
+  // dan bila halaman berjalan di dalam iframe emulator, media query orientasi
+  // bisa mengikuti jendela luar (desktop) sehingga overlay tidak pernah muncul.
+  // Kunci orientasi OS juga tidak dipakai: `screen.orientation.lock` hanya jalan
+  // saat fullscreen (wajib gestur) dan manifest PWA berlaku untuk seluruh
+  // aplikasi. Overlay ini hanya ada di komponen toko 3D, jadi halaman lain,
+  // ruang coba, preview tertanam, dan laptop tidak terpengaruh.
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const evaluate = () => {
+      const { width, height } = viewport.getBoundingClientRect();
+      if (width < 1 || height < 1) return;
+      const isPortrait = height > width;
+      const coarsePointer = window.matchMedia("(any-pointer: coarse)").matches;
+      const touchCapable = navigator.maxTouchPoints > 0;
+      // Emulator ponsel di desktop pointer-nya tetap `fine`, jadi lebar kotak
+      // toko dipakai sebagai sinyal ketiga: kotak sempit = perilaku ponsel.
+      const phoneSized = width <= 560;
+      setPortraitBlocked(isPortrait && (coarsePointer || touchCapable || phoneSized));
+    };
+
+    evaluate();
+    const observer = new ResizeObserver(evaluate);
+    observer.observe(viewport);
+    window.addEventListener("orientationchange", evaluate);
+    window.addEventListener("resize", evaluate);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("orientationchange", evaluate);
+      window.removeEventListener("resize", evaluate);
+    };
+  }, []);
 
   useEffect(() => {
     lookLockedRef.current = lookLocked;
@@ -792,8 +835,14 @@ export function BoutiqueExperience({
   const showVirty = Boolean(store && !embedded && !cartOpen && !checkoutOpen);
   const ShellTag = embedded ? "div" : "main";
 
+  // Pilihan mode kontrol manual (Level 3): tombol di header siklus
+  // Otomatis → Sentuh → Keyboard+mouse, mengalahkan deteksi aksesori.
+  const nextInputMode = inputMode === "auto" ? "touch" : inputMode === "touch" ? "desktop" : "auto";
+  const inputModeLabel = inputMode === "auto" ? "Otomatis" : inputMode === "touch" ? "Sentuh" : "Keyboard + mouse";
+  const InputModeIcon = inputMode === "auto" ? MonitorSmartphone : inputMode === "touch" ? Smartphone : Keyboard;
+
   return (
-    <ShellTag className="boutique-shell">
+    <ShellTag className={`boutique-shell${hasExternalInput ? " boutique-shell--external-input" : ""}`}>
       <div
         ref={viewportRef}
         className="boutique-viewport"
@@ -801,6 +850,32 @@ export function BoutiqueExperience({
         role="application"
         aria-label="Butik Virtualy 3D dengan sudut pandang orang pertama. Mode FPS aktif secara default: gerakkan mouse untuk menoleh, W A S D untuk berjalan, klik produk untuk membuka detail, dan Esc untuk melepas kursor. Di layar sentuh, geser layar untuk menoleh dan pakai joystick kiri bawah untuk berjalan."
       />
+
+      {!embedded && portraitBlocked ? (
+        <div className="boutique-landscape-guard" role="alert">
+          <div className="boutique-landscape-guard__body">
+            <span className="boutique-landscape-guard__icon" aria-hidden="true">
+              <RefreshCw className="boutique-landscape-guard__arc" />
+              <Smartphone className="boutique-landscape-guard__phone" />
+            </span>
+            <p className="boutique-landscape-guard__title">
+              <span>Putar</span>
+              <span>perangkatmu</span>
+            </p>
+          </div>
+          <Link
+            href="/dashboard"
+            onClick={() => {
+              // `storeId` bisa undefined saat toko gagal dimuat, dan overlay ini
+              // tetap tampil agar user tidak terjebak di layar kosong.
+              if (storeId) setPendingMapFocus(storeId);
+            }}
+            className="boutique-landscape-guard__back"
+          >
+            Kembali ke peta
+          </Link>
+        </div>
+      ) : null}
 
       <header className="boutique-header">
         {store ? (
@@ -906,6 +981,15 @@ export function BoutiqueExperience({
             <Plus aria-hidden="true" />
           </button>
           ) : null}
+          <button
+            className="action-button"
+            type="button"
+            onClick={() => setInputMode(nextInputMode)}
+            aria-label={`Mode kontrol: ${inputModeLabel}. Ketuk untuk mengganti.`}
+            data-tooltip={`Mode kontrol: ${inputModeLabel}`}
+          >
+            <InputModeIcon aria-hidden="true" />
+          </button>
           <ThemeToggle />
         </div>
       </header>

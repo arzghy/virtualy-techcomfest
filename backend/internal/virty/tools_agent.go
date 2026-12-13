@@ -91,10 +91,10 @@ func AgentTools() []Tool {
 		},
 		{
 			Name:        "visit_store",
-			Description: "Buka toko 3D (pindah halaman ke butik). Pakai bila pengguna ingin mengunjungi/masuk ke sebuah toko.",
+			Description: "Buka toko 3D (pindah halaman ke butik). Tanpa store_id dan store_name, tool ini membuka toko milik pengguna sendiri — itulah yang dipakai untuk \"buka toko saya\". Jangan tanya nama toko bila pengguna menyebut tokonya sendiri.",
 			Parameters: object(map[string]any{
-				"store_id":   strParam("UUID toko."),
-				"store_name": strParam("Nama toko bila UUID tidak diketahui."),
+				"store_id":   strParam("UUID toko. Kosongkan untuk toko milik pengguna sendiri."),
+				"store_name": strParam("Nama toko lain bila UUID tidak diketahui."),
 			}),
 		},
 		{
@@ -282,7 +282,7 @@ func (e *executor) createStore(ctx context.Context, args json.RawMessage) (any, 
 		return nil, failure("MISSING_FIELDS", "Nama dan alamat toko wajib diisi. Tanyakan yang belum disebut pengguna.")
 	}
 	if len(e.owned) >= 1 {
-		return nil, failure("STORE_LIMIT", "Setiap pengguna hanya boleh memiliki 1 toko. Pengguna sudah punya toko; tawarkan mengubahnya lewat update_store, bukan membuat lagi.")
+		return nil, failure("STORE_LIMIT", "Pengguna sudah punya toko \""+e.owned[0].Name+"\" dan batasnya 1 toko per pengguna. Jangan membuat toko baru: untuk \"buka toko\" panggil visit_store tanpa argumen, untuk mengubah profil pakai update_store.")
 	}
 	lat, lng := in.Latitude, in.Longitude
 	if lat == nil || lng == nil {
@@ -624,6 +624,15 @@ func (e *executor) visitStore(ctx context.Context, args json.RawMessage) (any, e
 	}
 	if err := decodeArgs(args, &in); err != nil {
 		return nil, err
+	}
+	// "Buka toko saya" / "masuk ke tokoku" tidak menyebut nama toko. Kalau
+	// pengguna punya toko, buka tokonya sendiri alih-alih memaksa model
+	// menanyakan nama toko lebih dulu.
+	if strings.TrimSpace(in.StoreID) == "" && strings.TrimSpace(in.StoreName) == "" {
+		if len(e.owned) == 0 {
+			return nil, failure("NO_STORE", "Pengguna tidak punya toko aktif. \"Toko saya\" bisa merujuk ke toko yang pernah dinonaktifkan: tawarkan restore_store untuk mengaktifkannya lagi, atau create_store bila pengguna ingin mulai berjualan.")
+		}
+		in.StoreID = e.owned[0].ID
 	}
 	store, err := e.resolveStore(ctx, in.StoreID, in.StoreName)
 	if err != nil {
