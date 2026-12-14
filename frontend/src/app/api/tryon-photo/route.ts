@@ -15,6 +15,20 @@ interface GarmentInput {
 interface TryOnPhotoRequest {
   personImage?: unknown;
   garments?: unknown;
+  /** "portrait" untuk foto seluruh badan (mode foto), selain itu lanskap (mode kamera). */
+  orientation?: unknown;
+}
+
+/** Foto produk hanya diunduh dari storage milik aplikasi (Supabase atau Cloudinary). */
+function isTrustedImageHost(url: URL): boolean {
+  if (url.protocol !== "https:") return false;
+  if (url.hostname === "res.cloudinary.com") return true;
+  try {
+    const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    return Boolean(supabase) && url.hostname === new URL(supabase as string).hostname;
+  } catch {
+    return false;
+  }
 }
 
 function isDataImage(value: string): boolean {
@@ -31,8 +45,9 @@ async function sourceToBlob(source: string, label: string): Promise<Blob> {
     }
     return new Blob([new Uint8Array(buffer)], { type: mime });
   }
-  if (/^https?:\/\//i.test(source)) {
-    const res = await fetch(source, { signal: AbortSignal.timeout(20_000) });
+  if (/^https:\/\//i.test(source)) {
+    if (!isTrustedImageHost(new URL(source))) throw new Error(`Gambar ${label} harus dari storage Virtualy.`);
+    const res = await fetch(source, { redirect: "error", signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`Gambar ${label} tidak dapat diunduh (${res.status}).`);
     const type = res.headers.get("content-type") ?? "";
     if (!/^image\/(png|jpeg|webp)/i.test(type)) {
@@ -114,7 +129,7 @@ export async function POST(request: Request) {
     // gpt-image-1 shut down 23 Okt 2026; Sunburst = pengganti resmi untuk edit presisi.
     form.append("model", "gpt-image-2.5-sunburst");
     form.append("prompt", prompt);
-    form.append("size", "1536x1024");
+    form.append("size", body.orientation === "portrait" ? "1024x1536" : "1536x1024");
     form.append("quality", "medium");
     // Keluarga gpt-image-2.x otomatis memproses input di high fidelity —
     // parameter input_fidelity tidak dipakai lagi.

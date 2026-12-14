@@ -23,9 +23,11 @@ import { loadStoredCart, saveStoredCart } from "@/store3d/storage";
 import { isRemoteStore, loadProducts } from "@/store3d/product-repository";
 import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { SLOT_LABEL, TRY_ON_SLOTS, slotForCategory, type TryOnSlot } from "@/fitting/TryOnEngine";
+import { PhotoFittingRoom } from "./PhotoFittingRoom";
 
 type CameraStatus = "idle" | "requesting" | "active" | "error";
 type Facing = "user" | "environment";
+type FittingMode = "photo" | "camera";
 type WornState = Record<TryOnSlot, string | null>;
 
 const EMPTY_WORN: WornState = { top: null, bottom: null, shoes: null };
@@ -72,6 +74,25 @@ export function TryOnExperience({
   const [visit, setVisit] = useState({ name: storeName, href: "/simulation" });
   // Keranjang disimpan per ID toko; ID diturunkan dari slug agar URL tetap bersih.
   const [cartScope, setCartScope] = useState<string | undefined>(storeId);
+  const [mode, setMode] = useState<FittingMode>("photo");
+  const [storeProducts, setStoreProducts] = useState<BoutiqueProduct[] | null>(null);
+  const [productError, setProductError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setStoreProducts(null);
+    setProductError(null);
+    loadProducts(cartScope)
+      .then((items) => {
+        if (active) setStoreProducts(items);
+      })
+      .catch((reason: unknown) => {
+        if (active) setProductError(reason instanceof Error ? reason.message : "Produk toko belum bisa dimuat.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [cartScope]);
 
   useEffect(() => {
     let active = true;
@@ -139,6 +160,7 @@ export function TryOnExperience({
     const product = cartItems.find((item) => item.id === wear);
     if (!product) return;
     wearApplied.current = true;
+    setMode("camera");
     setWorn((current) => ({ ...current, [slotForCategory(product.category)]: product.id }));
   }, [cartItems]);
 
@@ -204,6 +226,7 @@ export function TryOnExperience({
       return true;
     }
     if (action.type === "TRY_ON") {
+      setMode("camera");
       if (!action.productId) return true; // sudah di ruang coba
       const productId = action.productId;
       const wear = (items: BoutiqueProduct[]) => {
@@ -318,6 +341,7 @@ export function TryOnExperience({
       return true;
     }
     if (action.type === "CAMERA") {
+      setMode("camera");
       if (action.cameraOp === "off") stopCamera();
       else if (action.cameraOp === "flip") flipCamera();
       else void startCamera(facing);
@@ -505,6 +529,27 @@ export function TryOnExperience({
     link.click();
   }, [storeName, capturePersonFrame]);
 
+  const addOutfitToCart = useCallback(
+    (items: BoutiqueProduct[]): string | null => {
+      for (const item of items) {
+        const inCart = cartItems.filter((entry) => entry.id === item.id).length;
+        if (inCart >= item.stock) return `Stok ${item.name} sudah habis di keranjang.`;
+      }
+      const nextCart = [...cartItems, ...items];
+      const saved = saveStoredCart(nextCart, cartScope);
+      if (!saved.ok) return saved.message;
+      setCartItems(nextCart);
+      return null;
+    },
+    [cartItems, cartScope],
+  );
+
+  const switchMode = (next: FittingMode) => {
+    if (next === mode) return;
+    if (next === "photo") stopCamera();
+    setMode(next);
+  };
+
   const wornProducts = TRY_ON_SLOTS.flatMap((slot) => {
     const product = cartGroups.find(({ product: item }) => item.id === worn[slot])?.product;
     return product ? [{ slot, product }] : [];
@@ -522,10 +567,40 @@ export function TryOnExperience({
             <h1>Ruang coba</h1>
           </div>
         </div>
-        <ThemeToggle />
+        <div className="tryon-header__actions">
+          <div className="tryon-mode" role="tablist" aria-label="Cara mencoba pakaian">
+            {(["photo", "camera"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="tab"
+                aria-selected={mode === option}
+                className={mode === option ? "is-active" : ""}
+                onClick={() => switchMode(option)}
+              >
+                {option === "photo" ? "Foto" : "Kamera"}
+              </button>
+            ))}
+          </div>
+          <span className="tryon-header__cart" aria-label={`${cartItems.length} barang di keranjang`}>
+            <ShoppingBasket aria-hidden="true" />
+            {cartItems.length}
+          </span>
+          <ThemeToggle />
+        </div>
       </header>
 
-      <div className="tryon-layout">
+      {mode === "photo" ? (
+        <PhotoFittingRoom
+          products={storeProducts}
+          productError={productError}
+          configured={hdConfigured}
+          storeName={visit.name}
+          onAddToCart={addOutfitToCart}
+        />
+      ) : null}
+
+      <div className="tryon-layout" hidden={mode !== "camera"}>
         <aside className="tryon-cart" aria-label="Daftar produk di keranjang">
           <div className="tryon-cart__header">
             <div>
