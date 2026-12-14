@@ -5,6 +5,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { Check, Copy, Download, MapPin, Navigation, Printer, RefreshCw, Star } from "lucide-react";
 import { setPendingMapFocus } from "@/dashboard/stores";
+import { ApiError } from "@/lib/api-client";
 import { formatRupiah } from "@/store3d/catalog";
 import {
   ORDER_STATUS_LABEL,
@@ -22,6 +23,9 @@ const POLL_INTERVAL_MS = 5000;
 const POLL_LIMIT = 24; // sekitar dua menit setelah halaman dibuka
 
 function errorMessage(reason: unknown): string {
+  if (reason instanceof ApiError && reason.status === 404) {
+    return "Pesanan ini tidak ditemukan di akun Anda. Periksa kodenya atau buka daftar pesanan.";
+  }
   return reason instanceof Error ? reason.message : String(reason);
 }
 
