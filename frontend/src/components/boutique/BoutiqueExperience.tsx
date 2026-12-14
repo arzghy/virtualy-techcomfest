@@ -60,6 +60,7 @@ import { VirtyWidget } from "@/components/virty/VirtyWidget";
 import { consumeQueuedVirtyAction, runVirtyAction, useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { ProductStudio } from "./ProductStudio";
 import { StoreDesigner } from "./StoreDesigner";
+import { StoreSwitcher } from "./StoreSwitcher";
 import { TouchJoystick } from "./TouchJoystick";
 import { useExternalInput } from "@/hooks/use-external-input";
 
@@ -897,10 +898,7 @@ export function BoutiqueExperience({
               <ArrowLeft aria-hidden="true" />
               <span className="action-button__label">Peta</span>
             </Link>
-            <span className="boutique-storefront">
-              <strong>{store.name}</strong>
-              <small>{store.ratingLabel}</small>
-            </span>
+            <StoreSwitcher storeId={store.id} storeName={store.name} ratingLabel={store.ratingLabel} />
           </div>
         ) : (
           <div className="boutique-brand">

@@ -18,6 +18,8 @@ export function StoreVisit({ slug, manage, design = false }: { slug: string; man
 
   useEffect(() => {
     let active = true;
+    // Pindah toko lewat pemilih toko: lepas butik lama dulu agar scene 3D dibuat ulang bersih.
+    setState({ status: "loading" });
     const resolveUser = async (): Promise<string | null> => {
       if (!hasSupabaseConfig()) return null;
       try {
@@ -67,6 +69,7 @@ export function StoreVisit({ slug, manage, design = false }: { slug: string; man
   return (
     <>
       <BoutiqueExperience
+        key={store.id}
         store={{ id: store.id, name: store.name, ratingLabel: formatRating(store), isOwner, theme: store.theme ?? null }}
         openStudioOnReady={manage && isOwner}
         openDesignerOnReady={design && isOwner}
