@@ -16,7 +16,7 @@ import {
   verifyVoucher,
   type Order,
 } from "@/payment/orders";
-import { Notice } from "./PaymentShell";
+import { Notice, StatusText, actionClass, primaryActionClass } from "./PaymentShell";
 
 interface DetectedBarcode {
   rawValue: string;
@@ -172,7 +172,7 @@ export function VoucherDesk() {
   };
 
   if (!enabled) return <Notice>Pembayaran online belum diaktifkan di server ini, jadi belum ada voucher untuk ditukar.</Notice>;
-  if (!stores) return error ? <Notice tone="danger">{error}</Notice> : <Notice>Memuat toko Anda…</Notice>;
+  if (!stores) return error ? <Notice tone="danger">{error}</Notice> : <Notice>Memuat toko Anda</Notice>;
   if (stores.length === 0) return <Notice>Anda belum memiliki toko. Buat toko dari peta terlebih dahulu.</Notice>;
 
   const ready = orders.filter((order) => order.voucher?.status === "active").length;
@@ -191,7 +191,7 @@ export function VoucherDesk() {
               setStoreId(event.target.value);
               setChecked(null);
             }}
-            className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5"
+            className="mt-1 min-h-10 w-full rounded-lg border border-line bg-surface px-3 focus-visible:outline-2 focus-visible:outline-primary"
           >
             {stores.map((store) => (
               <option key={store.id} value={store.id}>
@@ -210,27 +210,28 @@ export function VoucherDesk() {
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-line bg-surface px-4 py-3">
             <dt className="text-xs text-muted">{label}</dt>
-            <dd className="mt-1 font-semibold tabular-nums">{value}</dd>
+            <dd className="mt-1 text-lg font-medium tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
 
       <section className="rounded-xl border border-line bg-surface p-6">
-        <h2 className="text-sm font-semibold">Cek voucher pembeli</h2>
+        <h2 className="font-medium">Cek voucher pembeli</h2>
+        <p className="mt-1 text-sm text-muted">Ketik kode dari layar pembeli atau pindai QR-nya</p>
         <form onSubmit={submit} className="mt-3 flex flex-wrap gap-2">
           <input
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="VRT-XXXX-XXXX"
+            placeholder="Kode voucher"
             autoComplete="off"
             spellCheck={false}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 py-2.5 font-mono uppercase tracking-wider"
+            className="min-h-10 min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 font-mono uppercase tracking-wider placeholder:font-sans placeholder:normal-case placeholder:tracking-normal focus-visible:outline-2 focus-visible:outline-primary"
             aria-label="Kode voucher"
           />
           <button
             type="submit"
             disabled={busy || !input.trim()}
-            className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            className={primaryActionClass}
           >
             Cek voucher
           </button>
@@ -238,9 +239,13 @@ export function VoucherDesk() {
             <button
               type="button"
               onClick={() => (scanning ? stopScan() : void startScan())}
-              className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-sm transition-colors hover:border-primary"
+              className={actionClass}
             >
-              {scanning ? <CameraOff className="size-4" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
+              {scanning ? (
+                <CameraOff className="size-4" strokeWidth={1.6} aria-hidden="true" />
+              ) : (
+                <Camera className="size-4" strokeWidth={1.6} aria-hidden="true" />
+              )}
               {scanning ? "Berhenti" : "Pindai QR"}
             </button>
           ) : null}
@@ -286,11 +291,17 @@ export function VoucherDesk() {
                 {checkedOrder.buyer_note ? <p className="mt-1 text-muted">Catatan: {checkedOrder.buyer_note}</p> : null}
               </div>
             ) : null}
-            <p className="text-sm text-muted">
-              {ORDER_STATUS_LABEL[checkedOrder.status]}
-              {checkedOrder.voucher ? ` · ${VOUCHER_STATUS_LABEL[checkedOrder.voucher.status]}` : ""}
-              {checkedOrder.voucher?.redeemed_at ? ` (${formatDateTime(checkedOrder.voucher.redeemed_at)})` : ""}
-            </p>
+            <div className="flex flex-wrap gap-x-5 gap-y-1">
+              <StatusText tone={checkedOrder.status === "paid" ? "good" : checkedOrder.status === "pending" ? "wait" : "muted"}>
+                {ORDER_STATUS_LABEL[checkedOrder.status]}
+              </StatusText>
+              {checkedOrder.voucher ? (
+                <StatusText tone={checkedOrder.voucher.status === "active" ? "good" : "muted"}>
+                  {VOUCHER_STATUS_LABEL[checkedOrder.voucher.status]}
+                  {checkedOrder.voucher.redeemed_at ? ` · ${formatDateTime(checkedOrder.voucher.redeemed_at)}` : ""}
+                </StatusText>
+              ) : null}
+            </div>
             <ul className="divide-y divide-line border-y border-line text-sm">
               {checkedOrder.items.map((item) => (
                 <li key={`${item.product_id}-${item.selected_size}-${item.selected_color}`} className="flex justify-between gap-4 py-2">
@@ -298,7 +309,7 @@ export function VoucherDesk() {
                     <span className="font-medium">{item.product_name}</span>
                     <span className="text-muted"> · {[item.selected_color, item.selected_size].filter(Boolean).join(" · ") || "—"}</span>
                   </span>
-                  <span className="shrink-0 font-semibold tabular-nums">×{item.quantity}</span>
+                  <span className="shrink-0 font-medium tabular-nums">×{item.quantity}</span>
                 </li>
               ))}
             </ul>
@@ -307,9 +318,9 @@ export function VoucherDesk() {
                 type="button"
                 onClick={() => void confirmRedeem()}
                 disabled={busy}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                className={`${primaryActionClass} w-full justify-center`}
               >
-                <PackageCheck className="size-4" aria-hidden="true" />
+                <PackageCheck className="size-4" strokeWidth={1.6} aria-hidden="true" />
                 Konfirmasi serah terima barang
               </button>
             ) : null}
@@ -318,7 +329,7 @@ export function VoucherDesk() {
       </section>
 
       <section className="rounded-xl border border-line bg-surface">
-        <h2 className="px-6 pt-5 text-sm font-semibold">Riwayat pesanan toko</h2>
+        <h2 className="px-6 pt-5 text-sm font-medium text-muted">Riwayat pesanan toko</h2>
         {orders.length === 0 ? (
           <p className="px-6 pb-5 pt-2 text-sm text-muted">Belum ada pesanan masuk.</p>
         ) : (
@@ -333,9 +344,15 @@ export function VoucherDesk() {
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="tabular-nums">{formatRupiah(order.total)}</p>
-                  <p className="text-xs text-muted">
-                    {order.voucher ? VOUCHER_STATUS_LABEL[order.voucher.status] : ORDER_STATUS_LABEL[order.status]}
-                  </p>
+                  <StatusText
+                    tone={
+                      order.voucher?.status === "active" ? "good" : !order.voucher && order.status === "pending" ? "wait" : "muted"
+                    }
+                  >
+                    <span className="text-xs">
+                      {order.voucher ? VOUCHER_STATUS_LABEL[order.voucher.status] : ORDER_STATUS_LABEL[order.status]}
+                    </span>
+                  </StatusText>
                 </div>
               </li>
             ))}

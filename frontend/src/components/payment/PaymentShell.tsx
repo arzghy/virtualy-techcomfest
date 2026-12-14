@@ -40,6 +40,27 @@ export function PaymentShell({
   );
 }
 
+/** Tombol sekunder yang sama dengan halaman profil. */
+export const actionClass =
+  "inline-flex min-h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm transition-colors hover:border-primary/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50";
+
+/** Tombol utama: satu per layar. */
+export const primaryActionClass =
+  "inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
+
+export type StatusTone = "good" | "wait" | "muted";
+
+/** Status pesanan/voucher sebagai teks dengan titik warna, bukan badge penuh. */
+export function StatusText({ tone, children }: { tone: StatusTone; children: ReactNode }) {
+  const dot = tone === "good" ? "bg-emerald-500" : tone === "wait" ? "bg-primary" : "bg-muted";
+  return (
+    <span className={`inline-flex items-center gap-2 text-sm ${tone === "muted" ? "text-muted" : "text-ink"}`}>
+      <span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+
 export function Notice({ tone = "muted", children }: { tone?: "muted" | "danger" | "success"; children: ReactNode }) {
   const toneClass =
     tone === "danger"
