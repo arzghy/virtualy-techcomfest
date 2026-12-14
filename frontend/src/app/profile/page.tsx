@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { SalesAnalytics } from "@/components/dashboard/SalesAnalytics";
+import { ProfileOverview } from "@/components/profile/ProfileOverview";
 import { VirtyPageWidget } from "@/components/virty/VirtyPageWidget";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,6 +12,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Profil",
 };
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
 
 export default async function ProfilePage() {
   const supabase = await createClient();
@@ -23,16 +27,13 @@ export default async function ProfilePage() {
   if (error || !user) redirect("/login?error=session");
 
   const metadata = user.user_metadata as Record<string, unknown>;
-  const name =
-    typeof metadata.full_name === "string"
-      ? metadata.full_name
-      : typeof metadata.name === "string"
-        ? metadata.name
-        : "Pengguna Virtualy";
+  const name = text(metadata.full_name) ?? text(metadata.name) ?? "Pengguna Virtualy";
+  // Foto Google (avatar_url/picture), hanya bila https.
+  const avatar = text(metadata.avatar_url) ?? text(metadata.picture);
 
   return (
     <main className="min-h-dvh bg-canvas px-5 py-10 text-ink">
-      <div className="mx-auto w-full max-w-5xl space-y-8">
+      <div className="mx-auto w-full max-w-5xl space-y-10">
         <div className="flex items-center justify-between gap-4">
           <Logo wordmark className="text-xl" />
           <Link
@@ -44,21 +45,15 @@ export default async function ProfilePage() {
           </Link>
         </div>
 
-        <section className="max-w-xl rounded-xl border border-line bg-surface p-6">
-          <h1 className="text-lg font-semibold">Profil</h1>
-          <dl className="mt-4 space-y-3 text-sm">
-            <div className="flex items-baseline justify-between gap-6 border-b border-line pb-3">
-              <dt className="text-muted">Nama</dt>
-              <dd className="truncate font-medium">{name}</dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-6">
-              <dt className="text-muted">Email</dt>
-              <dd className="truncate font-medium">{user.email ?? "Email tidak tersedia"}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <SalesAnalytics userId={user.id} />
+        <ProfileOverview
+          user={{
+            id: user.id,
+            name,
+            email: user.email ?? null,
+            avatarUrl: avatar?.startsWith("https://") ? avatar : null,
+            createdAt: user.created_at ?? null,
+          }}
+        />
       </div>
       <VirtyPageWidget view="profile" />
     </main>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { loadSalesReport, type AnalyticsRange, type DailySales, type SalesReport } from "@/dashboard/analytics";
-import { isStoreApiEnabled, loadStores, type StoreRecord } from "@/dashboard/stores";
+import type { StoreRecord } from "@/dashboard/stores";
 import { GARMENT_CATEGORIES, formatRupiah } from "@/store3d/catalog";
 
 const RANGES: readonly AnalyticsRange[] = [7, 30, 90];
@@ -162,35 +162,19 @@ function Stat({ label, value, delta }: { label: string; value: string; delta: { 
 }
 
 /**
- * Analitik penjualan toko milik pengguna. Tidak merender apa pun bila pengguna
- * belum punya toko atau API toko belum aktif.
+ * Analitik penjualan untuk toko-toko milik pengguna (sudah difilter pemanggil).
+ * Tidak merender apa pun bila daftar kosong.
  */
-export function SalesAnalytics({ userId }: { userId: string }) {
-  const apiEnabled = isStoreApiEnabled();
-  const [stores, setStores] = useState<StoreRecord[] | null>(null);
-  const [storeId, setStoreId] = useState<string | null>(null);
+export function SalesAnalytics({ stores }: { stores: readonly StoreRecord[] }) {
+  const [storeId, setStoreId] = useState<string | null>(stores[0]?.id ?? null);
   const [range, setRange] = useState<AnalyticsRange>(30);
   const [report, setReport] = useState<SalesReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!apiEnabled) return;
-    let active = true;
-    loadStores()
-      .then((all) => {
-        if (!active) return;
-        const owned = all.filter((store) => store.owner_id === userId);
-        setStores(owned);
-        setStoreId((current) => current ?? owned[0]?.id ?? null);
-      })
-      .catch(() => {
-        if (active) setStores([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [apiEnabled, userId]);
+    setStoreId((current) => (current && stores.some((store) => store.id === current) ? current : stores[0]?.id ?? null));
+  }, [stores]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -212,9 +196,9 @@ export function SalesAnalytics({ userId }: { userId: string }) {
     };
   }, [storeId, range]);
 
-  const store = useMemo(() => stores?.find((item) => item.id === storeId) ?? null, [stores, storeId]);
+  const store = useMemo(() => stores.find((item) => item.id === storeId) ?? null, [stores, storeId]);
 
-  if (!apiEnabled || !stores || stores.length === 0 || !store) return null;
+  if (!store) return null;
 
   return (
     <SalesAnalyticsView
