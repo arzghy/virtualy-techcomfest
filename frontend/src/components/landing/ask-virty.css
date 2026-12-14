@@ -1,0 +1,186 @@
+/* Panel percakapan Tanya Virty dan token tema kaca terang/gelap Virtualy. */
+@import "./ask-virty-launcher.css";
+
+.ask-virty {
+  --virty-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --virty-bg: rgba(255, 255, 255, 0.94);
+  --virty-card: #f4f8fb;
+  --virty-ink: #1d3557;
+  --virty-muted: #51657e;
+  --virty-border: rgba(29, 53, 87, 0.12);
+  --virty-accent: #4169e1;
+  --virty-sky: #8fcdf3;
+  --virty-shadow: 0 18px 44px -12px rgba(29, 53, 87, 0.2), 0 4px 14px rgba(29, 53, 87, 0.08);
+  position: fixed;
+  z-index: 48;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  gap: 0.65rem;
+  color: var(--virty-ink);
+  font-family: var(--font-poppins), sans-serif;
+}
+
+:root[data-theme="dark"] .ask-virty {
+  --virty-bg: rgba(20, 23, 31, 0.92);
+  --virty-card: #1b202b;
+  --virty-ink: #f4f8fb;
+  --virty-muted: #a6b7ca;
+  --virty-border: rgba(255, 255, 255, 0.14);
+  --virty-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.32);
+}
+
+.ask-virty-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0.85rem;
+  padding: 1rem;
+  width: min(23rem, calc(100vw - 2rem));
+  height: min(27rem, calc(100dvh - 7.5rem));
+  border: 1px solid var(--virty-border);
+  border-radius: 1.25rem;
+  background: var(--virty-bg);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: var(--virty-shadow);
+}
+
+.ask-virty-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--virty-border);
+  padding-bottom: 0.75rem;
+}
+
+.ask-virty-avatar-ring {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--virty-border);
+  background: color-mix(in srgb, var(--virty-sky) 22%, transparent);
+}
+
+.ask-virty-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  margin-top: 0.1rem;
+  color: var(--virty-muted);
+  font-size: 0.72rem;
+}
+
+.ask-virty-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--virty-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--virty-sky) 45%, transparent);
+}
+
+.ask-virty-close,
+.ask-virty-dismiss {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border-radius: 999px;
+  color: var(--virty-muted);
+  transition: background-color 160ms var(--virty-ease), color 160ms var(--virty-ease), transform 140ms var(--virty-ease);
+}
+
+.ask-virty-log {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-right: 0.15rem;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.ask-virty-answer {
+  width: fit-content;
+  max-width: 88%;
+  border: 1px solid var(--virty-border);
+  border-radius: 1rem 1rem 1rem 0.35rem;
+  padding: 0.55rem 0.85rem;
+  background: var(--virty-card);
+  color: var(--virty-ink);
+}
+
+.ask-virty-question {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0.35rem 0 0.25rem auto;
+  border-radius: 1rem 1rem 0.35rem 1rem;
+  padding: 0.55rem 0.85rem;
+  background: var(--virty-accent);
+  color: #ffffff;
+}
+
+.ask-virty-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+.ask-virty-choices button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--virty-border);
+  border-radius: 999px;
+  padding: 0.48rem 0.82rem;
+  background: var(--virty-bg);
+  color: var(--virty-ink);
+  font-size: 0.78rem;
+  font-weight: 500;
+  transition: border-color 160ms var(--virty-ease), background-color 160ms var(--virty-ease), transform 140ms var(--virty-ease);
+}
+
+.ask-virty-form {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--virty-border);
+  border-radius: 999px;
+  padding: 0.25rem 0.25rem 0.25rem 0.9rem;
+  background: var(--virty-card);
+}
+
+.ask-virty-input {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  color: var(--virty-ink);
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.ask-virty-input::placeholder {
+  color: var(--virty-muted);
+}
+
+.ask-virty-send {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--virty-accent);
+  color: #ffffff;
+  transition: transform 140ms var(--virty-ease), opacity 160ms var(--virty-ease), background-color 160ms var(--virty-ease);
+}
+
+.ask-virty-send:disabled {
+  opacity: 0.42;
+}

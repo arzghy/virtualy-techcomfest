@@ -1,38 +1,24 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleAlert, Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CircleAlert, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
+import { mapAuthError } from "@/lib/auth-errors";
+import { resolvePostAuthPath } from "@/lib/auth-redirect";
 import { createClient } from "@/lib/supabase/client";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 
-function GoogleMark() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-[18px] shrink-0" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M21.6 12.23c0-.71-.06-1.4-.18-2.07H12v3.92h5.38a4.6 4.6 0 0 1-2 3.02v2.54h3.24c1.9-1.75 2.98-4.32 2.98-7.41Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 22c2.7 0 4.97-.9 6.63-2.42l-3.24-2.52c-.9.6-2.05.96-3.39.96-2.61 0-4.82-1.76-5.61-4.13H3.04v2.6A10 10 0 0 0 12 22Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M6.39 13.89A6.02 6.02 0 0 1 6.07 12c0-.66.11-1.3.32-1.89v-2.6H3.04A10 10 0 0 0 2 12c0 1.61.39 3.14 1.04 4.49l3.35-2.6Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 5.98c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.96 2.99 14.7 2 12 2a10 10 0 0 0-8.96 5.51l3.35 2.6C7.18 7.74 9.39 5.98 12 5.98Z"
-      />
-    </svg>
-  );
-}
-
-export function LoginForm({ initialError }: { initialError?: string }) {
+export function LoginForm({
+  initialError,
+  nextPath,
+}: {
+  initialError?: string;
+  nextPath?: string | null;
+}) {
   const router = useRouter();
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,12 +26,18 @@ export function LoginForm({ initialError }: { initialError?: string }) {
   const [error, setError] = useState(initialError);
 
   const busy = isSubmitting || isGoogleLoading;
+  const nextQuery = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
 
   async function handleCredentialLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const identifier = username.trim();
-    if (!identifier || !password) {
-      setError("Isi username atau email serta password terlebih dahulu.");
+    const cleanedEmail = email.trim();
+
+    if (!cleanedEmail || !password) {
+      setError("Isi alamat email dan password terlebih dahulu.");
+      return;
+    }
+    if (!cleanedEmail.includes("@")) {
+      setError("Masukkan alamat email yang valid (contoh: nama@email.com).");
       return;
     }
     if (!hasSupabaseConfig()) {
@@ -58,28 +50,25 @@ export function LoginForm({ initialError }: { initialError?: string }) {
 
     try {
       const supabase = createClient();
-      const loginEmail = identifier.includes("@") ? identifier : `${identifier}@virtualy.id`;
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: cleanedEmail,
         password,
       });
 
-      if (authError) {
-        if (!identifier.includes("@")) {
-          throw new Error(
-            "Username tersebut belum tertaut ke akun email. Masukkan email terdaftar atau masuk dengan Google.",
-          );
-        }
-        throw authError;
-      }
+      if (authError) throw authError;
 
-      router.replace("/dashboard");
+      const target = data.user
+        ? await resolvePostAuthPath(supabase, data.user.id, nextPath)
+        : nextPath ?? "/?entered=1";
+
+      router.replace(target);
       router.refresh();
     } catch (caughtError) {
       setError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Username atau password belum cocok. Periksa kembali lalu coba lagi.",
+        mapAuthError(
+          caughtError,
+          "Email atau password belum cocok. Periksa kembali lalu coba lagi.",
+        ),
       );
       setIsSubmitting(false);
     }
@@ -96,19 +85,21 @@ export function LoginForm({ initialError }: { initialError?: string }) {
 
     try {
       const supabase = createClient();
+      const callbackUrl = `${window.location.origin}/auth/callback${nextQuery}`;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: callbackUrl,
         },
       });
 
       if (oauthError) throw oauthError;
     } catch (caughtError) {
       setError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Google tidak dapat dihubungkan. Periksa koneksi lalu coba lagi.",
+        mapAuthError(
+          caughtError,
+          "Google tidak dapat dihubungkan. Periksa koneksi lalu coba lagi.",
+        ),
       );
       setIsGoogleLoading(false);
     }
@@ -119,29 +110,44 @@ export function LoginForm({ initialError }: { initialError?: string }) {
       {error ? (
         <div
           role="alert"
-          className="mb-6 flex items-start gap-3 rounded-lg border border-danger bg-canvas-soft px-4 py-3 text-sm leading-6 text-danger"
+          className="auth-alert mb-5 flex items-start gap-3 rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm leading-6 text-danger shadow-sm"
         >
-          <CircleAlert className="mt-1 size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-          <p>{error}</p>
+          <CircleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          <p className="min-w-0 break-words [overflow-wrap:anywhere]">{error}</p>
         </div>
       ) : null}
 
-      <form onSubmit={handleCredentialLogin} className="space-y-5" noValidate>
+      <GoogleAuthButton
+        label="Lanjutkan dengan Google"
+        isLoading={isGoogleLoading}
+        disabled={busy}
+        onClick={handleGoogleLogin}
+      />
+
+      <div className="my-5 flex items-center gap-3.5" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" />
+        <span className="text-xs font-medium text-muted">atau masuk dengan email</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
+
+      <form onSubmit={handleCredentialLogin} className="space-y-4" noValidate>
         <div>
-          <label htmlFor="login-username" className="block text-sm font-semibold text-ink">
-            Username
+          <label htmlFor="login-email" className="block text-sm font-semibold text-ink">
+            Email
           </label>
           <input
-            id="login-username"
-            name="username"
-            type="text"
-            autoComplete="username"
+            id="login-email"
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            maxLength={254}
             required
             disabled={busy}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="username atau email@contoh.id"
-            className="mt-2 block w-full rounded-lg border border-line bg-canvas-soft px-4 py-3 text-sm text-ink transition-colors placeholder:text-muted placeholder:opacity-75 focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-cornflower/30 disabled:opacity-60"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="nama@email.com"
+            className="mt-1.5 block min-h-[48px] w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-muted/75 focus:border-primary focus:outline-none focus:ring-2 focus:ring-cornflower/30 disabled:opacity-60"
           />
         </div>
 
@@ -149,25 +155,26 @@ export function LoginForm({ initialError }: { initialError?: string }) {
           <label htmlFor="login-password" className="block text-sm font-semibold text-ink">
             Password
           </label>
-          <div className="relative mt-2">
+          <div className="relative mt-1.5">
             <input
               id="login-password"
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
+              maxLength={128}
               required
               disabled={busy}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Masukkan password"
-              className="block w-full rounded-lg border border-line bg-canvas-soft py-3 pl-4 pr-11 text-sm text-ink transition-colors placeholder:text-muted placeholder:opacity-75 focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-cornflower/30 disabled:opacity-60"
+              className="block min-h-[48px] w-full rounded-xl border border-line bg-surface py-3 pl-4 pr-12 text-sm text-ink transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-muted/75 focus:border-primary focus:outline-none focus:ring-2 focus:ring-cornflower/30 disabled:opacity-60"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               disabled={busy}
               aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
-              className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower"
+              className="auth-pressable absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower"
             >
               {showPassword ? (
                 <EyeOff className="size-4" strokeWidth={1.8} aria-hidden="true" />
@@ -178,34 +185,30 @@ export function LoginForm({ initialError }: { initialError?: string }) {
           </div>
         </div>
 
-        <Button
+        <button
           type="submit"
-          size="lg"
-          isLoading={isSubmitting}
           disabled={busy}
-          className="w-full rounded-lg"
+          aria-busy={isSubmitting || undefined}
+          className="auth-pressable auth-pressable--lift mt-1 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(65,105,225,0.55)] hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower disabled:pointer-events-none disabled:opacity-60"
         >
-          {isSubmitting ? "Memeriksa akun" : "Masuk"}
-        </Button>
+          {isSubmitting ? (
+            <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+          ) : null}
+          <span className="auth-btn-label" data-busy={isSubmitting ? "true" : "false"}>
+            {isSubmitting ? "Memeriksa akun…" : "Masuk"}
+          </span>
+        </button>
       </form>
 
-      <div className="my-6 flex items-center gap-4" aria-hidden="true">
-        <span className="h-px flex-1 bg-line" />
-        <span className="text-xs font-medium text-muted">atau</span>
-        <span className="h-px flex-1 bg-line" />
-      </div>
-
-      <Button
-        variant="secondary"
-        size="lg"
-        isLoading={isGoogleLoading}
-        disabled={busy}
-        onClick={handleGoogleLogin}
-        className="w-full rounded-lg"
-      >
-        {!isGoogleLoading ? <GoogleMark /> : null}
-        {isGoogleLoading ? "Menghubungkan ke Google" : "Masuk dengan Google"}
-      </Button>
+      <p className="mt-6 text-center text-sm text-muted">
+        Belum punya akun?{" "}
+        <Link
+          href={`/register${nextQuery}`}
+          className="font-semibold text-primary underline-offset-4 transition-colors duration-150 hover:underline"
+        >
+          Daftar gratis
+        </Link>
+      </p>
     </div>
   );
 }

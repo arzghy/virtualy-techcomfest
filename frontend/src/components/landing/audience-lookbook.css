@@ -1,0 +1,148 @@
+/* Etalase mengikuti tata letak katalog dengan foto dan keterangan sejajar. */
+.boutique-editorial {
+  --paper: #faf8f4;
+  --ink: #1d3557;
+  --caption: #485c73;
+  --accent: #3257c6;
+  --rule: #cad6e0;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 55px,
+    rgba(65, 105, 225, 0.04) 55px 56px
+  );
+  color: var(--ink);
+  font-family: var(--font-poppins), sans-serif;
+  scroll-margin-top: 4rem;
+}
+.boutique-editorial[data-dark="true"] {
+  --accent: #8fcdf3;
+  --paper: #0b0d11;
+  --ink: #f7f5ed;
+  --caption: #c2c2bf;
+  --rule: #45484a;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 55px,
+    rgba(143, 205, 243, 0.038) 55px 56px
+  );
+}
+.boutique-page {
+  max-width: 90rem;
+  padding: 4rem 1.5rem 5rem;
+  margin-inline: auto;
+}
+.boutique-masthead {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: end;
+  gap: 2rem;
+  padding-bottom: 2rem;
+}
+.boutique-masthead h2 {
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+.boutique-intent {
+  justify-self: end;
+  max-width: 26rem;
+}
+.boutique-switch {
+  display: flex;
+  gap: 1.4rem;
+}
+.boutique-switch button {
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--caption);
+  font-size: .875rem;
+}
+.boutique-switch button[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+  border-color: currentColor;
+}
+.boutique-intent p {
+  margin-block: .9rem .6rem;
+  font-size: .93rem;
+  color: var(--caption);
+  line-height: 1.65;
+}
+.boutique-intent a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  gap: .35rem;
+  padding-block: .4rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.boutique-lookbook {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 2rem);
+}
+.boutique-lookbook img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 3px;
+  outline: 1px solid oklch(0 0 0 / .1);
+  outline-offset: -1px;
+}
+[data-dark="true"] .boutique-lookbook img {
+  outline-color: oklch(1 0 0 / .1);
+}
+.lookbook-store {
+  margin-block: 1rem .25rem;
+  color: var(--caption);
+  font-size: .78rem;
+}
+.boutique-lookbook h3 {
+  font-weight: 550;
+  font-size: clamp(1.1rem, 1.6vw, 1.55rem);
+  letter-spacing: -.035em;
+}
+.lookbook-price {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: .85rem;
+  border-top: 1px solid var(--rule);
+  padding-top: .7rem;
+  font-size: .87rem;
+  font-variant-numeric: tabular-nums;
+}
+.lookbook-price span { color: var(--caption); }
+@media (hover: hover) {
+  .boutique-intent a:hover { text-decoration: underline; }
+  .boutique-switch button:hover { color: var(--ink); }
+}
+@media (max-width: 767px) {
+  .boutique-masthead { grid-template-columns: 1fr; gap: 1rem; }
+  .boutique-intent { justify-self: start; }
+  .boutique-lookbook { grid-template-columns: 1fr; gap: 2.25rem; }
+}
+
+@media (min-width: 640px) {
+  .boutique-page { padding-inline: 3rem; }
+  .boutique-masthead h2 { font-size: 40px; }
+}
+@media (min-width: 1024px) {
+  .boutique-page { padding: 5rem 6rem 7rem; }
+  .boutique-masthead h2 { font-size: 44px; }
+}
+.virtualy-landing footer h2,
+.virtualy-landing section h2:is([id$="-heading"], [id="faq-title"], [id="teleport-title"]) {
+  font-family: var(--font-poppins), sans-serif;
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boutique-panel:not([hidden]) { animation: catalog-enter 180ms ease-out both; }
+  @keyframes catalog-enter {
+    from { opacity: .35; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

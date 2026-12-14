@@ -1,0 +1,214 @@
+/* Token easing utama, tirai pembuka butik 3D, dan animasi masuk Hero. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+#toko,
+#journey,
+#for-shops,
+#fitting,
+#pickup,
+#virty,
+#faq,
+#teleport-toko {
+  scroll-margin-top: 5.5rem;
+}
+
+.boutique-door {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #ffffff;
+  background-color: var(--color-primary);
+  background-image:
+    radial-gradient(68% 58% at 50% 42%, rgba(143, 205, 243, 0.24), transparent 72%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(8.8svh - 1px),
+      rgb(207 239 242 / 0.14) calc(8.8svh - 1px) 8.8svh
+    );
+  will-change: transform;
+  transform: translateX(0);
+}
+
+.boutique-door[data-opening="true"] {
+  transform: translateX(-100%);
+  transition: transform 1150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.boutique-door__status {
+  position: relative;
+  height: 1.6em;
+  overflow: hidden;
+  margin-top: 1.5rem;
+  color: var(--color-ice);
+}
+
+.boutique-door__status span {
+  position: absolute;
+  inset: 0;
+}
+
+.boutique-door__status span:first-child {
+  animation: door-status-out 180ms 120ms ease-out both;
+}
+
+.boutique-door__status span:last-child {
+  animation: door-status-in 180ms 120ms var(--ease-out) both;
+}
+
+@keyframes door-status-out {
+  to {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes door-status-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+.boutique-door__sign {
+  position: relative;
+  z-index: 2;
+  width: min(88%, 44rem);
+  padding: clamp(1rem, 4vh, 3rem) 1rem;
+  text-align: center;
+  background: transparent;
+}
+
+.boutique-door__sign .boutique-door__wordmark {
+  animation: door-sign-in 420ms var(--ease-out) both;
+}
+
+.boutique-door__sign .boutique-door__wordmark span {
+  animation: door-dot-in 400ms 100ms var(--ease-out) backwards;
+}
+
+.boutique-door__sign p,
+.boutique-door__sign button {
+  animation: door-sign-in 320ms 120ms var(--ease-out) backwards;
+}
+
+.boutique-door[data-loading="true"] .boutique-door__sign .boutique-door__wordmark span {
+  animation: door-loading-dot 760ms ease-in-out infinite alternate;
+}
+
+@keyframes door-loading-dot {
+  to {
+    transform: translateY(-0.1em) scale(1.25);
+    opacity: 0.6;
+  }
+}
+
+@keyframes door-sign-in {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+
+@keyframes door-dot-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.18em) scale(0.6);
+  }
+}
+
+.boutique-threshold {
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(4rem, 14svh, 9rem);
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, currentColor);
+}
+
+.hero-editorial-scrim {
+  background: linear-gradient(
+    90deg,
+    rgba(13, 24, 41, 0.58) 0%,
+    rgba(13, 24, 41, 0.34) 38%,
+    rgba(13, 24, 41, 0.08) 62%,
+    rgba(13, 24, 41, 0) 80%
+  );
+}
+
+@media (max-width: 767px) {
+  .hero-editorial-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(13, 24, 41, 0.56) 0%,
+      rgba(13, 24, 41, 0.38) 52%,
+      rgba(13, 24, 41, 0.14) 80%,
+      rgba(13, 24, 41, 0.45) 100%
+    );
+  }
+}
+
+@keyframes hero-overlay-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hero-enter-pill {
+  animation: hero-fade-in 320ms 0ms var(--ease-out) both;
+}
+
+.hero-enter-lead {
+  animation: hero-overlay-in 440ms 0ms var(--ease-out) both;
+}
+
+.hero-enter-body {
+  animation: hero-overlay-in 400ms 70ms var(--ease-out) both;
+}
+
+.hero-enter-actions {
+  animation: hero-overlay-in 380ms 130ms var(--ease-out) both;
+}
+
+.hero-enter-cue {
+  animation: hero-fade-in 360ms 200ms var(--ease-out) both;
+}
+
+@keyframes hero-scroll-beam {
+  0% {
+    transform: translate3d(0, -100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 260%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-scroll-beam {
+    animation: hero-scroll-beam 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    will-change: transform;
+  }
+}
+
+html[data-motion="reduced"] .hero-scroll-beam {
+  animation: none !important;
+}
