@@ -856,12 +856,6 @@ export class BoutiqueEngine {
     this.basket.setContents(items);
   }
 
-  /** Memperbarui data produk di rak tanpa memuat ulang model 3D-nya (mis. video baru). */
-  updateProductData(product: BoutiqueProduct): void {
-    const entry = this.products.get(product.id);
-    if (entry) entry.data = product;
-  }
-
   removeProduct(productId: string): void {
     const product = this.products.get(productId);
     if (!product) return;
