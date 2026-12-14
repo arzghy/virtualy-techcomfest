@@ -1123,6 +1123,60 @@
   box-shadow: 0 2px 8px rgba(29, 53, 87, 0.16);
 }
 
+.product-card__video {
+  display: block;
+  width: 100%;
+  height: 220px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: var(--color-canvas-soft, rgba(29, 53, 87, 0.05));
+}
+
+.product-card__media-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-canvas);
+}
+
+.product-card__media-toggle button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-muted);
+  font: 500 12px/1 var(--font-poppins), sans-serif;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.product-card__media-toggle button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.product-card__media-toggle button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.product-card__video-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.product-card__video-actions .text-button[aria-busy="true"] {
+  cursor: progress;
+}
+
 .processing-note {
   min-height: 32px;
   margin-top: 8px;
@@ -1243,7 +1297,8 @@
     padding: 18px;
   }
 
-  .product-card__media .garment-preview {
+  .product-card__media .garment-preview,
+  .product-card__video {
     height: 160px;
   }
 
