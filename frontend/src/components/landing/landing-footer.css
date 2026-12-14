@@ -1,0 +1,147 @@
+/* Latar paviliun Royal Blue ala splash screen, sapuan sutra cahaya, dan gerak ambient ilustrasi footer. */
+.footer-pavilion {
+  background-color: #4169e1;
+  background-image:
+    radial-gradient(72% 58% at 50% 24%, rgba(143, 205, 243, 0.24), transparent 72%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(56px - 1px),
+      rgba(207, 239, 242, 0.11) calc(56px - 1px) 56px
+    );
+}
+
+.footer-pavilion--dark {
+  background-color: #132240;
+  background-image:
+    radial-gradient(68% 54% at 50% 20%, rgba(111, 168, 232, 0.2), transparent 72%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(56px - 1px),
+      rgba(143, 205, 243, 0.08) calc(56px - 1px) 56px
+    );
+}
+
+@keyframes footer-aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+  }
+}
+
+@keyframes footer-silk-sweep {
+  0% {
+    transform: translate3d(-40%, -8%, 0) rotate(-12deg);
+  }
+  50% {
+    transform: translate3d(28%, 6%, 0) rotate(-8deg);
+  }
+  100% {
+    transform: translate3d(-40%, -8%, 0) rotate(-12deg);
+  }
+}
+
+@keyframes footer-hanger-draw {
+  0%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+  }
+  50% {
+    stroke-dashoffset: 18;
+    opacity: 1;
+  }
+}
+
+@keyframes footer-sign-sway {
+  0%,
+  100% {
+    transform: rotate(-3.5deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes footer-pin-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes footer-cloud-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(18px, 0, 0);
+  }
+}
+
+.footer-aurora {
+  background:
+    radial-gradient(44% 40% at 18% 22%, rgba(143, 205, 243, 0.26), transparent 72%),
+    radial-gradient(38% 36% at 84% 38%, rgba(207, 239, 242, 0.2), transparent 74%);
+  animation: footer-aurora-drift 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.footer-silk-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(207, 239, 242, 0.05) 40%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(207, 239, 242, 0.05) 60%,
+    transparent 100%
+  );
+  animation: footer-silk-sweep 8.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+
+.footer-hanger-trace {
+  stroke-dasharray: 180;
+  animation: footer-hanger-draw 5s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+.footer-sign-sway {
+  transform-origin: 454px 118px;
+  animation: footer-sign-sway 5.2s ease-in-out infinite;
+}
+
+.footer-pin-float {
+  animation: footer-pin-float 3.8s ease-in-out infinite;
+}
+
+.footer-cloud-drift {
+  animation: footer-cloud-drift 15s ease-in-out infinite;
+}
+
+html[data-motion="reduced"] .footer-aurora,
+html[data-motion="reduced"] .footer-silk-sweep,
+html[data-motion="reduced"] .footer-hanger-trace,
+html[data-motion="reduced"] .footer-sign-sway,
+html[data-motion="reduced"] .footer-pin-float,
+html[data-motion="reduced"] .footer-cloud-drift {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-aurora,
+  .footer-silk-sweep,
+  .footer-hanger-trace,
+  .footer-sign-sway,
+  .footer-pin-float,
+  .footer-cloud-drift {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

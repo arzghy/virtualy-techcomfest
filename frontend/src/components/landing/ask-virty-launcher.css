@@ -1,0 +1,123 @@
+/* Tombol peluncur kepala Virty, pil sapaan melayang, dan animasi kedip/napas lembut. */
+.ask-virty-trigger {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 0;
+  background: transparent;
+  transition: transform 160ms var(--virty-ease);
+}
+
+.ask-virty-face {
+  height: clamp(3.4rem, 6vw, 4.6rem);
+  width: auto;
+  filter: drop-shadow(0 4px 10px rgba(16, 33, 58, 0.28));
+  transform-origin: 50% 78%;
+  transition: transform 180ms var(--virty-ease);
+}
+
+.ask-virty-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  padding: 0.48rem 0.95rem;
+  border: 1px solid var(--virty-border);
+  border-radius: 999px;
+  background: var(--virty-bg);
+  color: var(--virty-ink);
+  backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: 0 6px 20px -4px rgba(29, 53, 87, 0.22);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.ask-virty-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.35rem 0.35rem 0.85rem;
+  border: 1px solid var(--virty-border);
+  border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
+  background: var(--virty-bg);
+  color: var(--virty-ink);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: var(--virty-shadow);
+}
+
+.ask-virty-invite {
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.35rem 0;
+  text-align: left;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.ask-virty-invite-kicker {
+  color: var(--virty-muted);
+  font-size: 0.74rem;
+}
+
+.ask-virty-invite-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-weight: 600;
+  color: var(--virty-ink);
+}
+
+.ask-virty-trigger:active,
+.ask-virty-choices button:active,
+.ask-virty-send:not(:disabled):active,
+.ask-virty-close:active,
+.ask-virty-dismiss:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .ask-virty-choices button:hover {
+    border-color: var(--virty-accent);
+    background: color-mix(in srgb, var(--virty-sky) 20%, var(--virty-bg));
+  }
+  .ask-virty-close:hover,
+  .ask-virty-dismiss:hover {
+    background: color-mix(in srgb, var(--virty-sky) 24%, transparent);
+    color: var(--virty-ink);
+  }
+  .ask-virty-send:not(:disabled):hover {
+    background: #3558c7;
+  }
+  .ask-virty-trigger[data-float="true"]:hover .ask-virty-face,
+  .ask-virty-trigger[data-float="true"]:focus-visible .ask-virty-face {
+    transform: rotate(-4deg) scale(1.055);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ask-virty-trigger[data-float="true"] {
+    animation: virty-bob 3.2s ease-in-out infinite;
+  }
+  .ask-virty-trigger:is(:hover, :focus-visible) {
+    animation-play-state: paused;
+  }
+  .ask-virty-eyes {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: virty-blink 5.6s ease-in-out infinite;
+  }
+}
+
+@keyframes virty-bob {
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes virty-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.15); }
+}
+
+html[data-motion="reduced"] .ask-virty-eyes,
+html[data-motion="reduced"] .ask-virty-trigger {
+  animation: none;
+}

@@ -27,7 +27,7 @@ function canvasTexture(
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas 2D tidak tersedia untuk material butik.");
+  if (!context) throw new Error("Canvas 2D tidak tersedia untuk material toko.");
   paint(context, width, height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
