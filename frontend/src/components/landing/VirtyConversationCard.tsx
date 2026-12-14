@@ -70,7 +70,7 @@ export default function VirtyConversationCard({ dark }: { dark: boolean }) {
       <div className="grid gap-4 p-4 sm:gap-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <p
-            className={`text-[10px] font-semibold uppercase tracking-[0.06em] ${
+            className={`text-xs font-medium ${
               dark ? "text-[#8fcdf3]" : "text-[#3257d0]"
             }`}
           >
