@@ -110,6 +110,8 @@ type BoutiqueExperienceProps = {
   /** Toko dari peta dashboard. Tanpa toko, halaman berjalan sebagai simulasi contoh. */
   store?: BoutiqueStoreContext;
   openStudioOnReady?: boolean;
+  /** Buka panel Desain Toko 3D begitu butik siap (dari tombol "Desain 3D" di peta). */
+  openDesignerOnReady?: boolean;
 };
 
 export function BoutiqueExperience({
@@ -118,6 +120,7 @@ export function BoutiqueExperience({
   onReady,
   store,
   openStudioOnReady = false,
+  openDesignerOnReady = false,
 }: BoutiqueExperienceProps = {}) {
   const router = useRouter();
   const { hasExternalInput, mode: inputMode, setMode: setInputMode } = useExternalInput();
@@ -323,6 +326,10 @@ export function BoutiqueExperience({
   useEffect(() => {
     if (openStudioOnReady && canEdit && !loadingSamples) setStudioOpen(true);
   }, [openStudioOnReady, canEdit, loadingSamples]);
+
+  useEffect(() => {
+    if (openDesignerOnReady && canEdit && !loadingSamples) setDesignerOpen(true);
+  }, [openDesignerOnReady, canEdit, loadingSamples]);
 
   // Toko tanpa Go API (simulasi & toko lokal) menyimpan desainnya di browser.
   useEffect(() => {

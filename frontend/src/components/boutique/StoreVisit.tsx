@@ -13,7 +13,7 @@ type VisitState =
   | { status: "ready"; store: StoreRecord; userId: string | null };
 
 /** Membuka butik 3D milik satu toko dari peta: produk toko itu saja, atau rak kosong. */
-export function StoreVisit({ slug, manage }: { slug: string; manage: boolean }) {
+export function StoreVisit({ slug, manage, design = false }: { slug: string; manage: boolean; design?: boolean }) {
   const [state, setState] = useState<VisitState>({ status: "loading" });
 
   useEffect(() => {
@@ -69,6 +69,7 @@ export function StoreVisit({ slug, manage }: { slug: string; manage: boolean }) 
       <BoutiqueExperience
         store={{ id: store.id, name: store.name, ratingLabel: formatRating(store), isOwner, theme: store.theme ?? null }}
         openStudioOnReady={manage && isOwner}
+        openDesignerOnReady={design && isOwner}
       />
       <div className="boutique-arrival" aria-hidden="true">
         <p>{store.name}</p>

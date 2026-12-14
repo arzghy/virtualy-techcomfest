@@ -340,6 +340,14 @@ func TestRoutes(t *testing.T) {
 		{name: "reset theme by owner", method: http.MethodDelete, path: storePath + "/theme", user: ownerID, wantStatus: http.StatusOK, wantBody: `"theme":null`},
 		{name: "reset theme by non-owner", method: http.MethodDelete, path: storePath + "/theme", user: buyerID, wantStatus: http.StatusForbidden},
 
+		{name: "update profile requires token", method: http.MethodPut, path: storePath, body: `{"name":"Tenun Baru"}`, wantStatus: http.StatusUnauthorized},
+		{name: "update profile by non-owner", method: http.MethodPut, path: storePath, user: buyerID, body: `{"name":"Tenun Baru"}`, wantStatus: http.StatusForbidden},
+		{name: "update profile by owner", method: http.MethodPut, path: storePath, user: ownerID,
+			body: `{"name":"Tenun Baru","facade_color":"#7A2E3A"}`, wantStatus: http.StatusOK, wantBody: `"facade_color":"#7A2E3A"`},
+		{name: "update profile renames store", method: http.MethodPut, path: storePath, user: ownerID, body: `{"name":"  Tenun Baru "}`, wantStatus: http.StatusOK, wantBody: `"name":"Tenun Baru"`},
+		{name: "update profile clears photo", method: http.MethodPut, path: storePath, user: ownerID, body: `{"image_url":""}`, wantStatus: http.StatusOK, wantBody: `"image_url":null`},
+		{name: "update profile bad color", method: http.MethodPut, path: storePath, user: ownerID, body: `{"facade_color":"merah"}`, wantStatus: http.StatusUnprocessableEntity},
+
 		{name: "list reviews is public", method: http.MethodGet, path: storePath + "/reviews", wantStatus: http.StatusOK, wantBody: `"reviews":[`},
 		{name: "list reviews bad limit", method: http.MethodGet, path: storePath + "/reviews?limit=0", wantStatus: http.StatusUnprocessableEntity},
 		{name: "create review requires token", method: http.MethodPost, path: storePath + "/reviews", body: `{"rating":5}`, wantStatus: http.StatusUnauthorized},
