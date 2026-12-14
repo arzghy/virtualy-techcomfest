@@ -21,6 +21,7 @@ psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0006_store_theme.sq
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0007_virty_memory.sql
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0008_store_limit.sql
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0009_virty_memory_lockdown.sql
+psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0010_product_video.sql
 ```
 
 `0003_dashboard_api.sql` menambah kolom yang dipakai API dashboard Go: `stores.facade_color`, `products.color_name`, `products.texture_mode`, `products.pattern_repeat`, serta membatasi `products.discount_percent` pada 0-99.
