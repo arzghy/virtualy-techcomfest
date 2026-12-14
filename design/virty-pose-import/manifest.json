@@ -1,0 +1,9 @@
+{
+  "name": "Virtualy · Pasang pose Virty",
+  "id": "1589021754606218321",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] }
+}

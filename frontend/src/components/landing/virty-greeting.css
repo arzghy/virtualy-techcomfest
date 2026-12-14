@@ -1,0 +1,166 @@
+/* Lapisan animasi 3 pose Virty, bayangan pijak, vignette lookbook samping, dan latar studio. */
+.virty-greeting {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(5rem, 13vw, 9rem);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 1rem;
+  cursor: pointer;
+}
+
+.virty-greeting--compact {
+  width: 4rem;
+}
+
+@media (min-width: 640px) {
+  .virty-greeting--compact {
+    width: 5rem;
+  }
+}
+
+.virty-greeting:focus-visible {
+  outline: 2px solid #4169e1;
+  outline-offset: 4px;
+}
+
+.virty-motion-wrap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.virty-greeting:active .virty-motion-wrap {
+  transform: scale(0.95);
+}
+
+.virty-greeting__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url("/images/virty/sapaan.webp") 33.3333% 0 / 400% 100% no-repeat;
+  transform-origin: center 86%;
+}
+
+.virty-greeting__art[data-pose="smile"] { background-position-x: 33.3333%; }
+.virty-greeting__art[data-pose="excited"] { background-position-x: 66.6667%; }
+.virty-greeting__art[data-pose="laugh"] { background-position-x: 100%; }
+
+.virty-shadow {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  width: 54%;
+  height: 9%;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(29, 53, 87, 0.16), transparent 72%);
+  transform: translateX(-50%) scale(1);
+  transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1), opacity 320ms ease;
+  pointer-events: none;
+}
+
+.virty-shadow[data-active="true"] {
+  transform: translateX(-50%) scale(0.88);
+  opacity: 0.72;
+}
+
+[data-theme="dark"] .virty-shadow {
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.48), transparent 72%);
+}
+
+/* Sayap foto editorial kiri-kanan dengan hover khusus pointer halus & GPU transform. */
+.virty-flank-card {
+  opacity: 0.78;
+  transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1), opacity 220ms ease;
+}
+
+.virty-flank-card[data-focused="true"] {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .virty-flank-card:hover {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .virty-greeting__art[data-active="false"] {
+    animation: virty-idle 3.6s ease-in-out infinite;
+  }
+
+  .virty-greeting__art[data-active="true"] {
+    animation:
+      virty-poses-active 2200ms step-end infinite,
+      virty-gesture-active 2200ms ease-in-out infinite;
+  }
+}
+
+@keyframes virty-idle {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2.5%) scaleY(1.015); }
+}
+
+@keyframes virty-poses-active {
+  0%, 100% { background-position-x: 33.3333%; }
+  25% { background-position-x: 66.6667%; }
+  50% { background-position-x: 100%; }
+  75% { background-position-x: 66.6667%; }
+}
+
+@keyframes virty-gesture-active {
+  0%, 100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-2.4%) scale(1.015, 1.02) rotate(-1.4deg); }
+  50% { transform: translateY(-3%) scale(1.02, 1.015) rotate(1.6deg); }
+  75% { transform: translateY(-1.4%) scale(1.01); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .virty-greeting__art[data-active="false"],
+  .virty-greeting__art[data-active="true"] {
+    animation: none;
+    transform: none;
+  }
+
+  .virty-greeting__art[data-active="true"] {
+    background-position-x: 100%;
+  }
+
+  .virty-flank-card,
+  .virty-flank-card[data-focused="true"] {
+    transform: none;
+  }
+}
+
+html[data-motion="reduced"] .virty-greeting__art[data-active="false"],
+html[data-motion="reduced"] .virty-greeting__art[data-active="true"] {
+  animation: none;
+  transform: none;
+}
+
+html[data-motion="reduced"] .virty-greeting__art[data-active="true"] {
+  background-position-x: 100%;
+}
+
+html[data-motion="reduced"] .virty-flank-card,
+html[data-motion="reduced"] .virty-flank-card[data-focused="true"] {
+  transform: none;
+}
+
+/* Latar studio hangat menyambungkan ujung Hero ke section Alur secara mulus. */
+.virty-intro-band {
+  --paper: #faf8f4;
+  --wash: #f1e9dc;
+  background: linear-gradient(to bottom, var(--paper), transparent 16%, transparent 84%, var(--paper)),
+    radial-gradient(ellipse 64% 52% at 50% 44%, var(--wash), var(--paper) 74%);
+  font-family: var(--font-poppins), sans-serif;
+}
+
+[data-theme="dark"] .virty-intro-band {
+  --paper: #0d1016;
+  --wash: #1d2636;
+}

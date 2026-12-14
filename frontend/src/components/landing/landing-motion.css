@@ -1,0 +1,217 @@
+/* Interaksi taktil tombol, kartu berbayangan tegas, ticker marquee, dan mode hemat gerak. */
+.vy-btn {
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    color 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
+}
+
+.vy-btn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vy-btn:hover {
+    transform: translate3d(0, -1.5px, 0);
+  }
+  .vy-btn:active {
+    transform: scale(0.97);
+  }
+}
+
+.vy-arrow {
+  display: inline-block;
+  transition: transform 180ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vy-link-arrow:hover .vy-arrow {
+    transform: translate3d(2px, -2px, 0);
+  }
+}
+
+.vy-frame-shadow {
+  box-shadow:
+    0 1px 2px rgba(13, 24, 41, 0.05),
+    0 20px 44px -18px rgba(13, 24, 41, 0.14);
+  transition:
+    transform 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    border-color 220ms var(--ease-out);
+}
+
+:root[data-theme="dark"] .vy-frame-shadow {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.28),
+    0 22px 48px -18px rgba(0, 0, 0, 0.45);
+}
+
+.vy-frame-shadow--deep {
+  box-shadow:
+    0 2px 6px rgba(13, 24, 41, 0.08),
+    0 26px 56px -18px rgba(29, 53, 87, 0.2);
+}
+
+:root[data-theme="dark"] .vy-frame-shadow--deep {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 28px 60px -18px rgba(0, 0, 0, 0.52);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vy-frame-interactive:hover {
+    transform: translate3d(0, -2px, 0);
+    box-shadow:
+      0 2px 8px rgba(13, 24, 41, 0.09),
+      0 26px 54px -18px rgba(29, 53, 87, 0.22);
+  }
+
+  :root[data-theme="dark"] .vy-frame-interactive:hover {
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.36),
+      0 28px 58px -18px rgba(0, 0, 0, 0.56);
+  }
+}
+
+@keyframes vy-swap-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+.vy-swap-in {
+  animation: vy-swap-in 200ms var(--ease-out) both;
+}
+
+.vy-mobile-drawer {
+  transform-origin: top right;
+  transition:
+    opacity 220ms var(--ease-drawer),
+    transform 220ms var(--ease-drawer),
+    visibility 220ms var(--ease-drawer);
+}
+
+.vy-mobile-drawer[data-open="false"] {
+  visibility: hidden;
+  opacity: 0;
+  transform: scale(0.96) translateY(-6px);
+  pointer-events: none;
+}
+
+.vy-mobile-drawer[data-open="true"] {
+  visibility: visible;
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  pointer-events: auto;
+}
+
+@keyframes boutique-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.boutique-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: boutique-marquee 28s linear infinite;
+  will-change: transform;
+}
+
+.boutique-marquee-wrap:hover .boutique-marquee-track,
+.boutique-marquee-wrap:focus-within .boutique-marquee-track {
+  animation-play-state: paused;
+}
+
+.stitch-line-h {
+  background-image: repeating-linear-gradient(
+    to right,
+    currentColor 0 8px,
+    transparent 8px 16px
+  );
+}
+
+.chapter-badge-box {
+  box-shadow: 3px 3px 0 #1d3557;
+}
+
+:root[data-theme="dark"] .chapter-badge-box {
+  box-shadow: 3px 3px 0 #4169e1;
+}
+
+/* Penonaktifan gerak oleh pengguna (Motion Switch) & prefers-reduced-motion OS */
+html[data-motion="reduced"] .boutique-door,
+html[data-motion="reduced"] .boutique-door[data-opening="true"] {
+  transform: none;
+  transition: none;
+}
+
+html[data-motion="reduced"] .boutique-door__sign *,
+html[data-motion="reduced"] .hero-enter-pill,
+html[data-motion="reduced"] .hero-enter-lead,
+html[data-motion="reduced"] .hero-enter-body,
+html[data-motion="reduced"] .hero-enter-actions,
+html[data-motion="reduced"] .hero-enter-cue,
+html[data-motion="reduced"] .vy-swap-in,
+html[data-motion="reduced"] .vivi-wave,
+html[data-motion="reduced"] .cloud-drift-left,
+html[data-motion="reduced"] .cloud-drift-right,
+html[data-motion="reduced"] .boutique-marquee-track {
+  animation: none !important;
+  filter: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+html[data-motion="reduced"] .vy-btn,
+html[data-motion="reduced"] .vy-arrow,
+html[data-motion="reduced"] .vy-frame-shadow,
+html[data-motion="reduced"] .teleport-invitation__button {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boutique-door,
+  .boutique-door[data-opening="true"] {
+    transform: none;
+    transition: none;
+  }
+
+  .boutique-door .boutique-door__sign *,
+  .boutique-door[data-loading="true"] .boutique-door__sign .boutique-door__wordmark span,
+  .hero-enter-pill,
+  .hero-enter-lead,
+  .hero-enter-body,
+  .hero-enter-actions,
+  .hero-enter-cue,
+  .vy-swap-in,
+  .vivi-wave,
+  .cloud-drift-left,
+  .cloud-drift-right,
+  .boutique-marquee-track {
+    animation: none;
+  }
+
+  .boutique-door__status span:first-child {
+    display: none;
+  }
+
+  .vy-btn,
+  .vy-arrow,
+  .vy-frame-shadow,
+  .teleport-invitation__button {
+    transition: none;
+  }
+}
