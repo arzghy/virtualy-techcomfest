@@ -45,6 +45,7 @@ import { ReviewDialog, Stars } from "./ReviewDialog";
 import { StoreFacade } from "./StoreFacade";
 import { StoreMap, type StoreMapHandle } from "./StoreMap";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
+import { VirtyFlight } from "@/components/virty/VirtyAvatar";
 import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import "./dashboard.css";
 
@@ -727,11 +728,11 @@ export function DashboardApp({
           aria-hidden={!sidebarOpen}
           inert={!sidebarOpen}
           className={cn(
-            "dashboard-sidebar absolute inset-x-0 bottom-0 z-20 flex h-[45dvh] min-h-0 flex-col border-t border-line bg-canvas shadow-[0_-12px_32px_rgba(29,53,87,0.14)]",
-            "lg:inset-x-auto lg:bottom-0 lg:left-0 lg:top-0 lg:h-full lg:w-[360px] lg:border-r lg:border-t-0 lg:shadow-[12px_0_32px_rgba(29,53,87,0.14)]",
+            "dashboard-sidebar absolute inset-x-0 bottom-0 z-20 flex h-[45dvh] min-h-0 flex-col bg-canvas shadow-[0_-12px_32px_rgba(29,53,87,0.14)]",
+            "lg:inset-x-auto lg:bottom-0 lg:left-0 lg:top-0 lg:h-full lg:w-[360px] lg:border-r lg:shadow-[12px_0_32px_rgba(29,53,87,0.14)]",
           )}
         >
-          <div className="dashboard-rail hidden h-16 shrink-0 items-center justify-between border-b border-line px-5 lg:flex">
+          <div className="dashboard-rail hidden h-16 shrink-0 items-center justify-between px-5 lg:flex">
             <Logo wordmark className="text-xl" />
             <div className="flex items-center gap-1">
               <ThemeToggle />
@@ -753,8 +754,10 @@ export function DashboardApp({
             </div>
           </div>
 
-        <div className="shrink-0 space-y-3 px-5 pb-4 pt-4">
-          <Button className="w-full rounded-lg" onClick={primaryAction}>
+        <VirtyFlight className="shrink-0" />
+
+        <div className="shrink-0 space-y-2 px-5 pb-4 pt-4">
+          <Button className="w-full rounded-xl" onClick={primaryAction}>
             {ownStores.length === 0 ? (
               <><Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />Buat toko</>
             ) : (
