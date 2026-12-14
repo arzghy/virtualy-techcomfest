@@ -247,7 +247,6 @@ export function LandingExperience({
           isLoggedIn={Boolean(displayedUser)}
         />
       </div>
-
       <div className={`relative overflow-hidden ${dark ? "atelier-paper--dark" : "atelier-paper"}`}>
         <VirtyIntroBackdrop dark={dark} />
         <VirtyIntroduction dark={dark} />

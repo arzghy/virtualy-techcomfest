@@ -31,8 +31,9 @@ interface RackMaterials {
 }
 
 const RACK_WIDTH = 1.82;
-const QUICK_VIEW_DISTANCE = 1.7;
 const RACK_DEPTH = 0.62;
+/** Jarak berdiri dari sisi depan rak saat berjalan ke sana: seluruh rak terlihat, produk tetap dalam radius interaksi 2 m. */
+const STANDING_CLEARANCE = 1.6;
 const SHOE_RACK_WIDTH = 3.65;
 const SHOE_RACK_DEPTH = 1.14;
 const UPPER_RAIL_Y = 2.42;
@@ -306,7 +307,8 @@ export class DisplayRacks {
     return [...this.units.values()].map((unit) => new THREE.Box3().setFromObject(unit.group));
   }
 
-  getView(category: GarmentCategoryId): { position: THREE.Vector3; target: THREE.Vector3 } {
+  /** Titik berdiri & arah pandang saat berjalan ke rak kategori ini. */
+  getStandingView(category: GarmentCategoryId): { position: THREE.Vector3; target: THREE.Vector3 } {
     const unit = this.units.get(category);
     if (!unit) throw new Error(`Rak untuk kategori ${category} tidak ditemukan.`);
     const target = unit.group.getWorldPosition(new THREE.Vector3());
@@ -314,8 +316,8 @@ export class DisplayRacks {
     const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(
       unit.group.getWorldQuaternion(new THREE.Quaternion()),
     );
-    // Tetap di dalam radius interaksi 2 m agar produk bisa diklik langsung dari tampilan rak.
-    const position = target.clone().addScaledVector(forward, QUICK_VIEW_DISTANCE);
+    const rackDepth = category === "sepatu" ? SHOE_RACK_DEPTH : RACK_DEPTH;
+    const position = target.clone().addScaledVector(forward, rackDepth * 0.5 + STANDING_CLEARANCE);
     position.y = 1.65;
     return { position, target };
   }

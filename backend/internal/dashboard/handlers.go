@@ -27,6 +27,10 @@ func Register(mux *http.ServeMux, repo Repository, requireAuth func(http.Handler
 	mux.HandleFunc("GET /api/v1/stores", h.listStores)
 	mux.Handle("POST /api/v1/stores", protect(h.createStore))
 	mux.HandleFunc("GET /api/v1/stores/{storeID}", h.getStore)
+	mux.Handle("PUT /api/v1/stores/{storeID}", protect(h.updateStore))
+	mux.Handle("DELETE /api/v1/stores/{storeID}", protect(h.deleteStore))
+	// Hapus PERMANEN (hard delete). Ditolak bila toko sudah punya pesanan.
+	mux.Handle("DELETE /api/v1/stores/{storeID}/permanent", protect(h.purgeStore))
 	mux.Handle("PUT /api/v1/stores/{storeID}/theme", protect(h.updateTheme))
 	mux.Handle("DELETE /api/v1/stores/{storeID}/theme", protect(h.resetTheme))
 
@@ -162,6 +166,63 @@ func (h *handler) createStore(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"store": store})
 }
 
+// updateStore mengubah profil toko (nama, foto, fasad, alamat, lokasi).
+// Hanya pemilik toko; field yang tidak dikirim mempertahankan nilai lama.
+func (h *handler) updateStore(w http.ResponseWriter, r *http.Request) {
+	storeID, ok := h.requireOwner(w, r)
+	if !ok {
+		return
+	}
+	current, err := h.repo.GetStore(r.Context(), storeID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	var input StoreUpdateInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	merged, err := input.Merge(current)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	store, err := h.repo.UpdateStore(r.Context(), storeID, merged)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"store": store})
+}
+
+// deleteStore menonaktifkan toko milik pengguna (soft delete).
+func (h *handler) deleteStore(w http.ResponseWriter, r *http.Request) {
+	storeID, ok := h.requireOwner(w, r)
+	if !ok {
+		return
+	}
+	if err := h.repo.DeleteStore(r.Context(), storeID); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
+}
+
+// purgeStore menghapus toko milik pengguna secara PERMANEN. Berbeda dari
+// deleteStore yang hanya menonaktifkan, baris toko beserta produk dan ulasannya
+// hilang. Toko yang punya riwayat pesanan ditolak (ErrStoreHasOrders).
+func (h *handler) purgeStore(w http.ResponseWriter, r *http.Request) {
+	storeID, ok := h.requireOwner(w, r)
+	if !ok {
+		return
+	}
+	if err := h.repo.PurgeStore(r.Context(), storeID); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"purged": true})
+}
+
 // Products ----------------------------------------------------------------------
 
 func (h *handler) listProducts(w http.ResponseWriter, r *http.Request) {
@@ -227,6 +288,12 @@ func (h *handler) createProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := input.Normalize(); err != nil {
 		writeError(w, err)
+		return
+	}
+	// Foto produk wajib: warna & motif 3D diturunkan darinya dan foto tampil
+	// di panel detail produk saat pembeli menekan barang.
+	if input.ImageURL == nil {
+		writeError(w, invalid("imageUrl", "Foto produk wajib diunggah; warna dan motif diambil dari foto."))
 		return
 	}
 	product, err := h.repo.CreateProduct(r.Context(), storeID, input)
@@ -389,6 +456,10 @@ func writeError(w http.ResponseWriter, err error) {
 		writeAPIError(w, http.StatusUnprocessableEntity, "validation_failed", validation.Message, validation.Field)
 	case errors.Is(err, ErrNotFound):
 		writeAPIError(w, http.StatusNotFound, "not_found", "Data tidak ditemukan.", "")
+	case errors.Is(err, ErrStoreLimit):
+		writeAPIError(w, http.StatusUnprocessableEntity, "store_limit", "Setiap pengguna hanya boleh memiliki 1 toko aktif. Ubah atau hapus toko yang ada dulu.", "")
+	case errors.Is(err, ErrStoreHasOrders):
+		writeAPIError(w, http.StatusConflict, "store_has_orders", "Toko ini sudah punya riwayat pesanan sehingga tidak bisa dihapus permanen. Nonaktifkan tokonya saja.", "")
 	case errors.Is(err, ErrUnknownUser):
 		writeAPIError(w, http.StatusForbidden, "profile_missing", "Profil pengguna belum tersinkron. Masuk ulang lalu coba lagi.", "")
 	default:

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bitter, Poppins } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { AuthSessionGuard } from "@/components/auth/AuthSessionGuard";
 import { themeInitializationScript } from "@/lib/theme";
 import "./globals.css";
 import "@/components/virty/virty-avatar.css";
@@ -42,7 +43,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeInitializationScript }} />
       </head>
       <body className={`${bitter.variable} ${poppins.variable} font-sans`}>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <AuthSessionGuard />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

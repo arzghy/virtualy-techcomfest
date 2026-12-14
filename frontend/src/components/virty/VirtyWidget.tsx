@@ -4,27 +4,40 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import { useRouter } from "next/navigation";
 import { Check, ImagePlus, Loader2, MapPin, Mic, Send, Square, Store, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isApiEnabled } from "@/lib/api-client";
-import { uploadImage } from "@/lib/upload-image";
+import { ApiError, isApiEnabled } from "@/lib/api-client";
+import { createClient } from "@/lib/supabase/client";
+import { ImageCropper } from "@/components/ui/ImageCropper";
+import { prepareImageFile, uploadImage } from "@/lib/upload-image";
 import { setPendingMapFocus, storeSlug } from "@/dashboard/stores";
 import { CATEGORY_BY_ID, describeColor, formatRupiah } from "@/store3d/catalog";
 import { extractGarmentImage } from "@/utils/imageColorPattern";
 import {
   TOOL_LABELS,
+  VIRTY_PAGE_PATHS,
   confirmVirtyDelete,
+  confirmVirtyDeletes,
+  confirmVirtyPurgeStore,
+  confirmVirtyRedeem,
+  confirmVirtyStoreDelete,
+  clearVirtyHistory,
+  fetchVirtyHistory,
   getVirtyStatus,
+  queueVirtyAction,
   runVirtyAction,
   sendVirtyMessage,
+  streamVirtyMessage,
   transcribe,
   type VirtyAttachment,
   type VirtyContext,
   type VirtyPendingDelete,
+  type VirtyPendingRedeem,
   type VirtyProductCard,
   type VirtyReply,
   type VirtyStatus,
   type VirtyStoreCard,
 } from "@/virty/virty-api";
 import { MAX_DURATION_MS, RecorderError, VoiceRecorder, isRecordingSupported } from "@/virty/VoiceRecorder";
+import { WebSpeechRecorder, isWebSpeechSupported } from "@/virty/WebSpeech";
 
 interface ChatEntry {
   id: string;
@@ -34,6 +47,7 @@ interface ChatEntry {
   products?: VirtyProductCard[];
   stores?: VirtyStoreCard[];
   confirm?: VirtyPendingDelete;
+  redeem?: VirtyPendingRedeem;
   photoColor?: string;
   failed?: boolean;
 }
@@ -47,9 +61,27 @@ type Mode = "idle" | "listening" | "transcribing" | "thinking";
 
 const STORAGE_KEY = "virtualy.virty.chat";
 const AUTO_SEND_KEY = "virtualy.virty.autosend";
+const SPEAK_KEY = "virtualy.virty.speak";
 const MAX_STORED = 40;
+const HISTORY_MESSAGES = 20;
 
-const COMMON_PROMPTS = ["Cari kemeja di bawah 150rb", "Toko rating tertinggi", "Toko terdekat dariku"];
+/** Membacakan jawaban Virty lewat Web Speech API (gratis, tanpa server). */
+function speakReply(text: string) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "id-ID";
+    utterance.rate = 1.02;
+    const voice = window.speechSynthesis.getVoices().find((item) => item.lang?.toLowerCase().startsWith("id"));
+    if (voice) utterance.voice = voice;
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // Beberapa peramban memblokir sintesis suara; abaikan saja.
+  }
+}
+
+const COMMON_PROMPTS = ["Cari kemeja di bawah 150rb", "Toko rating tertinggi", "Toko terdekat dariku", "Buatkan toko baru"];
 const OWNER_PROMPTS = ["Tambah produk baru", "Cek produk stok menipis", "Beri diskon 10% semua kaos"];
 
 function newId() {
@@ -98,17 +130,24 @@ function ProductCard({ product }: { product: VirtyProductCard }) {
       type: "FOCUS_PRODUCT",
       storeId: product.store_id,
       storeName: product.store_name,
-      category: product.category,
+      focusCategory: product.category,
+      productId: product.id,
+      productName: product.name,
     });
     if (!handled) router.push(`/simulation/${storeSlug(product.store_name)}`);
   };
   return (
     <li className="flex gap-3 rounded-lg border border-line bg-canvas p-2.5">
-      <span
-        className="mt-0.5 size-9 shrink-0 rounded-md border border-line"
-        style={{ backgroundColor: product.primary_color }}
-        aria-hidden="true"
-      />
+      {product.image_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={product.image_url} alt="" className="mt-0.5 size-9 shrink-0 rounded-md border border-line object-cover" />
+      ) : (
+        <span
+          className="mt-0.5 size-9 shrink-0 rounded-md border border-line"
+          style={{ backgroundColor: product.primary_color }}
+          aria-hidden="true"
+        />
+      )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{product.name}</p>
         <p className="truncate text-xs text-muted">
@@ -140,6 +179,7 @@ function StoreCard({ store }: { store: VirtyStoreCard }) {
     const handled = runVirtyAction({
       type: "SHOW_STORE_ON_MAP",
       storeId: store.id,
+      storeName: store.name,
       latitude: store.latitude,
       longitude: store.longitude,
     });
@@ -189,7 +229,7 @@ function StoreCard({ store }: { store: VirtyStoreCard }) {
   );
 }
 
-function Waveform({ recorder }: { recorder: VoiceRecorder }) {
+function Waveform({ recorder }: { recorder: Pick<VoiceRecorder, "level" | "elapsedMs"> }) {
   const [levels, setLevels] = useState([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]);
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -234,24 +274,51 @@ export interface VirtyWidgetProps {
 
 /** Tombol melayang Virty beserta panel chat, mikrofon, dan lampiran foto. */
 export function VirtyWidget({ getContext, canManageProducts = false, anchorClassName = "bottom-5 right-5" }: VirtyWidgetProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<VirtyStatus | null>(null);
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<Mode>("idle");
   const [photo, setPhoto] = useState<PendingPhoto | null>(null);
+  // Foto mentah menunggu dipotong sebelum diekstrak & diunggah.
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [autoSend, setAutoSend] = useState(true);
-  const recorderRef = useRef<VoiceRecorder | null>(null);
+  const [speakReplies, setSpeakReplies] = useState(false);
+  // Jawaban yang sedang mengalir (streaming): teks bertahap + tool yang berjalan.
+  const [streamText, setStreamText] = useState("");
+  const [streamTools, setStreamTools] = useState<string[]>([]);
+  // true bila STT server tidak tersedia (GROQ_API_KEY kosong / kuota habis):
+  // mikrofon memakai Web Speech API browser.
+  const [webSpeechFallback, setWebSpeechFallback] = useState(false);
+  const recorderRef = useRef<VoiceRecorder | WebSpeechRecorder | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const stopRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
-    setEntries(loadEntries());
+    const local = loadEntries();
+    setEntries(local);
     setAutoSend(window.localStorage.getItem(AUTO_SEND_KEY) !== "0");
+    setSpeakReplies(window.localStorage.getItem(SPEAK_KEY) === "1");
+    // Tab/perangkat baru: tampilkan riwayat tersimpan dari server (teks saja;
+    // kartu lama tidak disimpan). Riwayat lokal yang lebih kaya tetap menang.
+    if (local.length === 0) {
+      void fetchVirtyHistory().then((turns) => {
+        if (turns.length === 0) return;
+        setEntries((current) =>
+          current.length > 0
+            ? current
+            : turns.slice(-MAX_STORED).map((turn) => ({ id: newId(), role: turn.role, text: turn.text })),
+        );
+      });
+    }
+    return () => {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
   }, []);
 
   useEffect(() => {
@@ -269,7 +336,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [entries, mode]);
+  }, [entries, mode, streamText, streamTools]);
 
   // Mikrofon wajib mati bila panel ditutup atau komponen dilepas.
   useEffect(() => {
@@ -280,21 +347,113 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
   }, [open]);
   useEffect(() => () => recorderRef.current?.cancel(), []);
 
-  const applyReply = useCallback((reply: VirtyReply) => {
-    setEntries((current) => [
-      ...current,
-      {
-        id: newId(),
-        role: "assistant",
-        text: reply.reply,
-        tools: reply.executed_tools,
-        products: reply.cards.products,
-        stores: reply.cards.stores,
-        confirm: reply.confirm_delete,
-      },
-    ]);
-    for (const action of reply.ui_actions) runVirtyAction(action);
+  // Hapus riwayat di server dan lokal atas permintaan pengguna (audit #10).
+  const clearHistory = useCallback(async () => {
+    const ok = await clearVirtyHistory();
+    if (!ok) {
+      setNotice("Riwayat belum bisa dihapus. Coba lagi sebentar lagi.");
+      return;
+    }
+    setEntries([]);
+    setNotice(null);
   }, []);
+
+  const applyReply = useCallback(
+    (reply: VirtyReply) => {
+      setStreamText("");
+      setStreamTools([]);
+      // Foto dilepas hanya setelah benar-benar dipakai (produk dibuat / foto
+      // diganti), sehingga "buat produk dari foto tadi" tetap bisa menyusul.
+      if (reply.attachment_consumed) setPhoto(null);
+      if (speakReplies) speakReply(reply.reply);
+      setEntries((current) => [
+        ...current,
+        {
+          id: newId(),
+          role: "assistant",
+          text: reply.reply,
+          tools: reply.executed_tools,
+          products: reply.cards.products,
+          stores: reply.cards.stores,
+          confirm: reply.confirm_delete,
+          redeem: reply.confirm_redeem,
+        },
+      ]);
+      for (const action of reply.ui_actions) {
+        if (runVirtyAction(action)) continue;
+        // Halaman aktif tidak menangani aksi ini: widget yang berpindah halaman.
+        switch (action.type) {
+          case "VISIT_STORE":
+            if (action.storeName) router.push(`/simulation/${storeSlug(action.storeName)}`);
+            break;
+          case "STORE_CREATED":
+          case "SHOW_STORE_ON_MAP":
+            if (action.storeId) {
+              setPendingMapFocus(action.storeId);
+              router.push("/dashboard");
+            }
+            break;
+          case "EXIT_STORE":
+            router.push("/dashboard");
+            break;
+          case "STORE_UPDATED":
+          case "STORE_DELETED":
+            // Halaman aktif tidak menangani pembaruan toko: kembali ke peta
+            // yang memuat ulang daftar toko saat mount.
+            router.push("/dashboard");
+            break;
+          case "ADD_TO_CART":
+            // Diucapkan di luar toko (mis. Dashboard): antrekan aksinya, lalu
+            // antar pengguna ke toko produk itu; halaman toko menjalankannya.
+            if (action.storeName) {
+              queueVirtyAction(action);
+              router.push(`/simulation/${storeSlug(action.storeName)}`);
+            }
+            break;
+          case "OPEN_PAGE":
+            if (action.page === "orders" && action.orderCode) {
+              router.push(`/pesanan/${encodeURIComponent(action.orderCode)}`);
+            } else if (action.page) {
+              router.push(VIRTY_PAGE_PATHS[action.page]);
+            }
+            break;
+          case "EXIT_TRYON":
+            router.push(action.storeName ? `/simulation/${storeSlug(action.storeName)}` : "/dashboard");
+            break;
+          case "TRY_ON":
+            if (action.storeName) {
+              router.push(`/simulation/${storeSlug(action.storeName)}/tryon${action.productId ? `?wear=${action.productId}` : ""}`);
+            }
+            break;
+          case "FOCUS_PRODUCT":
+            if (action.storeName) router.push(`/simulation/${storeSlug(action.storeName)}`);
+            break;
+          case "LOGOUT":
+            // Ditangani widget (bukan halaman) karena sesi harus ditutup dari
+            // halaman mana pun Virty sedang berada.
+            void (async () => {
+              try {
+                const { error } = await createClient().auth.signOut();
+                if (error) throw error;
+                try {
+                  window.sessionStorage.removeItem(STORAGE_KEY);
+                } catch {
+                  // Penyimpanan diblokir: riwayat hilang saat tab ditutup.
+                }
+                // Navigasi penuh (bukan router Next) membuang cache router
+                // klien, sehingga tombol back tidak menampilkan halaman
+                // terautentikasi dari cache. Guard bfcache menangani sisanya.
+                window.location.replace("/login");
+              } catch {
+                setNotice("Sesi belum dapat ditutup. Coba lagi");
+              }
+            })();
+            break;
+        }
+      }
+    },
+    [router, speakReplies],
+  );
 
   const send = useCallback(
     async (raw: string) => {
@@ -303,19 +462,51 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
       const attached = photo;
       const history = entries
         .filter((entry) => !entry.failed && entry.text)
-        .slice(-12)
+        .slice(-HISTORY_MESSAGES)
         .map((entry) => ({ role: entry.role, text: entry.text }));
       setEntries((current) => [
         ...current,
         { id: newId(), role: "user", text: message, photoColor: attached?.attachment.primary_color },
       ]);
       setDraft("");
-      setPhoto(null);
       setNotice(null);
       setMode("thinking");
+      setStreamText("");
+      setStreamTools([]);
+      const input = { message, history, context: getContext(), attachment: attached?.attachment };
+      let receivedEvent = false;
       try {
-        applyReply(await sendVirtyMessage({ message, history, context: getContext(), attachment: attached?.attachment }));
+        const reply = await streamVirtyMessage(input, (event) => {
+          if (event.type === "delta" && event.text) {
+            receivedEvent = true;
+            setStreamText((current) => current + event.text);
+          } else if (event.type === "tool" && event.tool) {
+            // Tool sudah berjalan di server sejak event ini tiba. Jangan pernah
+            // mengulang pesan lewat /chat setelahnya: aksi tulis (buat produk,
+            // ubah stok, keranjang) bisa tereksekusi dua kali.
+            receivedEvent = true;
+            const tool = event.tool;
+            setStreamTools((current) => (current.includes(tool) ? current : [...current, tool]));
+          }
+        });
+        applyReply(reply);
       } catch (reason: unknown) {
+        // Fallback hanya bila belum ada kejadian apa pun dari server (mis. SSE
+        // ditolak proxy). Bila tool/teks sudah sempat tiba, mengulang /chat
+        // akan menjalankan ulang giliran yang sama di server.
+        if (!receivedEvent) {
+          try {
+            applyReply(await sendVirtyMessage(input));
+            return;
+          } catch (fallbackReason: unknown) {
+            setStreamText("");
+            setStreamTools([]);
+            setEntries((current) => [...current, { id: newId(), role: "assistant", text: errorText(fallbackReason), failed: true }]);
+            return;
+          }
+        }
+        setStreamText("");
+        setStreamTools([]);
         setEntries((current) => [...current, { id: newId(), role: "assistant", text: errorText(reason), failed: true }]);
       } finally {
         setMode("idle");
@@ -328,7 +519,18 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
     setEntries((current) => current.map((entry) => (entry.id === entryId ? { ...entry, confirm: undefined } : entry)));
     setMode("thinking");
     try {
-      applyReply(await confirmVirtyDelete(pending.product_id, getContext()));
+      const context = getContext();
+      let reply: VirtyReply;
+      if (pending.kind === "store_purge") {
+        reply = await confirmVirtyPurgeStore(pending.store_id, context);
+      } else if (pending.kind === "store") {
+        reply = await confirmVirtyStoreDelete(pending.store_id, context);
+      } else if (pending.kind === "products") {
+        reply = await confirmVirtyDeletes((pending.products ?? []).map((item) => item.product_id), context);
+      } else {
+        reply = await confirmVirtyDelete(pending.product_id ?? "", context);
+      }
+      applyReply(reply);
     } catch (reason: unknown) {
       setEntries((current) => [...current, { id: newId(), role: "assistant", text: errorText(reason), failed: true }]);
     } finally {
@@ -337,9 +539,36 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
   };
 
   const cancelDelete = (entryId: string, pending: VirtyPendingDelete) => {
+    const text =
+      pending.kind === "store_purge"
+        ? `Oke, toko ${pending.store_name ?? "kamu"} tidak jadi dihapus permanen — masih utuh.`
+        : pending.kind === "store"
+          ? `Oke, toko ${pending.store_name ?? "kamu"} tetap aktif.`
+          : pending.kind === "products"
+            ? `Oke, ${pending.products?.length ?? 0} produk tetap di rak.`
+            : `Oke, ${pending.product_name} tetap di rak.`;
     setEntries((current) => [
       ...current.map((entry) => (entry.id === entryId ? { ...entry, confirm: undefined } : entry)),
-      { id: newId(), role: "assistant", text: `Oke, ${pending.product_name} tetap di rak.` },
+      { id: newId(), role: "assistant", text },
+    ]);
+  };
+
+  const confirmRedeem = async (entryId: string, pending: VirtyPendingRedeem) => {
+    setEntries((current) => current.map((entry) => (entry.id === entryId ? { ...entry, redeem: undefined } : entry)));
+    setMode("thinking");
+    try {
+      applyReply(await confirmVirtyRedeem(pending.code, getContext()));
+    } catch (reason: unknown) {
+      setEntries((current) => [...current, { id: newId(), role: "assistant", text: errorText(reason), failed: true }]);
+    } finally {
+      setMode("idle");
+    }
+  };
+
+  const cancelRedeem = (entryId: string, pending: VirtyPendingRedeem) => {
+    setEntries((current) => [
+      ...current.map((entry) => (entry.id === entryId ? { ...entry, redeem: undefined } : entry)),
+      { id: newId(), role: "assistant", text: `Oke, voucher ${pending.code} belum ditukar dan tetap aktif.` },
     ]);
   };
 
@@ -348,8 +577,23 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
     if (!recorder?.recording) return;
     setMode("transcribing");
     try {
-      const audio = await recorder.stop();
-      const text = await transcribe(audio);
+      let text: string;
+      if (recorder instanceof WebSpeechRecorder) {
+        text = await recorder.stop();
+      } else {
+        const audio = await recorder.stop();
+        try {
+          text = await transcribe(audio);
+        } catch (reason: unknown) {
+          const outage =
+            (reason instanceof ApiError && [429, 502, 503, 504].includes(reason.status)) || reason instanceof TypeError;
+          if (outage && isWebSpeechSupported()) {
+            setWebSpeechFallback(true);
+            throw new RecorderError("Transkripsi server sedang tidak tersedia. Virty beralih ke suara browser — tekan mic dan bicara lagi, ya.");
+          }
+          throw reason;
+        }
+      }
       if (!text) throw new RecorderError("Virty tidak mendengar kata apa pun. Coba lagi lebih dekat ke mikrofon.");
       if (autoSend) {
         await send(text);
@@ -367,12 +611,15 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
 
   const startRecording = async () => {
     setNotice(null);
-    const recorder = new VoiceRecorder(() => stopRef.current());
+    const recorder = serverSttReady
+      ? new VoiceRecorder(() => stopRef.current())
+      : new WebSpeechRecorder(() => stopRef.current());
     recorderRef.current = recorder;
     try {
       await recorder.start();
       setMode("listening");
     } catch (reason: unknown) {
+      recorder.cancel();
       recorderRef.current = null;
       setNotice(errorText(reason));
     }
@@ -383,8 +630,11 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
     setPreparingPhoto(true);
     try {
       const extraction = await extractGarmentImage(file, "auto");
-      const texture =
-        extraction.patternTexture && isApiEnabled() ? await uploadImage("fabric-textures", extraction.patternTexture) : null;
+      const [texture, photo] = await Promise.all([
+        extraction.patternTexture && isApiEnabled() ? uploadImage("fabric-textures", extraction.patternTexture) : Promise.resolve(null),
+        // Foto asli wajib untuk create_product: warna/motif 3D dan panel detail memakai foto ini.
+        uploadImage("product-photos", await prepareImageFile(file)),
+      ]);
       setPhoto({
         preview: URL.createObjectURL(file),
         attachment: {
@@ -393,6 +643,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
           texture_mode: texture ? extraction.textureMode : "plain",
           pattern_texture_url: texture,
           color_name: describeColor(extraction.primaryColor),
+          image_url: photo,
         },
       });
       inputRef.current?.focus();
@@ -425,7 +676,8 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
   };
 
   const chatReady = status?.chat === true;
-  const micReady = status?.stt === true && isRecordingSupported();
+  const serverSttReady = status?.stt === true && isRecordingSupported() && !webSpeechFallback;
+  const micReady = serverSttReady || (chatReady && isWebSpeechSupported());
   const statusLine =
     mode === "listening"
       ? "Mendengarkan…"
@@ -438,7 +690,8 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
   const recorder = recorderRef.current;
 
   return (
-    <div className={cn("pointer-events-none fixed z-40 flex flex-col items-end gap-3", anchorClassName)}>
+    <>
+      <div className={cn("pointer-events-none fixed z-40 flex flex-col items-end gap-3", anchorClassName)}>
       {open ? (
         <section
           role="dialog"
@@ -453,6 +706,17 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
                 {statusLine}
               </p>
             </div>
+            {entries.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => void clearHistory()}
+                className="rounded-lg p-1.5 text-muted transition-colors hover:bg-canvas-soft hover:text-ink"
+                aria-label="Hapus riwayat obrolan Virty"
+                title="Hapus riwayat obrolan"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -535,13 +799,41 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
                       onCancel={(pending) => cancelDelete(entry.id, pending)}
                     />
                   ) : null}
+                  {entry.redeem ? (
+                    <ConfirmRedeem
+                      pending={entry.redeem}
+                      disabled={busy}
+                      onConfirm={(pending) => void confirmRedeem(entry.id, pending)}
+                      onCancel={(pending) => cancelRedeem(entry.id, pending)}
+                    />
+                  ) : null}
                 </div>
               ),
             )}
             {mode === "thinking" ? (
-              <p className="inline-flex items-center gap-2 text-sm text-muted">
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Virty sedang mencari…
-              </p>
+              streamText || streamTools.length ? (
+                <div className="space-y-2">
+                  {streamTools.length ? (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {streamTools.map((tool) => (
+                        <li key={tool} className="inline-flex items-center gap-1 rounded-md bg-ice px-2 py-0.5 text-[11px] font-medium text-navy">
+                          <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                          {TOOL_LABELS[tool] ?? tool}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {streamText ? (
+                    <p className="max-w-[92%] whitespace-pre-wrap rounded-2xl rounded-bl-md bg-canvas-soft px-3.5 py-2 text-sm">
+                      {streamText}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="inline-flex items-center gap-2 text-sm text-muted">
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Virty sedang mencari…
+                </p>
+              )
             ) : null}
           </div>
 
@@ -607,7 +899,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
                       onChange={(event) => {
                         const file = event.target.files?.[0];
                         event.target.value = "";
-                        if (file) void attachPhoto(file);
+                        if (file) setCropFile(file);
                       }}
                     />
                     <button
@@ -616,7 +908,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
                       disabled={!chatReady || busy || preparingPhoto}
                       className="rounded-lg p-2 text-muted transition-colors hover:text-primary disabled:opacity-40"
                       aria-label="Lampirkan foto pakaian"
-                      title="Lampirkan foto pakaian"
+                      title="Lampirkan foto pakaian (bisa dipotong)"
                     >
                       {preparingPhoto ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="size-4" aria-hidden="true" />}
                     </button>
@@ -671,6 +963,21 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
               Kirim otomatis setelah selesai bicara
             </label>
           ) : null}
+          {chatReady && typeof window !== "undefined" && "speechSynthesis" in window ? (
+            <label className="flex items-center gap-2 px-4 pb-2.5 text-[11px] text-muted">
+              <input
+                type="checkbox"
+                checked={speakReplies}
+                onChange={(event) => {
+                  setSpeakReplies(event.target.checked);
+                  window.localStorage.setItem(SPEAK_KEY, event.target.checked ? "1" : "0");
+                  if (!event.target.checked) window.speechSynthesis.cancel();
+                }}
+                className="accent-[#4169E1]"
+              />
+              Bacakan jawaban Virty
+            </label>
+          ) : null}
         </section>
       ) : null}
 
@@ -690,7 +997,22 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
           aria-hidden="true"
         />
       </button>
-    </div>
+      </div>
+
+      {cropFile ? (
+        <ImageCropper
+          file={cropFile}
+          aspect={4 / 3}
+          title="Potong foto produk"
+          hint="Geser dan zoom foto agar produk pas di bingkai 4:3. Setelah dipakai, Virty membaca warna & motif dari area ini dan foto tampil di panel detail produk."
+          onCancel={() => setCropFile(null)}
+          onConfirm={(cropped) => {
+            setCropFile(null);
+            void attachPhoto(cropped);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -705,11 +1027,44 @@ function ConfirmDelete({
   onConfirm: (pending: VirtyPendingDelete) => void;
   onCancel: (pending: VirtyPendingDelete) => void;
 }) {
+  const count = pending.products?.length ?? 0;
+  const purge = pending.kind === "store_purge";
   return (
     <div className="rounded-lg border border-danger p-3 text-sm">
-      <p>
-        Hapus <span className="font-semibold">{pending.product_name}</span> dari rak tokomu?
-      </p>
+      {purge ? (
+        <div>
+          <p>
+            Hapus <span className="font-semibold">PERMANEN</span> toko{" "}
+            <span className="font-semibold">{pending.store_name}</span>?
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            Produk dan ulasannya ikut terhapus dan <span className="font-semibold">tidak bisa dipulihkan</span>. Kalau hanya ingin
+            menyembunyikannya, pilih &quot;Nonaktifkan&quot; saja.
+          </p>
+        </div>
+      ) : pending.kind === "store" ? (
+        <p>
+          Nonaktifkan toko <span className="font-semibold">{pending.store_name}</span>? Toko hilang dari peta; riwayat pesanan tetap
+          tersimpan.
+        </p>
+      ) : pending.kind === "products" ? (
+        <div>
+          <p>
+            Hapus <span className="font-semibold">{count} produk</span> ini dari rak tokomu?
+          </p>
+          <ul className="mt-1.5 max-h-28 space-y-0.5 overflow-y-auto text-xs text-muted">
+            {(pending.products ?? []).map((item) => (
+              <li key={item.product_id} className="truncate">
+                · {item.product_name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p>
+          Hapus <span className="font-semibold">{pending.product_name}</span> dari rak tokomu?
+        </p>
+      )}
       <div className="mt-2 flex gap-2">
         <button
           type="button"
@@ -717,7 +1072,56 @@ function ConfirmDelete({
           disabled={disabled}
           className="inline-flex items-center gap-1.5 rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
         >
-          <Trash2 className="size-3.5" aria-hidden="true" /> Ya, hapus
+          <Trash2 className="size-3.5" aria-hidden="true" />{" "}
+          {purge ? "Ya, hapus permanen" : pending.kind === "store" ? "Ya, nonaktifkan" : "Ya, hapus"}
+        </button>
+        <button type="button" onClick={() => onCancel(pending)} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">
+          Batal
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmRedeem({
+  pending,
+  disabled,
+  onConfirm,
+  onCancel,
+}: {
+  pending: VirtyPendingRedeem;
+  disabled: boolean;
+  onConfirm: (pending: VirtyPendingRedeem) => void;
+  onCancel: (pending: VirtyPendingRedeem) => void;
+}) {
+  return (
+    <div className="rounded-lg border border-primary p-3 text-sm">
+      <p>
+        Tukar voucher <span className="font-semibold">{pending.code}</span>
+        {pending.store_name ? ` untuk toko ${pending.store_name}` : ""}? Penukaran{" "}
+        <span className="font-semibold">sekali pakai dan tidak bisa dibatalkan</span> — pastikan barang sudah diserahkan ke pembeli.
+      </p>
+      <p className="mt-1 text-xs text-muted">
+        Pesanan {pending.order_code || "-"} · total {formatRupiah(pending.total)}
+      </p>
+      {pending.items?.length ? (
+        <ul className="mt-1.5 max-h-28 space-y-0.5 overflow-y-auto text-xs text-muted">
+          {pending.items.map((item, index) => (
+            <li key={`${item.name}-${index}`} className="truncate">
+              · {item.name} x{item.quantity}
+              {item.size ? ` (${item.size})` : ""}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          onClick={() => onConfirm(pending)}
+          disabled={disabled}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+        >
+          <Check className="size-3.5" aria-hidden="true" /> Ya, tukar voucher
         </button>
         <button type="button" onClick={() => onCancel(pending)} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">
           Batal

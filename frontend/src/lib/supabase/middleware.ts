@@ -80,5 +80,12 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
+  // Halaman terautentikasi tidak boleh di-cache browser/proxy: tombol back
+  // setelah logout harus memuat ulang dan melewati middleware, bukan
+  // menampilkan salinan lama dari cache.
+  if (isProtectedPath(request.nextUrl.pathname)) {
+    supabaseResponse.headers.set("Cache-Control", "no-store, max-age=0");
+  }
+
   return supabaseResponse;
 }

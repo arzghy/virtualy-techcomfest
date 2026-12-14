@@ -13,7 +13,8 @@ interface TouchJoystickProps {
 
 /**
  * Joystick untuk berjalan di butik 3D lewat layar sentuh. Menoleh tetap dengan menggeser
- * layar; komponen ini hanya tampil pada perangkat ber-pointer kasar (lihat boutique.css).
+ * layar; komponen ini hanya tampil pada perangkat ber-pointer kasar, dan disembunyikan
+ * lagi bila mouse/keyboard eksternal terdeteksi (lihat boutique.css & use-external-input.ts).
  */
 export function TouchJoystick({ onMove, hidden = false }: TouchJoystickProps) {
   const baseRef = useRef<HTMLDivElement>(null);

@@ -1,132 +1,52 @@
 package virty
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
-	"mime/multipart"
-	"net/http"
-	"net/textproto"
+	"regexp"
 	"strings"
-	"time"
 )
 
-// STTKeyterms membantu ElevenLabs mengenali istilah domain Virtualy.
+// STTKeyterms membantu penyedia STT mengenali istilah domain Virtualy
+// (dikirim lewat parameter prompt di Groq Whisper): nama brand, jenis
+// pakaian, kata perintah UI, dan kota yang sering disebut pengguna.
 var STTKeyterms = []string{
 	"Virty", "Virtualy", "kaos lengan pendek", "kaos lengan panjang", "celana panjang", "celana pendek",
 	"rok panjang", "rok pendek", "kemeja lengan pendek", "kemeja lengan panjang", "jaket", "sepatu",
-	"Mapbox", "diskon", "stok", "oversized", "sneakers",
+	"diskon", "stok", "oversized", "sneakers",
+	"keranjang", "kasir", "ruang coba", "rak", "peta", "pesanan", "voucher", "omzet", "ulasan", "rating",
+	"logout", "profil", "beranda", "ukuran", "warna", "foto", "unggah", "toko", "butik",
+	"Bogor", "Bandung", "Jakarta", "Surabaya", "Semarang", "Yogyakarta", "Depok", "Tangerang", "Bekasi", "Malang",
 }
 
-// Transcriber mengubah rekaman suara menjadi teks.
+// transcriptFixes memperbaiki salah dengar yang umum dan tidak ambigu pada
+// istilah domain. Hanya kata utuh (word boundary) yang diganti, sehingga
+// kata lain yang kebetulan mirip tidak ikut berubah.
+var transcriptFixes = []struct {
+	pattern *regexp.Regexp
+	repl    string
+}{
+	{regexp.MustCompile(`(?i)\b(virti|firti|viti|vir ti)\b`), "Virty"},
+	{regexp.MustCompile(`(?i)\b(virtuali|virtual i|virtualy)\b`), "Virtualy"},
+	{regexp.MustCompile(`(?i)\b(log out|lok out|logaut|lok aut)\b`), "logout"},
+}
+
+// normalizeTranscript merapikan hasil STT sebelum dikirim ke agen, supaya
+// typo ringan pada nama brand/perintah tidak menggagalkan eksekusi tool.
+func normalizeTranscript(text string) string {
+	text = strings.TrimSpace(text)
+	for _, fix := range transcriptFixes {
+		text = fix.pattern.ReplaceAllString(text, fix.repl)
+	}
+	return text
+}
+
+// Transcriber mengubah rekaman suara menjadi teks. Satu-satunya penyedia
+// server adalah Groq Whisper; bila tidak aktif, frontend memakai Web Speech
+// API browser sebagai fallback.
 type Transcriber interface {
 	Transcribe(ctx context.Context, audio []byte, filename, contentType string) (string, error)
 }
 
-// ElevenLabs adalah klien Speech-to-Text ElevenLabs.
-type ElevenLabs struct {
-	APIKey   string
-	Model    string
-	Language string
-	BaseURL  string
-	Client   *http.Client
-}
-
 // ErrSTTUnavailable berarti layanan transkripsi gagal.
 var ErrSTTUnavailable = errors.New("speech-to-text unavailable")
-
-type sttAttempt struct {
-	model    string
-	keyterms bool
-}
-
-// Transcribe mencoba model yang dikonfigurasi dengan keyterms, lalu tanpa
-// keyterms, lalu scribe_v2 bila permintaan ditolak sebagai tidak valid.
-func (e *ElevenLabs) Transcribe(ctx context.Context, audio []byte, filename, contentType string) (string, error) {
-	model := e.Model
-	if model == "" {
-		model = "scribe_v3"
-	}
-	attempts := []sttAttempt{{model, true}, {model, false}}
-	if model != "scribe_v2" {
-		attempts = append(attempts, sttAttempt{"scribe_v2", false})
-	}
-	var lastErr error
-	for _, attempt := range attempts {
-		text, status, err := e.request(ctx, audio, filename, contentType, attempt)
-		if err == nil {
-			return text, nil
-		}
-		lastErr = err
-		if status != http.StatusBadRequest && status != http.StatusUnprocessableEntity {
-			break
-		}
-	}
-	return "", lastErr
-}
-
-func (e *ElevenLabs) request(ctx context.Context, audio []byte, filename, contentType string, attempt sttAttempt) (string, int, error) {
-	var body bytes.Buffer
-	form := multipart.NewWriter(&body)
-	_ = form.WriteField("model_id", attempt.model)
-	if e.Language != "" {
-		_ = form.WriteField("language_code", e.Language)
-	}
-	_ = form.WriteField("tag_audio_events", "false")
-	if attempt.keyterms {
-		for _, term := range STTKeyterms {
-			_ = form.WriteField("keyterms", term)
-		}
-	}
-	header := make(textproto.MIMEHeader)
-	header.Set("Content-Disposition", fmt.Sprintf(`form-data; name="file"; filename=%q`, filename))
-	header.Set("Content-Type", contentType)
-	part, err := form.CreatePart(header)
-	if err != nil {
-		return "", 0, err
-	}
-	if _, err := part.Write(audio); err != nil {
-		return "", 0, err
-	}
-	if err := form.Close(); err != nil {
-		return "", 0, err
-	}
-
-	base := strings.TrimRight(e.BaseURL, "/")
-	if base == "" {
-		base = "https://api.elevenlabs.io"
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/speech-to-text", &body)
-	if err != nil {
-		return "", 0, err
-	}
-	req.Header.Set("Content-Type", form.FormDataContentType())
-	req.Header.Set("xi-api-key", e.APIKey)
-	client := e.Client
-	if client == nil {
-		client = &http.Client{Timeout: 60 * time.Second}
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", 0, fmt.Errorf("%w: %v", ErrSTTUnavailable, err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		snippet := string(raw)
-		if len(snippet) > 300 {
-			snippet = snippet[:300]
-		}
-		return "", resp.StatusCode, fmt.Errorf("%w: HTTP %d: %s", ErrSTTUnavailable, resp.StatusCode, snippet)
-	}
-	var out struct {
-		Text string `json:"text"`
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return "", resp.StatusCode, fmt.Errorf("%w: decode: %v", ErrSTTUnavailable, err)
-	}
-	return strings.TrimSpace(out.Text), resp.StatusCode, nil
-}

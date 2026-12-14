@@ -2,17 +2,21 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { VirtyPageWidget } from "@/components/virty/VirtyPageWidget";
 
 /** Kerangka halaman pesanan & voucher, mengikuti gaya halaman profil. */
 export function PaymentShell({
   title,
   backHref = "/dashboard",
   backLabel = "Kembali ke peta",
+  virtyView,
   children,
 }: {
   title: string;
   backHref?: string;
   backLabel?: string;
+  /** Bila diisi, widget Virty tampil dengan konteks layar halaman ini. */
+  virtyView?: "orders" | "voucher";
   children: ReactNode;
 }) {
   return (
@@ -31,6 +35,7 @@ export function PaymentShell({
         <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">{title}</h1>
         {children}
       </div>
+      {virtyView ? <VirtyPageWidget view={virtyView} /> : null}
     </main>
   );
 }
