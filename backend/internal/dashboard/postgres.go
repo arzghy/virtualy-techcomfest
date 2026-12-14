@@ -305,7 +305,7 @@ const productColumns = `
     id::text, store_id::text, name, category, price::float8, stock,
     array_to_string(sizes, ', '), discount_percent::float8, color_name, photo_url,
     coalesce(dominant_color, '#FFFFFF'), coalesce(secondary_color, dominant_color, '#FFFFFF'),
-    texture_mode, fabric_texture_url, pattern_repeat::float8, video_url, created_at`
+    texture_mode, fabric_texture_url, pattern_repeat::float8, created_at`
 
 func scanProduct(row rowScanner) (Product, error) {
 	var (
@@ -317,7 +317,7 @@ func scanProduct(row rowScanner) (Product, error) {
 		&product.Sizes, &product.DiscountPercent, &product.ColorName, &product.ImageURL,
 		&product.Appearance.PrimaryColor, &product.Appearance.SecondaryColor,
 		&product.Appearance.TextureMode, &product.Appearance.PatternTexture, &product.Appearance.PatternRepeat,
-		&product.VideoURL, &product.CreatedAt,
+		&product.CreatedAt,
 	)
 	if err != nil {
 		return Product{}, err
@@ -398,21 +398,6 @@ VALUES ($1, $2, $3::numeric, $4::numeric, $5, $6, $7, $8, $9, $10, $11::float8, 
 RETURNING`+productColumns, append(args, storeID)...))
 	if err != nil {
 		return Product{}, mapWriteError("create product", err)
-	}
-	return product, nil
-}
-
-func (p *Postgres) SetProductVideo(ctx context.Context, storeID, productID string, videoURL *string) (Product, error) {
-	product, err := scanProduct(p.pool.QueryRow(ctx, `
-UPDATE public.products
-SET video_url = $1
-WHERE id = $2 AND store_id = $3 AND is_active
-RETURNING`+productColumns, videoURL, productID, storeID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Product{}, ErrNotFound
-	}
-	if err != nil {
-		return Product{}, mapWriteError("set product video", err)
 	}
 	return product, nil
 }
