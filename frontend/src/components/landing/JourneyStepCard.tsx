@@ -8,7 +8,7 @@ import type { MouseEvent } from "react";
 export const JOURNEY_STEPS = [
   {
     num: "01",
-    tag: "Peta Spasial",
+    tag: "Peta spasial",
     title: "Temukan Toko",
     desc: "Jelajahi peta untuk menemukan toko dan brand fesyen UMKM terdekat.",
     href: "#for-shops",
@@ -22,14 +22,14 @@ export const JOURNEY_STEPS = [
   },
   {
     num: "03",
-    tag: "AR Fitting",
+    tag: "AR fitting",
     title: "Coba di Browser",
     desc: "Padu padankan warna serta ukuran lewat AR sebelum berkunjung.",
     href: "#fitting",
   },
   {
     num: "04",
-    tag: "Pickup Pass",
+    tag: "Pickup pass",
     title: "Ambil di Toko",
     desc: "Selesaikan pembayaran aman, lalu tunjukkan pass digital di toko.",
     href: "#pickup",
@@ -140,7 +140,7 @@ export function JourneyStepCard({
           </span>
 
           <span
-            className={`inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] ${
+            className={`inline-flex items-center gap-1.5 text-xs font-medium ${
               onLightCard
                 ? "text-[#4169e1]"
                 : isActive
