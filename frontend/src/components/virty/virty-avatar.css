@@ -1,0 +1,39 @@
+/* Kepala Virty bergerak ringan ketika tampilan chat muncul. */
+.virty-chat-head,
+[aria-label="Obrolan dengan Virty"] > header > svg:first-child {
+  animation: virty-head-hello 460ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+[aria-label="Obrolan dengan Virty"] > header > svg:first-child,
+:is([aria-label="Buka Virty"], [aria-label="Tutup Virty"]) > svg:first-child {
+  background: url("/images/virty/head.webp") center / contain no-repeat;
+}
+
+[aria-label="Obrolan dengan Virty"] > header > svg:first-child > *,
+:is([aria-label="Buka Virty"], [aria-label="Tutup Virty"]) > svg:first-child > * {
+  visibility: hidden;
+}
+
+button:is([aria-label="Buka Virty"], [aria-label="Tutup Virty"]) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+button[aria-label="Tutup Virty"] > svg:first-child {
+  animation: virty-head-hello 460ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes virty-head-hello {
+  0% { transform: translateY(2px) rotate(-9deg) scale(.9); }
+  56% { transform: translateY(-2px) rotate(5deg) scale(1.04); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .virty-chat-head,
+  [aria-label="Obrolan dengan Virty"] > header > svg:first-child,
+  button[aria-label="Tutup Virty"] > svg:first-child {
+    animation: none;
+  }
+}

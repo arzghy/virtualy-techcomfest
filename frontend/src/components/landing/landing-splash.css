@@ -1,0 +1,80 @@
+/* Animasi sutra cahaya, garis siluet butik, dan progres benang Royal Blue pada splash screen. */
+@keyframes splash-aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, 5%, 0) scale(1.1);
+  }
+}
+
+@keyframes splash-silk-sweep {
+  0% {
+    transform: translate3d(-45%, -10%, 0) rotate(-14deg);
+  }
+  50% {
+    transform: translate3d(30%, 8%, 0) rotate(-10deg);
+  }
+  100% {
+    transform: translate3d(-45%, -10%, 0) rotate(-14deg);
+  }
+}
+
+@keyframes splash-trace-draw {
+  0% {
+    stroke-dashoffset: 180;
+    opacity: 0.35;
+  }
+  50% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -180;
+    opacity: 0.35;
+  }
+}
+
+.splash-aurora {
+  background:
+    radial-gradient(46% 42% at 24% 26%, rgba(143, 205, 243, 0.34), transparent 70%),
+    radial-gradient(42% 38% at 78% 72%, rgba(207, 239, 242, 0.28), transparent 72%),
+    radial-gradient(50% 44% at 50% 50%, rgba(29, 53, 87, 0.26), transparent 74%);
+  animation: splash-aurora-drift 7.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.splash-silk-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(207, 239, 242, 0.08) 38%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(207, 239, 242, 0.08) 62%,
+    transparent 100%
+  );
+  animation: splash-silk-sweep 5.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+
+.splash-trace-path {
+  stroke-dasharray: 180;
+  animation: splash-trace-draw 3.2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+html[data-motion="reduced"] .splash-aurora,
+html[data-motion="reduced"] .splash-silk-sweep,
+html[data-motion="reduced"] .splash-trace-path {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-aurora,
+  .splash-silk-sweep,
+  .splash-trace-path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

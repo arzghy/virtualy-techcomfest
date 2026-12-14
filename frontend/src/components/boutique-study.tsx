@@ -7,10 +7,10 @@ export function BoutiqueStudy() {
         role="img"
         aria-labelledby="boutique-study-title boutique-study-description"
       >
-        <title id="boutique-study-title">Studi garis sebuah butik virtual</title>
+        <title id="boutique-study-title">Studi garis sebuah toko virtual</title>
         <desc id="boutique-study-description">
           Denah arsitektural minimal dengan rak busana, cermin, dan pintu menuju
-          ruang butik.
+          ruang toko.
         </desc>
         <g fill="none" stroke="currentColor" strokeWidth="1.25">
           <path d="M70 548H490" />
@@ -41,7 +41,7 @@ export function BoutiqueStudy() {
         </g>
       </svg>
       <figcaption className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 border-t border-navy pt-3 font-sans text-xs text-navy dark:border-cornflower dark:text-cornflower">
-        <span>Studi ruang butik</span>
+        <span>Studi ruang toko</span>
         <span>Fase 01</span>
       </figcaption>
     </figure>
