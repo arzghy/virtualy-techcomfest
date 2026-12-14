@@ -220,6 +220,10 @@ func TestMidtransClient(t *testing.T) {
 	if details["gross_amount"].(float64) != 175000 {
 		t.Fatalf("gross_amount = %v", details["gross_amount"])
 	}
+	expiry, _ := gotBody["expiry"].(map[string]any)
+	if expiry["unit"] != "minute" || expiry["duration"].(float64) != PendingValidity.Minutes() {
+		t.Fatalf("expiry = %v", gotBody["expiry"])
+	}
 	status, err := m.Status(context.Background(), "ORD-1")
 	if err != nil || status.TransactionStatus != "settlement" {
 		t.Fatalf("Status = %+v, %v", status, err)

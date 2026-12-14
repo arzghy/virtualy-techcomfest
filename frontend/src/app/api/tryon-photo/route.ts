@@ -1,10 +1,37 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 
 export const runtime = "nodejs";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_GARMENTS = 3;
 const OPENAI_TIMEOUT_MS = 120_000;
+// Setiap foto AI berbiaya: batasi per akun dalam satu jam (per proses server).
+const HOURLY_LIMIT = 20;
+const usage = new Map<string, number[]>();
+
+function takeQuota(userId: string, now = Date.now()): boolean {
+  const recent = (usage.get(userId) ?? []).filter((time) => now - time < 3_600_000);
+  if (recent.length >= HOURLY_LIMIT) {
+    usage.set(userId, recent);
+    return false;
+  }
+  recent.push(now);
+  usage.set(userId, recent);
+  return true;
+}
+
+/** ID pengguna dari sesi Supabase (cookie), atau null bila belum masuk. */
+async function currentUserId(): Promise<string | null> {
+  if (!hasSupabaseConfig()) return null;
+  try {
+    const { data } = await (await createClient()).auth.getUser();
+    return data.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 interface GarmentInput {
   name: string;
@@ -73,6 +100,11 @@ export async function POST(request: Request) {
       { configured: false, message: "Foto HD belum dikonfigurasi. Pasang OPENAI_API_KEY di server." },
       { status: 503 },
     );
+  }
+
+  const userId = await currentUserId();
+  if (!userId) {
+    return NextResponse.json({ message: "Masuk dulu untuk memakai foto AI ruang coba." }, { status: 401 });
   }
 
   let body: TryOnPhotoRequest;
@@ -148,6 +180,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { message: reason instanceof Error ? reason.message : "Gambar tidak valid." },
       { status: 400 },
+    );
+  }
+
+  if (!takeQuota(userId)) {
+    return NextResponse.json(
+      { message: `Batas ${HOURLY_LIMIT} foto AI per jam tercapai. Coba lagi nanti.` },
+      { status: 429 },
     );
   }
 

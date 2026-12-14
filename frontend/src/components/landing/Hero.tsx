@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useTheme } from "@/components/theme-provider";
+import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { createBoutiqueScene, ThemeMode } from "./boutique-scene";
 
@@ -53,6 +55,23 @@ export default function Hero({ mode, onToggleMode, onEnter }: {
   const [ready, setReady] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
   const [pastBoutique, setPastBoutique] = useState(false);
+  // Pengunjung yang sudah masuk langsung diarahkan ke peta, bukan ke halaman masuk.
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    if (!hasSupabaseConfig()) return;
+    let active = true;
+    createClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (active) setSignedIn(Boolean(data.session));
+      })
+      .catch(() => {
+        // Tanpa sesi, tombol tetap "Masuk".
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   useEffect(() => {
     if (!heroRef.current) return;
     const observer = new IntersectionObserver(([entry]) => {
@@ -202,12 +221,12 @@ export default function Hero({ mode, onToggleMode, onEnter }: {
         <div className="pointer-events-auto flex items-center gap-3">
           <ThemeToggle mode={mode} onToggle={onToggleMode} />
           <Link
-            href="/login"
+            href={signedIn ? "/dashboard" : "/login"}
             className={`rounded-full px-4 py-2 text-sm font-semibold ring-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower ${
               dark ? "text-white ring-white/25 hover:bg-white/15" : "bg-white/70 text-navy ring-navy/15 hover:bg-white/90"
             }`}
           >
-            Masuk
+            {signedIn ? "Buka peta" : "Masuk"}
           </Link>
         </div>
       </div>
