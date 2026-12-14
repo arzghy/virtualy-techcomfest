@@ -6,7 +6,7 @@ import { useTheme } from "@/components/theme-provider";
 import "@/components/landing/landing.css";
 
 const mascotLines = [
-  "Siap masuk dan menata koleksi butikmu?",
+  "Siap masuk dan menata koleksi tokomu?",
   "Pajangan 3D menunggumu di dalam.",
   "Kamu juga bisa cek toko sekitar di peta nanti.",
 ];
@@ -43,7 +43,7 @@ export function LoginHero2D() {
 
   return (
     <section
-      aria-label="Ilustrasi 2D butik Virtualy dan maskot Virty"
+      aria-label="Ilustrasi toko Virtualy dan maskot Virty"
       className="relative flex flex-col justify-between overflow-hidden bg-ice px-6 pb-8 pt-7 text-navy transition-colors duration-500 dark:bg-night dark:text-white sm:px-10 sm:pb-10 sm:pt-9 lg:sticky lg:top-0 lg:h-[100dvh] lg:px-14 lg:py-12"
     >
       {/* Top-left floating wordmark (no navbar) */}
@@ -75,7 +75,7 @@ export function LoginHero2D() {
             viewBox="0 0 800 500"
             className="block h-auto w-full select-none"
             role="img"
-            aria-label="Butik Virtualy 2D dengan rak pakaian, lemari pajangan, jendela kota, dan lampu gantung"
+            aria-label="Toko Virtualy dengan rak pakaian, lemari pajangan, jendela kota, dan lampu gantung"
           >
             <defs>
               <linearGradient id="login-win-sky" x1="0" y1="0" x2="0" y2="1">
@@ -342,7 +342,7 @@ export function LoginHero2D() {
             >
               <img
                 src="/images/landing/vivi-base.webp"
-                alt="Virty, maskot butik Virtualy"
+                alt="Virty, maskot Virtualy"
                 draggable={false}
                 className="absolute inset-0 h-full w-full select-none drop-shadow-[0_10px_18px_rgba(29,53,87,0.22)]"
               />
@@ -373,7 +373,7 @@ export function LoginHero2D() {
       {/* Editorial 2D Hero Headline */}
       <div className="relative z-10 max-w-xl">
         <h1 className="font-display text-3xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-4xl xl:text-[2.75rem]">
-          Ruang butik lokal, kini bisa dijelajahi dari layar.
+          Toko lokal, kini bisa dijelajahi dari layar.
         </h1>
         <p className={`mt-3 text-sm leading-6 sm:text-base ${dark ? "text-white/70" : "text-navy/75"}`}>
           Kelola koleksi pakaian tiga dimensi, tandai lokasi tokomu di peta, dan sapa pembeli bersama Virty.

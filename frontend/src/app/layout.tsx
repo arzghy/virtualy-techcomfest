@@ -3,11 +3,11 @@ import { Bitter, Poppins } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { themeInitializationScript } from "@/lib/theme";
 import "./globals.css";
+import "@/components/virty/virty-avatar.css";
 
 const bitter = Bitter({
   variable: "--font-brand",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -20,7 +20,7 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   title: {
-    default: "Virtualy — Ruang baru untuk fesyen lokal",
+    default: "Virtualy · Ruang baru untuk fesyen lokal",
     template: "%s | Virtualy",
   },
   description:

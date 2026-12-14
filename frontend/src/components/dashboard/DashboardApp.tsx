@@ -129,7 +129,7 @@ export function DashboardApp({
         });
     };
     reload();
-    // Toko dan produk bisa berubah di tab butik; muat ulang saat kembali.
+    // Toko dan produk bisa berubah di tab toko 3D; muat ulang saat kembali.
     const refresh = () => {
       reload();
       setMetaVersion((value) => value + 1);
@@ -151,7 +151,7 @@ export function DashboardApp({
       });
     }
     return result;
-    // metaVersion memaksa hitung ulang setelah produk berubah di butik.
+    // metaVersion memaksa hitung ulang setelah produk berubah di toko 3D.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stores, metaVersion]);
 
@@ -259,7 +259,7 @@ export function DashboardApp({
     [stores],
   );
 
-  // Kembali dari butik atau resi: fokus ke pin toko yang dituju tanpa menyisakan ?toko= di URL.
+  // Kembali dari toko 3D atau resi: fokus ke pin toko yang dituju tanpa menyisakan ?toko= di URL.
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -975,7 +975,7 @@ export function DashboardApp({
           {teleporting ? (
             <div className="text-center">
               <p className="font-display text-3xl font-semibold tracking-[-0.03em]">{teleporting.name}</p>
-              <p className="mt-2 text-sm text-muted">Membuka butik 3D</p>
+              <p className="mt-2 text-sm text-muted">Membuka toko 3D</p>
             </div>
           ) : null}
         </div>

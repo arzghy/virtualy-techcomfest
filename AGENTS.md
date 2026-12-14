@@ -262,3 +262,23 @@ NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION=false
 4. **Konsistensi Visual Virtualy:** Semua halaman UI, kartu, tombol, modal, dan aksen 3D wajib memakai palette `#CFEFF2`, `#8FCDF3`, `#6FA8E8`, `#4169E1` (primary), `#1D3557`, tipografi `Bitter` + `Plus Jakarta Sans`, serta maskot Virty dominan **Putih** dengan aksen `#4169E1` & `#8FCDF3`.
 5. **Privasi Kamera & Graceful Fallback:** Video webcam Fitting Room diproses **100% lokal di browser** (hentikan `MediaStream` via `track.stop()` segera saat keluar Fitting Room), serta sediakan *graceful fallback* informatif apabila token pihak ketiga (`NEXT_PUBLIC_MAPBOX_TOKEN`, `ELEVENLABS_API_KEY`, `MIDTRANS_SERVER_KEY`) belum diisi saat pengujian lokal.
 6. **Performa WebGL & Memori:** Selalu *dispose* resource Three.js yang tidak terpakai saat berpindah route, jeda *render loop* toko utama saat kamera AR aktif penuh, dan pastikan semua 10 file `.glb` ringan (`< 500 KB` per file).
+
+---
+
+## 7. Standar Keterbacaan Kode & Batas Maksimal 250 Baris (Ramah Non-Developer)
+
+Agar seluruh kode proyek **Virtualy** tetap mudah dibaca dan ditinjau oleh siapa saja (developer, desainer, tim produk, maupun juri hackathon) tanpa harus menggulir ratusan baris dalam satu file:
+
+1. **Batas Keras Maksimal `250` Baris per File Sumber:**
+   - Setiap file kode sumber yang ditulis atau diedit (`.ts`, `.tsx`, `.css`, `.go`, `.py`) **wajib maksimal `250` baris** (termasuk komentar dan spasi baris).
+   - *Pengecualian:* file otomatis/lockfile (`package-lock.json`, `go.sum`, `next-env.d.ts`), data vektor/aset statis (`.json`, `.glb`), dan migrasi SQL historis di `supabase/migrations/`.
+2. **Dilarang Mengakali Batas Baris (*Anti-Minification Rule*):**
+   - Dilarang keras memadatkan beberapa statement atau aturan CSS ke dalam satu baris panjang, maupun menghapus baris kosong pemisah logis demi mengecilkan angka `wc -l`. Tujuan aturan ini adalah keterbacaan manusia, bukan sekadar mengejar angka baris.
+3. **Pemecahan Modul Berbasis Tanggung Jawab Tunggal (*Single Responsibility*):**
+   - Satu file hanya menangani satu bagian layar atau satu peran logis yang jelas (contoh: pisahkan `LandingHeader.tsx`, `AudienceBuyerCard.tsx`, `AudienceOwnerCard.tsx`, `PickupPassCard.tsx`, `VirtyConversationCard.tsx`).
+   - Untuk CSS fitur yang melebihi `250` baris, pecah per domain visual (misalnya `landing-hero.css`, `landing-motion.css`, `landing-teleport.css`) lalu impor di file CSS utama fitur tersebut.
+4. **Penamaan & Komentar Pengantar Ramah Non-Developer:**
+   - Gunakan nama file, komponen, dan fungsi yang langsung menjelaskan fitur produk (hindari singkatan kabur seperti `CompA`, `Helper2`, atau `Misc`).
+   - Tambahkan komentar pengantar singkat 1–2 baris di puncak setiap komponen/modul dalam bahasa sederhana yang menjelaskan bagian layar atau fungsi bisnis apa yang ditangani file tersebut.
+5. **Aturan *Touch-and-Split* pada File Lama:**
+   - Setiap kali menyentuh/mengedit file lama yang sudah melebihi `250` baris, pecah bagian terkait ke sub-modul yang rapi hingga file yang diedit turun menjadi `<= 250` baris, lalu verifikasi dengan `wc -l` sebelum selesai.

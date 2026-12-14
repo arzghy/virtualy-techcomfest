@@ -225,7 +225,7 @@ export class BoutiqueEngine {
 
   private readonly onContextLost = (event: Event): void => {
     event.preventDefault();
-    this.callbacks.onError("Konteks WebGL terputus. Muat ulang halaman untuk memulihkan tampilan butik.");
+    this.callbacks.onError("Konteks WebGL terputus. Muat ulang halaman untuk memulihkan tampilan toko.");
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -672,7 +672,7 @@ export class BoutiqueEngine {
   }
 
   private async addProduct(product: BoutiqueProduct): Promise<void> {
-    if (this.disposed) throw new Error("Butik sudah ditutup.");
+    if (this.disposed) throw new Error("Toko sudah ditutup.");
     if (this.products.has(product.id)) throw new Error("ID produk sudah digunakan di rak.");
     if (this.racks.getCategoryCount(product.category) >= MAX_PRODUCTS_PER_CATEGORY) {
       throw new Error(

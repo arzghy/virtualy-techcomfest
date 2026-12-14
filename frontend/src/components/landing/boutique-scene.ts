@@ -808,7 +808,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
 
   // ---------- bell pendants over the vitrine ----------
   const pendants: THREE.Group[] = []
-  const pendantDrop = 1.3
+  const pendantDrop = 0.78
   ;[
     [-1.2, palette.navy],
     [0, palette.white],
@@ -1021,7 +1021,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   const artwork = letters.map(({ x, path }) => `<path transform="translate(${x} 0)" d="${path}"/>`).join('')
   const paths = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg">${artwork}</svg>`).paths
   const faces = [palette.white, palette.sky].map(color => new THREE.MeshStandardMaterial({
-    color, roughness: 0.55, emissive: color, emissiveIntensity: 0.14,
+    color, roughness: 0.48, emissive: color, emissiveIntensity: 0.16,
   }))
   paths.forEach((path, index) => {
     const geometry = new THREE.ExtrudeGeometry(SVGLoader.createShapes(path), {
@@ -1033,7 +1033,7 @@ export function createBoutiqueScene(container: HTMLElement, { reducedMotion, onR
   })
   sign.scale.setScalar(0.00060)
   const center = new THREE.Box3().setFromObject(sign).getCenter(new THREE.Vector3())
-  sign.position.set(-center.x, 2.29 - center.y, B + 0.006)
+  sign.position.set(-center.x, 3.60 - center.y, B + 0.006)
   scene.add(sign)
   // ---------- camera and pointer parallax ----------
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 60)
