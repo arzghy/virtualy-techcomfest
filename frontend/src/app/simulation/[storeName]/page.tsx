@@ -11,10 +11,10 @@ export default async function StoreSimulationPage({
   searchParams,
 }: {
   params: Promise<{ storeName: string }>;
-  searchParams: Promise<{ kelola?: string | string[] }>;
+  searchParams: Promise<{ kelola?: string | string[]; desain?: string | string[] }>;
 }) {
   const { storeName } = await params;
-  const { kelola } = await searchParams;
+  const { kelola, desain } = await searchParams;
 
-  return <StoreVisit slug={storeName} manage={kelola === "1"} />;
+  return <StoreVisit slug={storeName} manage={kelola === "1"} design={desain === "1"} />;
 }

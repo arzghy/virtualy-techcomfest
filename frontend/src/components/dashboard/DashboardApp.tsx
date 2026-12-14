@@ -11,6 +11,8 @@ import {
   DoorOpen,
   LocateFixed,
   MapPin,
+  Palette,
+  PenLine,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -113,6 +115,7 @@ export function DashboardApp({
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editingStore, setEditingStore] = useState<StoreRecord | null>(null);
   const [reviewStore, setReviewStore] = useState<StoreRecord | null>(null);
   const [teleporting, setTeleporting] = useState<StoreRecord | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -422,6 +425,10 @@ export function DashboardApp({
     router.push(`/simulation/${storeSlug(store.name)}?kelola=1`);
   };
 
+  const designStore = (store: StoreRecord) => {
+    router.push(`/simulation/${storeSlug(store.name)}?desain=1`);
+  };
+
   const signOut = async () => {
     setSigningOut(true);
     try {
@@ -436,7 +443,10 @@ export function DashboardApp({
   };
 
   // Callback stabil: dialog mereset isi form setiap kali referensi onClose berubah.
-  const closeCreate = useCallback(() => setCreating(false), []);
+  const closeCreate = useCallback(() => {
+    setCreating(false);
+    setEditingStore(null);
+  }, []);
   const closeReview = useCallback(() => setReviewStore(null), []);
 
   const primaryAction = () => {
@@ -527,6 +537,26 @@ export function DashboardApp({
               <Settings2 className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <span>Kelola produk</span>
             </Button>
+          ) : null}
+          {selected.owner_id === user.id ? (
+            <>
+              <Button
+                variant="secondary"
+                className="min-w-[132px] flex-1 gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px]"
+                onClick={() => setEditingStore(selected)}
+              >
+                <PenLine className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <span>Ubah profil</span>
+              </Button>
+              <Button
+                variant="secondary"
+                className="min-w-[132px] flex-1 gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px]"
+                onClick={() => designStore(selected)}
+              >
+                <Palette className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <span>Desain 3D</span>
+              </Button>
+            </>
           ) : null}
         </div>
       </div>
@@ -1092,15 +1122,22 @@ export function DashboardApp({
       </main>
 
       <CreateStoreDrawer
-        open={creating}
+        open={creating || editingStore !== null}
         ownerId={user.id}
         theme={resolvedTheme}
         initialPosition={userPosition}
+        store={editingStore}
         onClose={closeCreate}
         onCreated={(store) => {
+          const wasEditing = editingStore !== null;
           setCreating(false);
-          setStores((current) => [...current.filter((item) => item.id !== store.id), store]);
-          setNotice(`${store.name} sudah tampil di peta`);
+          setEditingStore(null);
+          setStores((current) =>
+            wasEditing
+              ? current.map((item) => (item.id === store.id ? store : item))
+              : [...current.filter((item) => item.id !== store.id), store],
+          );
+          setNotice(wasEditing ? `Profil ${store.name} diperbarui` : `${store.name} sudah tampil di peta`);
           window.setTimeout(() => {
             setSelectedId(store.id);
             void mapRef.current?.flyTo({ lng: store.longitude, lat: store.latitude }, { zoom: 16, pitch: 45 });
