@@ -1,0 +1,86 @@
+/* Lapisan estetika editorial fesyen lokal: ivory hangat, soft beige, muted sage, dan mint halus. */
+::selection {
+  background-color: rgba(65, 105, 225, 0.18);
+  color: inherit;
+}
+
+.fashion-linen-dark {
+  background-color: #0b0d11;
+  background-image:
+    radial-gradient(68% 52% at 50% 0%, rgba(65, 105, 225, 0.12), transparent 72%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(207, 239, 242, 0.025) 0 1px,
+      transparent 1px 28px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(207, 239, 242, 0.02) 0 1px,
+      transparent 1px 28px
+    );
+}
+
+.fashion-linen-light {
+  background-color: #faf8f4;
+  background-image:
+    radial-gradient(62% 46% at 84% 12%, rgba(143, 205, 243, 0.25), transparent 70%),
+    radial-gradient(54% 40% at 14% 82%, rgba(242, 236, 225, 0.72), transparent 68%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(29, 53, 87, 0.02) 0 1px,
+      transparent 1px 32px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(29, 53, 87, 0.015) 0 1px,
+      transparent 1px 32px
+    );
+}
+
+/* Kanvas gradien berkesinambungan dari "Cara Kerja" mengalir langsung ke "Satu etalase. Dua pengalaman." */
+.fashion-journey-audience-flow {
+  background-color: #faf8f4;
+  background-image:
+    radial-gradient(58% 36% at 78% 18%, rgba(143, 205, 243, 0.24), transparent 72%),
+    radial-gradient(62% 38% at 18% 56%, rgba(242, 236, 225, 0.85), transparent 72%),
+    radial-gradient(56% 34% at 76% 88%, rgba(143, 205, 243, 0.26), transparent 74%),
+    linear-gradient(
+      180deg,
+      #faf8f4 0%,
+      #f4efe6 32%,
+      rgba(143, 205, 243, 0.22) 64%,
+      #faf8f4 100%
+    );
+}
+
+.fashion-journey-audience-flow--dark {
+  background-color: #0b0d11;
+  background-image:
+    radial-gradient(58% 36% at 75% 22%, rgba(65, 105, 225, 0.11), transparent 72%),
+    linear-gradient(180deg, #0d1016 0%, #11151d 48%, #0b0d11 100%);
+}
+
+.editorial-card {
+  box-shadow:
+    0 1px 2px rgba(29, 53, 87, 0.04),
+    0 18px 42px -18px rgba(29, 53, 87, 0.11);
+  transition:
+    transform 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out);
+}
+
+:root[data-theme="dark"] .editorial-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 22px 48px -20px rgba(0, 0, 0, 0.45);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .editorial-card--hover:hover {
+    transform: translate3d(0, -2px, 0);
+    box-shadow:
+      0 2px 6px rgba(29, 53, 87, 0.08),
+      0 24px 52px -18px rgba(29, 53, 87, 0.16);
+  }
+}

@@ -1,0 +1,115 @@
+/* Sistem permukaan Atelier Storybook selang-seling: kertas ivory, langit pagi, dan paviliun Royal Blue. */
+.atelier-paper {
+  background-color: #faf8f4;
+  background-image:
+    radial-gradient(60% 42% at 84% 16%, rgba(143, 205, 243, 0.16), transparent 74%),
+    radial-gradient(54% 38% at 14% 78%, rgba(207, 239, 242, 0.22), transparent 76%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 55px,
+      rgba(65, 105, 225, 0.045) 55px 56px
+    );
+}
+
+.atelier-paper--dark {
+  background-color: #0b0d11;
+  background-image:
+    radial-gradient(58% 42% at 82% 18%, rgba(65, 105, 225, 0.1), transparent 74%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 55px,
+      rgba(143, 205, 243, 0.04) 55px 56px
+    );
+}
+
+.atelier-sky {
+  background-color: #f4f9fd;
+  background-image:
+    radial-gradient(56% 44% at 20% 22%, rgba(207, 239, 242, 0.45), transparent 74%),
+    radial-gradient(52% 40% at 86% 74%, rgba(143, 205, 243, 0.24), transparent 76%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 55px,
+      rgba(65, 105, 225, 0.045) 55px 56px
+    ),
+    linear-gradient(180deg, #eef6fc 0%, #f5f9fc 48%, #faf8f4 100%);
+}
+
+.atelier-sky--dark {
+  background-color: #0f1625;
+  background-image:
+    radial-gradient(56% 42% at 22% 24%, rgba(111, 168, 232, 0.14), transparent 74%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 55px,
+      rgba(143, 205, 243, 0.045) 55px 56px
+    ),
+    linear-gradient(180deg, #0f1625 0%, #0d121d 54%, #0b0d11 100%);
+}
+
+.atelier-pavilion {
+  background-color: #4169e1;
+  background-image:
+    radial-gradient(72% 58% at 50% 18%, rgba(143, 205, 243, 0.24), transparent 72%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 55px,
+      rgba(207, 239, 242, 0.11) 55px 56px
+    );
+}
+
+.atelier-pavilion--dark {
+  background-color: #132240;
+  background-image:
+    radial-gradient(68% 54% at 50% 20%, rgba(111, 168, 232, 0.2), transparent 72%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 55px,
+      rgba(143, 205, 243, 0.08) 55px 56px
+    );
+}
+
+@keyframes atelier-aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, 2%, 0) scale(1.05);
+  }
+}
+
+@keyframes atelier-ornament-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.atelier-aurora {
+  background:
+    radial-gradient(46% 40% at 16% 24%, rgba(143, 205, 243, 0.24), transparent 72%),
+    radial-gradient(40% 38% at 86% 74%, rgba(207, 239, 242, 0.2), transparent 74%);
+  animation: atelier-aurora-drift 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.atelier-float {
+  animation: atelier-ornament-float 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+html[data-motion="reduced"] .atelier-aurora,
+html[data-motion="reduced"] .atelier-float {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atelier-aurora,
+  .atelier-float {
+    animation: none;
+  }
+}
