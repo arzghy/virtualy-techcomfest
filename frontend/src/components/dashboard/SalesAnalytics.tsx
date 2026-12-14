@@ -286,6 +286,7 @@ export function SalesAnalytics({ stores }: { stores: readonly StoreRecord[] }) {
   const [storeId, setStoreId] = useState<string | null>(stores[0]?.id ?? null);
   const [range, setRange] = useState<AnalyticsRange>(30);
   const [report, setReport] = useState<SalesReport | null>(null);
+  const [reportKey, setReportKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -295,12 +296,15 @@ export function SalesAnalytics({ stores }: { stores: readonly StoreRecord[] }) {
 
   useEffect(() => {
     if (!storeId) return;
+    const key = `${storeId}:${range}`;
     let active = true;
     setLoading(true);
     setError(null);
     loadSalesReport(storeId, range)
       .then((next) => {
-        if (active) setReport(next);
+        if (!active) return;
+        setReport(next);
+        setReportKey(key);
       })
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : String(reason));
@@ -314,6 +318,9 @@ export function SalesAnalytics({ stores }: { stores: readonly StoreRecord[] }) {
   }, [storeId, range]);
 
   const store = useMemo(() => stores.find((item) => item.id === storeId) ?? null, [stores, storeId]);
+  // Angka hanya ditampilkan bila berasal dari toko dan rentang yang sedang aktif,
+  // supaya data lama tidak sempat tampil di bawah pilihan baru.
+  const activeReport = storeId && reportKey === `${storeId}:${range}` ? report : null;
 
   if (!store) return null;
 
@@ -322,7 +329,7 @@ export function SalesAnalytics({ stores }: { stores: readonly StoreRecord[] }) {
       stores={stores}
       store={store}
       range={range}
-      report={report}
+      report={activeReport}
       error={error}
       loading={loading}
       onRangeChange={setRange}

@@ -105,23 +105,29 @@ export function ProfileOverview({ user }: { user: ProfileUser }) {
   const router = useRouter();
   const apiEnabled = isStoreApiEnabled();
   const [ownedStores, setOwnedStores] = useState<StoreRecord[] | null>(null);
+  const [storeError, setStoreError] = useState<string | null>(null);
+  const [storeReload, setStoreReload] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
+    setStoreError(null);
     loadStores()
       .then((all) => {
         if (active) setOwnedStores(all.filter((store) => store.owner_id === user.id));
       })
-      .catch(() => {
-        if (active) setOwnedStores([]);
+      .catch((reason: unknown) => {
+        if (!active) return;
+        // Gagal memuat bukan berarti "belum punya toko": tampilkan error terpisah.
+        setOwnedStores([]);
+        setStoreError(reason instanceof Error ? reason.message : "Daftar toko gagal dimuat.");
       });
     return () => {
       active = false;
     };
-  }, [user.id]);
+  }, [user.id, storeReload]);
 
   const signOut = async () => {
     setSigningOut(true);
@@ -220,7 +226,7 @@ export function ProfileOverview({ user }: { user: ProfileUser }) {
         </div>
       </section>
 
-      <div className="grid items-start gap-8 md:grid-cols-2 md:gap-6 lg:gap-8">
+      <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-8">
         <section className="min-w-0" aria-labelledby="profile-orders">
           <div className="flex min-h-10 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
@@ -263,6 +269,21 @@ export function ProfileOverview({ user }: { user: ProfileUser }) {
           {ownedStores === null && apiEnabled ? (
             <div className="mt-4 h-72 animate-pulse rounded-2xl border border-line bg-surface motion-reduce:animate-none" role="status">
               <span className="sr-only">Memuat toko…</span>
+            </div>
+          ) : storeError ? (
+            <div className="mt-4 rounded-2xl border border-danger bg-surface p-5 sm:p-6" role="alert">
+              <h3 className="font-semibold text-danger">Daftar toko gagal dimuat</h3>
+              <p className="mt-1.5 break-words text-sm leading-relaxed text-muted">{storeError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setOwnedStores(null);
+                  setStoreReload((value) => value + 1);
+                }}
+                className={`${actionClass} mt-5 w-full sm:w-auto`}
+              >
+                Coba lagi
+              </button>
             </div>
           ) : isOwner && ownedStores ? (
             <div className="mt-4 space-y-4">
