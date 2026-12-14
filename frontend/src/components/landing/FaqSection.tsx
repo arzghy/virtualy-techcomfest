@@ -51,7 +51,7 @@ export default function FaqSection({ dark }: { dark: boolean }) {
         {/* Left intro + mini Virty */}
         <div className="lg:col-span-4">
           <p
-            className={`text-[11px] font-bold uppercase tracking-[0.2em] ${
+            className={`text-sm font-medium ${
               dark ? "text-sky" : "text-primary"
             }`}
           >
@@ -59,7 +59,7 @@ export default function FaqSection({ dark }: { dark: boolean }) {
           </p>
           <h2
             id="faq-title"
-            className="mt-5 font-display text-4xl font-bold leading-[1.1] tracking-[-0.025em] sm:text-[2.75rem]"
+            className="mt-5 font-display text-4xl font-semibold leading-[1.1] tracking-[-0.025em] sm:text-[2.75rem]"
           >
             Mungkin kamu
             <br />
@@ -121,7 +121,7 @@ export default function FaqSection({ dark }: { dark: boolean }) {
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
                     className="flex w-full items-center justify-between gap-6 py-7 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cornflower"
                   >
-                    <span className="text-[15px] font-semibold leading-snug tracking-[-0.01em] sm:text-base">
+                    <span className="text-[15px] font-medium leading-snug sm:text-base">
                       {item.question}
                     </span>
                     <svg

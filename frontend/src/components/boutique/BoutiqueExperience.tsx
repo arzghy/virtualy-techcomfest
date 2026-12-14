@@ -175,12 +175,13 @@ export function BoutiqueExperience({
       const { width, height } = viewport.getBoundingClientRect();
       if (width < 1 || height < 1) return;
       const isPortrait = height > width;
-      const coarsePointer = window.matchMedia("(any-pointer: coarse)").matches;
-      const touchCapable = navigator.maxTouchPoints > 0;
+      // Hanya pointer utama: laptop layar sentuh tetap ber-pointer `fine`
+      // sehingga jendela tinggi di desktop tidak ikut terkunci.
+      const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
       // Emulator ponsel di desktop pointer-nya tetap `fine`, jadi lebar kotak
       // toko dipakai sebagai sinyal ketiga: kotak sempit = perilaku ponsel.
       const phoneSized = width <= 560;
-      setPortraitBlocked(isPortrait && (coarsePointer || touchCapable || phoneSized));
+      setPortraitBlocked(isPortrait && (coarsePointer || phoneSized));
     };
 
     evaluate();
@@ -859,8 +860,8 @@ export function BoutiqueExperience({
               <Smartphone className="boutique-landscape-guard__phone" />
             </span>
             <p className="boutique-landscape-guard__title">
-              <span>Putar</span>
-              <span>perangkatmu</span>
+              <span>Putar perangkatmu</span>
+              <small>Butik 3D paling nyaman dijelajahi dalam posisi mendatar</small>
             </p>
           </div>
           <Link

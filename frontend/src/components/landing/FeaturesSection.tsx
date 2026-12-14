@@ -133,7 +133,7 @@ function BoutiqueStage({ dark }: { dark: boolean }) {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className={`text-sm font-semibold ${dark ? "text-sky" : "text-primary"}`}>{current.rack}</p>
-          <h3 className="mt-1 font-display text-2xl font-bold tracking-[-0.02em]">{current.category}</h3>
+          <h3 className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em]">{current.category}</h3>
           <p className={`mt-1 text-sm ${dark ? "text-white/65" : "text-navy/65"}`}>
             Warna kain terekstrak: {current.name}
           </p>
@@ -207,14 +207,14 @@ function BoutiqueStage({ dark }: { dark: boolean }) {
                 onClick={() => setSwatchIdx(idx)}
                 aria-label={`Pilih warna ${swatch.name}`}
                 aria-pressed={active}
-                className={`flex size-9 items-center justify-center rounded-full ring-2 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower ${
+                className={`flex size-9 items-center justify-center rounded-full ring-2 transition-[box-shadow] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower ${
                   active
                     ? dark
-                      ? "scale-105 ring-sky"
-                      : "scale-105 ring-primary"
+                      ? "ring-sky"
+                      : "ring-primary"
                     : dark
-                      ? "ring-white/20 hover:scale-105"
-                      : "ring-navy/15 hover:scale-105"
+                      ? "ring-white/20 hover:ring-white/45"
+                      : "ring-navy/15 hover:ring-navy/35"
                 }`}
               >
                 <span className="size-6 rounded-full" style={{ backgroundColor: swatch.hex }} />
@@ -279,12 +279,12 @@ function MapStage({ dark }: { dark: boolean }) {
               style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
               aria-pressed={active}
               aria-label={`Pilih toko ${pin.name} di ${pin.city}`}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm ring-2 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower ${
+              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm ring-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower ${
                 active
-                  ? "z-10 scale-105 bg-primary text-white ring-white"
+                  ? "z-10 bg-primary text-white ring-white"
                   : dark
-                    ? "bg-navy text-white ring-sky/40 hover:scale-105"
-                    : "bg-white text-navy ring-primary/30 hover:scale-105"
+                    ? "bg-navy text-white ring-sky/40 hover:ring-sky"
+                    : "bg-white text-navy ring-primary/30 hover:bg-ice"
               }`}
             >
               {pin.name}
@@ -300,7 +300,7 @@ function MapStage({ dark }: { dark: boolean }) {
       >
         <div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-display text-lg font-bold">{store.name}</span>
+            <span className="font-display text-lg font-semibold">{store.name}</span>
             <span className={dark ? "text-white/55" : "text-navy/55"}>
               {store.city} ({store.distance})
             </span>
@@ -354,7 +354,7 @@ function FittingStage({ dark }: { dark: boolean }) {
             <span className="size-2 rounded-full bg-primary" />
             Cermin AR: {layer}, Ukuran {size}
           </div>
-          <p className="mt-5 max-w-sm font-display text-2xl font-bold leading-snug tracking-[-0.02em]">
+          <p className="mt-5 max-w-sm font-display text-2xl font-semibold leading-snug tracking-[-0.02em]">
             Pelacakan tubuh langsung di browser
           </p>
           <p className={`mt-2.5 max-w-md text-sm leading-6 ${dark ? "text-white/70" : "text-navy/70"}`}>
@@ -492,7 +492,7 @@ export default function FeaturesSection({ dark }: { dark: boolean }) {
         <div className="max-w-2xl">
           <h2
             id="features-title"
-            className="font-display text-4xl font-bold leading-[1.08] tracking-[-0.025em] sm:text-5xl"
+            className="font-display text-4xl font-semibold leading-[1.08] tracking-[-0.025em] sm:text-5xl"
           >
             Dari peta kota sampai ruang pas di layar.
           </h2>
@@ -532,7 +532,7 @@ export default function FeaturesSection({ dark }: { dark: boolean }) {
                     }`}
                   />
                   <span
-                    className={`block font-display text-xl font-bold tracking-[-0.02em] transition-colors sm:text-2xl ${
+                    className={`block font-display text-xl font-semibold tracking-[-0.02em] transition-colors sm:text-2xl ${
                       active
                         ? dark
                           ? "text-white"
