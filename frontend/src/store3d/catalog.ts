@@ -45,6 +45,8 @@ export interface BoutiqueProduct {
   discountPercent?: number;
   /** Nama warna yang dibaca pembeli, sesuai kolom `products.color_name`. */
   colorName?: string;
+  /** Foto asli produk unggahan penjual (kolom `products.photo_url`); warna & motif 3D diturunkan darinya. */
+  imageUrl?: string | null;
   isSample?: boolean;
   /** Ukuran yang dipilih pembeli; hanya dipakai untuk item di keranjang. */
   selectedSize?: string;

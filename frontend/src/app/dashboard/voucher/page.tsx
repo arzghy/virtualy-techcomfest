@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function VoucherPage() {
   return (
-    <PaymentShell title="Verifikasi & tukar voucher" backHref="/dashboard" backLabel="Kembali ke peta">
+    <PaymentShell title="Verifikasi & tukar voucher" backHref="/dashboard" backLabel="Kembali ke peta" virtyView="voucher">
       <VoucherDesk />
     </PaymentShell>
   );

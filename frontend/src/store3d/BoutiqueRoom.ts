@@ -9,6 +9,12 @@ export const BOUTIQUE_DIMENSIONS = Object.freeze({ width: 18, depth: 15, height:
 export const PANORAMA_WINDOW = Object.freeze({ width: 11, height: 3.6, z: -7.5 });
 export const FITTING_ROOM_INTERACTION = Object.freeze({ x: -3.9, z: -4.85, radius: 2.1 });
 
+/** Posisi berdiri & arah pandang saat "Jalan ke ruang coba" (±2,2 m di depan tirai kedua bilik). */
+export const FITTING_ROOM_VIEW = Object.freeze({
+  position: new THREE.Vector3(-3.9, 1.65, -3.5),
+  target: new THREE.Vector3(-3.9, 1.5, -6.2),
+});
+
 const LIGHT_X_POSITIONS = [-6, 0, 6] as const;
 const LIGHT_Z_POSITIONS = [-3.8, 2.8] as const;
 

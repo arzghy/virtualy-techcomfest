@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { ResolvedTheme } from "@/lib/theme";
-import { BOUTIQUE_DIMENSIONS, BoutiqueRoom, FITTING_ROOM_INTERACTION } from "./BoutiqueRoom";
+import { BOUTIQUE_DIMENSIONS, BoutiqueRoom, FITTING_ROOM_INTERACTION, FITTING_ROOM_VIEW } from "./BoutiqueRoom";
 import { DisplayRacks, MAX_PRODUCTS_PER_CATEGORY } from "./DisplayRacks";
 import { GarmentLoader, type GarmentInstance } from "./GarmentLoader";
 import { ScenicWindowView } from "./ScenicWindowView";
@@ -32,15 +32,16 @@ interface InternalProduct {
   instance: GarmentInstance;
 }
 
-interface CameraFlight {
-  startedAt: number;
-  duration: number;
-  fromPosition: THREE.Vector3;
-  toPosition: THREE.Vector3;
-  fromYaw: number;
-  fromPitch: number;
-  toYaw: number;
-  toPitch: number;
+interface AutoWalk {
+  /** Waypoint hasil pathfinding (x, z dunia) yang diikuti dengan berjalan kaki. */
+  path: THREE.Vector2[];
+  index: number;
+  goal: THREE.Vector2;
+  lookAt: THREE.Vector3;
+  onArrive?: () => void;
+  turning: boolean;
+  stuckFor: number;
+  replans: number;
 }
 
 const EYE_HEIGHT = 1.65;
@@ -55,6 +56,17 @@ const TURN_SPEED = 1.9; // radian per detik saat Q/E ditahan
 const FAST_TURN_SPEED = 2.6;
 const MOVEMENT_KEYS = ["w", "a", "s", "d", "q", "e", "arrowup", "arrowdown", "arrowleft", "arrowright"];
 
+// Grid navigasi untuk berjalan otomatis (Virty / tombol "Jalan ke ...").
+// Sel ditandai terhalang bila kotak objek yang diperbesar margin pemain menyentuhnya.
+const NAV_CELL = 0.25;
+const NAV_MARGIN = PLAYER_RADIUS + 0.12;
+const NAV_MIN_X = -(BOUTIQUE_DIMENSIONS.width * 0.5 - 0.1 - PLAYER_RADIUS);
+const NAV_MAX_X = -NAV_MIN_X;
+const NAV_MIN_Z = -(BOUTIQUE_DIMENSIONS.depth * 0.5 - 0.1 - PLAYER_RADIUS);
+const NAV_MAX_Z = -NAV_MIN_Z;
+const NAV_COLS = Math.ceil((NAV_MAX_X - NAV_MIN_X) / NAV_CELL);
+const NAV_ROWS = Math.ceil((NAV_MAX_Z - NAV_MIN_Z) / NAV_CELL);
+
 function getViewAngles(position: THREE.Vector3, target: THREE.Vector3): { yaw: number; pitch: number } {
   const direction = target.clone().sub(position).normalize();
   return {
@@ -67,6 +79,9 @@ export const MAIN_VIEW = {
   position: new THREE.Vector3(0, EYE_HEIGHT, 6.6),
   target: new THREE.Vector3(0, 1.55, -4.2),
 };
+
+/** Titik berdiri saat "jalan ke pintu masuk": sedikit di depan dinding entrance. */
+const ENTRANCE_STAND = new THREE.Vector3(0, EYE_HEIGHT, 6.3);
 
 export class BoutiqueEngine {
   private readonly container: HTMLElement;
@@ -89,7 +104,8 @@ export class BoutiqueEngine {
   private readonly themeObserver: MutationObserver;
   private readonly motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   private readonly popAnimations = new Map<string, { startedAt: number; targetScale: THREE.Vector3 }>();
-  private flight: CameraFlight | null = null;
+  private autoWalk: AutoWalk | null = null;
+  private navBlocked: Uint8Array | null = null;
   private reducedMotion = this.motionQuery.matches;
   private hoveredId: string | null = null;
   private selectedId: string | null = null;
@@ -204,7 +220,7 @@ export class BoutiqueEngine {
   private readonly onMotionPreference = (event: MediaQueryListEvent): void => {
     this.reducedMotion = event.matches;
     if (event.matches) {
-      this.flight = null;
+      this.autoWalk = null;
       this.walkVelocity.set(0, 0, 0);
       this.walkMotion = 0;
       this.camera.position.y = EYE_HEIGHT;
@@ -233,6 +249,7 @@ export class BoutiqueEngine {
     if (key === "enter" && this.cashierNearby && !event.repeat) {
       event.preventDefault();
       this.pressedKeys.clear();
+      this.autoWalk = null;
       this.callbacks.onCashierRequested?.();
       return;
     }
@@ -243,7 +260,7 @@ export class BoutiqueEngine {
     if (!MOVEMENT_KEYS.includes(key)) return;
     event.preventDefault();
     this.pressedKeys.add(key);
-    this.flight = null;
+    this.autoWalk = null;
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
@@ -255,6 +272,7 @@ export class BoutiqueEngine {
 
   private readonly clearInput = (): void => {
     this.pressedKeys.clear();
+    this.autoWalk = null;
     this.walkVelocity.set(0, 0, 0);
     if (this.activePointerId !== null && this.renderer.domElement.hasPointerCapture(this.activePointerId)) {
       this.renderer.domElement.releasePointerCapture(this.activePointerId);
@@ -344,7 +362,7 @@ export class BoutiqueEngine {
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.activePointerId !== null) return;
-    this.flight = null;
+    this.autoWalk = null;
     this.container.focus({ preventScroll: true });
     if (this.pointerLocked) return;
     this.pointerDown.set(event.clientX, event.clientY);
@@ -498,6 +516,12 @@ export class BoutiqueEngine {
   }
 
   private updateMovement(delta: number): void {
+    if (this.autoWalk) {
+      // Gerakan diambil alih rute Virty; input manual dibatalkan lewat event.
+      this.walkVelocity.set(0, 0, 0);
+      this.applyWalkBob();
+      return;
+    }
     // Q menoleh ke kiri, E ke kanan; arahnya sama dengan menggeser mouse.
     const turnInput = Number(this.pressedKeys.has("q")) - Number(this.pressedKeys.has("e"));
     if (turnInput !== 0) {
@@ -545,8 +569,15 @@ export class BoutiqueEngine {
     const targetMotion = this.reducedMotion ? 0 : THREE.MathUtils.clamp(actualSpeed / WALK_SPEED, 0, 1);
     this.walkMotion = THREE.MathUtils.damp(this.walkMotion, targetMotion, 12, delta);
     this.walkPhase = (this.walkPhase + distanceMoved * ((Math.PI * 2) / WALK_CYCLE_DISTANCE)) % (Math.PI * 2);
-    this.camera.position.y = EYE_HEIGHT;
-    this.camera.rotation.z = 0;
+    this.applyWalkBob();
+  }
+
+  /** Ayunan kepala halus selaras ritme langkah, agar berjalan tidak terasa melayang. */
+  private applyWalkBob(): void {
+    const bob = this.reducedMotion ? 0 : Math.sin(this.walkPhase * 2) * 0.028 * this.walkMotion;
+    const roll = this.reducedMotion ? 0 : Math.sin(this.walkPhase) * 0.008 * this.walkMotion;
+    this.camera.position.y = EYE_HEIGHT + bob;
+    this.camera.rotation.z = roll;
   }
 
   private moveWithCollisions(deltaX: number, deltaZ: number, stopVelocity: boolean): void {
@@ -575,14 +606,7 @@ export class BoutiqueEngine {
   }
 
   private collides(x: number, z: number): boolean {
-    const bodyCollides = this.obstacles.some(
-      (box) =>
-        x > box.min.x - PLAYER_RADIUS &&
-        x < box.max.x + PLAYER_RADIUS &&
-        z > box.min.z - PLAYER_RADIUS &&
-        z < box.max.z + PLAYER_RADIUS,
-    );
-    return bodyCollides || this.basketCollides(x, z, this.yaw);
+    return this.bodyBlocked(x, z) || this.basketCollides(x, z, this.yaw);
   }
 
   private basketCollides(x: number, z: number, yaw: number): boolean {
@@ -639,7 +663,11 @@ export class BoutiqueEngine {
   }
 
   walkToCashier(): void {
-    this.flyTo(CASHIER_VIEW.position, CASHIER_VIEW.target);
+    this.walkToStand(CASHIER_VIEW.position, CASHIER_VIEW.target);
+  }
+
+  walkToFittingRoom(): void {
+    this.walkToStand(FITTING_ROOM_VIEW.position, FITTING_ROOM_VIEW.target);
   }
 
   /** Taruh keranjang di meja kasir saat modal checkout dibuka. */
@@ -711,9 +739,11 @@ export class BoutiqueEngine {
       isSample: false,
     };
     await this.addProduct(product);
-    this.flyToCategory(product.category);
-    this.selectedId = product.id;
-    this.callbacks.onProductSelected(product);
+    this.walkToCategory(product.category, () => {
+      if (!this.products.has(product.id)) return;
+      this.selectedId = product.id;
+      this.callbacks.onProductSelected(product);
+    });
     return product;
   }
 
@@ -832,60 +862,296 @@ export class BoutiqueEngine {
   setMoveInput(x: number, y: number): void {
     this.stickInput.set(x, y);
     if (this.stickInput.lengthSq() > 1) this.stickInput.normalize();
-    if (this.stickInput.lengthSq() > 0) this.flight = null;
+    if (this.stickInput.lengthSq() > 0) this.autoWalk = null;
   }
 
-  flyToMain(): void {
-    this.flyTo(MAIN_VIEW.position, MAIN_VIEW.target);
+  walkToMain(): void {
+    this.walkToStand(ENTRANCE_STAND, MAIN_VIEW.target);
   }
 
-  flyToCategory(category: GarmentCategoryId): void {
-    const view = this.racks.getView(category);
-    this.flyTo(view.position, view.target);
+  walkToCategory(category: GarmentCategoryId, onArrive?: () => void): void {
+    const view = this.racks.getStandingView(category);
+    this.walkToStand(view.position, view.target, onArrive);
   }
 
-  private flyTo(position: THREE.Vector3, target: THREE.Vector3): void {
+  /**
+   * Berjalan kaki ke titik berdiri di depan sebuah objek (bukan terbang):
+   * rute dicari dengan A* mengelilingi rak/meja/dinding, lalu diikuti dengan
+   * kecepatan jalan normal, ritme langkah, dan collision seperti gerakan manual.
+   * Sesampainya, pemain menoleh ke arah objek. onArrive dipanggil setelah tiba.
+   */
+  private walkToStand(stand: THREE.Vector3, lookAt: THREE.Vector3, onArrive?: () => void): void {
     this.pressedKeys.clear();
     this.walkVelocity.set(0, 0, 0);
     if (this.reducedMotion) {
-      this.setView(position, target);
+      this.setView(stand, lookAt);
+      onArrive?.();
       return;
     }
-    const angles = getViewAngles(position, target);
-    this.flight = {
-      startedAt: performance.now(),
-      duration: 900,
-      fromPosition: this.camera.position.clone(),
-      toPosition: position.clone(),
-      fromYaw: this.yaw,
-      fromPitch: this.pitch,
-      toYaw: angles.yaw,
-      toPitch: angles.pitch,
+    const from = new THREE.Vector2(this.camera.position.x, this.camera.position.z);
+    const to = new THREE.Vector2(stand.x, stand.z);
+    if (from.distanceTo(to) < 0.35) {
+      this.autoWalk = { path: [], index: 0, goal: to, lookAt: lookAt.clone(), onArrive, turning: true, stuckFor: 0, replans: 0 };
+      return;
+    }
+    const raw = this.findPath(from, to);
+    if (!raw) {
+      // Tidak ada rute (seharusnya tidak terjadi): pindah langsung agar perintah tetap jalan.
+      this.setView(stand, lookAt);
+      onArrive?.();
+      return;
+    }
+    this.autoWalk = {
+      path: this.smoothPath(raw),
+      index: 0,
+      goal: to,
+      lookAt: lookAt.clone(),
+      onArrive,
+      turning: false,
+      stuckFor: 0,
+      replans: 0,
     };
   }
 
-  private updateFlight(now: number): void {
-    if (!this.flight) return;
-    const progress = THREE.MathUtils.clamp((now - this.flight.startedAt) / this.flight.duration, 0, 1);
-    const eased = progress * progress * (3 - 2 * progress);
-    const destinationX = THREE.MathUtils.lerp(this.flight.fromPosition.x, this.flight.toPosition.x, eased);
-    const destinationZ = THREE.MathUtils.lerp(this.flight.fromPosition.z, this.flight.toPosition.z, eased);
-    this.moveWithCollisions(
-      destinationX - this.camera.position.x,
-      destinationZ - this.camera.position.z,
-      false,
-    );
-    const yawDelta = Math.atan2(
-      Math.sin(this.flight.toYaw - this.flight.fromYaw),
-      Math.cos(this.flight.toYaw - this.flight.fromYaw),
-    );
-    const nextYaw = this.flight.fromYaw + yawDelta * eased;
-    if (!this.basketCollides(this.camera.position.x, this.camera.position.z, nextYaw)) {
-      this.yaw = nextYaw;
+  private ensureNavGrid(): void {
+    if (this.navBlocked) return;
+    const blocked = new Uint8Array(NAV_COLS * NAV_ROWS);
+    for (let row = 0; row < NAV_ROWS; row += 1) {
+      for (let col = 0; col < NAV_COLS; col += 1) {
+        const x = NAV_MIN_X + (col + 0.5) * NAV_CELL;
+        const z = NAV_MIN_Z + (row + 0.5) * NAV_CELL;
+        const hit = this.obstacles.some(
+          (box) =>
+            x > box.min.x - NAV_MARGIN &&
+            x < box.max.x + NAV_MARGIN &&
+            z > box.min.z - NAV_MARGIN &&
+            z < box.max.z + NAV_MARGIN,
+        );
+        if (hit) blocked[row * NAV_COLS + col] = 1;
+      }
     }
-    this.pitch = THREE.MathUtils.lerp(this.flight.fromPitch, this.flight.toPitch, eased);
+    this.navBlocked = blocked;
+  }
+
+  private nearestFreeCell(x: number, z: number): number {
+    const blocked = this.navBlocked!;
+    const col = THREE.MathUtils.clamp(Math.floor((x - NAV_MIN_X) / NAV_CELL), 0, NAV_COLS - 1);
+    const row = THREE.MathUtils.clamp(Math.floor((z - NAV_MIN_Z) / NAV_CELL), 0, NAV_ROWS - 1);
+    if (!blocked[row * NAV_COLS + col]) return row * NAV_COLS + col;
+    for (let radius = 1; radius <= 12; radius += 1) {
+      for (let dr = -radius; dr <= radius; dr += 1) {
+        for (let dc = -radius; dc <= radius; dc += 1) {
+          if (Math.max(Math.abs(dr), Math.abs(dc)) !== radius) continue;
+          const r = row + dr;
+          const c = col + dc;
+          if (r < 0 || r >= NAV_ROWS || c < 0 || c >= NAV_COLS) continue;
+          if (!blocked[r * NAV_COLS + c]) return r * NAV_COLS + c;
+        }
+      }
+    }
+    return -1;
+  }
+
+  /** A* 8 arah pada grid navigasi; sudut tidak boleh dipotong menembus objek. */
+  private findPath(from: THREE.Vector2, to: THREE.Vector2): THREE.Vector2[] | null {
+    this.ensureNavGrid();
+    const blocked = this.navBlocked!;
+    const start = this.nearestFreeCell(from.x, from.y);
+    const goal = this.nearestFreeCell(to.x, to.y);
+    if (start < 0 || goal < 0) return null;
+    const cellCenter = (index: number): THREE.Vector2 =>
+      new THREE.Vector2(
+        NAV_MIN_X + ((index % NAV_COLS) + 0.5) * NAV_CELL,
+        NAV_MIN_Z + (Math.floor(index / NAV_COLS) + 0.5) * NAV_CELL,
+      );
+    if (start === goal) return [from.clone(), to.clone()];
+
+    const total = NAV_COLS * NAV_ROWS;
+    const gScore = new Float64Array(total).fill(Infinity);
+    const fScore = new Float64Array(total).fill(Infinity);
+    const cameFrom = new Int32Array(total).fill(-1);
+    const closed = new Uint8Array(total);
+    const goalCol = goal % NAV_COLS;
+    const goalRow = Math.floor(goal / NAV_COLS);
+    const heuristic = (index: number): number => {
+      const dc = Math.abs((index % NAV_COLS) - goalCol);
+      const dr = Math.abs(Math.floor(index / NAV_COLS) - goalRow);
+      return Math.max(dc, dr) + (Math.SQRT2 - 1) * Math.min(dc, dr);
+    };
+    // Binary heap sederhana berisi indeks sel, diurutkan berdasarkan fScore.
+    const heap: number[] = [];
+    const push = (index: number): void => {
+      heap.push(index);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        if (fScore[heap[parent]] <= fScore[heap[i]]) break;
+        [heap[parent], heap[i]] = [heap[i], heap[parent]];
+        i = parent;
+      }
+    };
+    const pop = (): number => {
+      const top = heap[0];
+      const last = heap.pop()!;
+      if (heap.length > 0) {
+        heap[0] = last;
+        let i = 0;
+        for (;;) {
+          const left = 2 * i + 1;
+          const right = left + 1;
+          let smallest = i;
+          if (left < heap.length && fScore[heap[left]] < fScore[heap[smallest]]) smallest = left;
+          if (right < heap.length && fScore[heap[right]] < fScore[heap[smallest]]) smallest = right;
+          if (smallest === i) break;
+          [heap[smallest], heap[i]] = [heap[i], heap[smallest]];
+          i = smallest;
+        }
+      }
+      return top;
+    };
+
+    gScore[start] = 0;
+    fScore[start] = heuristic(start);
+    push(start);
+    const neighbors = [
+      [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+      [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
+    ] as const;
+    while (heap.length > 0) {
+      const current = pop();
+      if (current === goal) {
+        const path: THREE.Vector2[] = [];
+        let node = goal;
+        while (node !== -1) {
+          path.push(cellCenter(node));
+          node = cameFrom[node];
+        }
+        path.reverse();
+        path[0] = from.clone();
+        path[path.length - 1] = to.clone();
+        return path;
+      }
+      if (closed[current]) continue;
+      closed[current] = 1;
+      const col = current % NAV_COLS;
+      const row = Math.floor(current / NAV_COLS);
+      for (const [dc, dr, cost] of neighbors) {
+        const c = col + dc;
+        const r = row + dr;
+        if (c < 0 || c >= NAV_COLS || r < 0 || r >= NAV_ROWS) continue;
+        const next = r * NAV_COLS + c;
+        if (blocked[next] || closed[next]) continue;
+        // Diagonal hanya boleh bila kedua sel tegak lurusnya bebas (tanpa memotong sudut).
+        if (dc !== 0 && dr !== 0 && (blocked[row * NAV_COLS + c] || blocked[r * NAV_COLS + col])) continue;
+        const tentative = gScore[current] + cost;
+        if (tentative >= gScore[next]) continue;
+        cameFrom[next] = current;
+        gScore[next] = tentative;
+        fScore[next] = tentative + heuristic(next);
+        push(next);
+      }
+    }
+    return null;
+  }
+
+  private bodyBlocked(x: number, z: number): boolean {
+    return this.obstacles.some(
+      (box) =>
+        x > box.min.x - PLAYER_RADIUS &&
+        x < box.max.x + PLAYER_RADIUS &&
+        z > box.min.z - PLAYER_RADIUS &&
+        z < box.max.z + PLAYER_RADIUS,
+    );
+  }
+
+  private lineClear(a: THREE.Vector2, b: THREE.Vector2): boolean {
+    const steps = Math.max(1, Math.ceil(a.distanceTo(b) / 0.1));
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      if (this.bodyBlocked(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false;
+    }
+    return true;
+  }
+
+  /** Buang waypoint yang tidak perlu: tarik garis lurus sejauh pandangan bebas. */
+  private smoothPath(points: THREE.Vector2[]): THREE.Vector2[] {
+    if (points.length <= 2) return points;
+    const result: THREE.Vector2[] = [points[0]];
+    let anchor = 0;
+    while (anchor < points.length - 1) {
+      let farthest = anchor + 1;
+      for (let i = points.length - 1; i > anchor + 1; i -= 1) {
+        if (this.lineClear(points[anchor], points[i])) {
+          farthest = i;
+          break;
+        }
+      }
+      result.push(points[farthest]);
+      anchor = farthest;
+    }
+    return result;
+  }
+
+  private updateAutoWalk(delta: number): void {
+    const walk = this.autoWalk;
+    if (!walk) return;
+    if (walk.turning) {
+      this.walkMotion = THREE.MathUtils.damp(this.walkMotion, 0, 8, delta);
+      const angles = getViewAngles(this.camera.position, walk.lookAt);
+      const yawDelta = Math.atan2(Math.sin(angles.yaw - this.yaw), Math.cos(angles.yaw - this.yaw));
+      const pitchDelta = angles.pitch - this.pitch;
+      const blend = Math.min(1, delta * 5);
+      this.yaw += yawDelta * blend;
+      this.pitch += pitchDelta * blend;
+      this.applyCameraRotation();
+      if (Math.abs(yawDelta) < 0.02 && Math.abs(pitchDelta) < 0.02) {
+        this.yaw = angles.yaw;
+        this.pitch = angles.pitch;
+        this.applyCameraRotation();
+        this.autoWalk = null;
+        walk.onArrive?.();
+      }
+      return;
+    }
+    const target = walk.path[walk.index];
+    const dx = target.x - this.camera.position.x;
+    const dz = target.y - this.camera.position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance <= 0.12) {
+      walk.index += 1;
+      if (walk.index >= walk.path.length) walk.turning = true;
+      return;
+    }
+    // Hadapkan badan ke arah langkah, lalu berjalan dengan collision seperti biasa.
+    const desiredYaw = Math.atan2(-dx, -dz);
+    const yawDelta = Math.atan2(Math.sin(desiredYaw - this.yaw), Math.cos(desiredYaw - this.yaw));
+    this.yaw += yawDelta * Math.min(1, delta * 7);
+    this.pitch = THREE.MathUtils.damp(this.pitch, 0, 4, delta);
     this.applyCameraRotation();
-    if (progress >= 1) this.flight = null;
+    const step = Math.min(WALK_SPEED * delta, distance);
+    const previousX = this.camera.position.x;
+    const previousZ = this.camera.position.z;
+    this.moveWithCollisions((dx / distance) * step, (dz / distance) * step, false);
+    const moved = Math.hypot(this.camera.position.x - previousX, this.camera.position.z - previousZ);
+    this.walkPhase = (this.walkPhase + moved * ((Math.PI * 2) / WALK_CYCLE_DISTANCE)) % (Math.PI * 2);
+    this.walkMotion = THREE.MathUtils.damp(this.walkMotion, this.reducedMotion ? 0 : 1, 12, delta);
+    if (moved < step * 0.3) {
+      walk.stuckFor += delta;
+      if (walk.stuckFor > 0.8) {
+        walk.stuckFor = 0;
+        walk.replans += 1;
+        const from = new THREE.Vector2(this.camera.position.x, this.camera.position.z);
+        const raw = walk.replans > 2 ? null : this.findPath(from, walk.goal);
+        if (!raw) {
+          this.autoWalk = null;
+          return;
+        }
+        walk.path = this.smoothPath(raw);
+        walk.index = 0;
+      }
+    } else {
+      walk.stuckFor = 0;
+    }
   }
 
   private updatePopAnimations(now: number): void {
@@ -936,7 +1202,7 @@ export class BoutiqueEngine {
     this.frameId = 0;
     if (this.disposed || document.hidden) return;
     const delta = Math.min(this.clock.getDelta(), 0.05);
-    this.updateFlight(now);
+    this.updateAutoWalk(delta);
     this.updateMovement(delta);
     this.updateSelectedRange();
     this.updateFittingRoomProximity();

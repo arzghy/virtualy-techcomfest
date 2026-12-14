@@ -4,10 +4,10 @@ import { disposeObject } from "./dispose";
 /** Titik berdiri pembeli di depan meja kasir (koordinat dunia). */
 export const CASHIER_INTERACTION = Object.freeze({ x: 6.85, z: 4.85, radius: 2.2 });
 
-/** Posisi kamera saat "Jalan ke kasir". */
+/** Posisi berdiri & arah pandang saat "Jalan ke kasir" (±2 m di depan meja, bukan menempel). */
 export const CASHIER_VIEW = Object.freeze({
-  position: new THREE.Vector3(6.85, 1.65, 4.75),
-  target: new THREE.Vector3(6.85, 1.05, 6.35),
+  position: new THREE.Vector3(6.85, 1.65, 4.0),
+  target: new THREE.Vector3(6.85, 1.3, 6.55),
 });
 
 const COUNTER_TOP_Y = 0.98;

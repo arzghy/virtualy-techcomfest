@@ -389,6 +389,28 @@ export function DashboardApp({
     );
   };
 
+  // Tombol "lokasi saya" di peta (bawah tombol 3D): ambil lokasi perangkat,
+  // tampilkan dot pengguna, dan pusatkan peta ke sana tanpa mengubah filter.
+  const locateMe = useCallback(async () => {
+    if (!("geolocation" in navigator)) {
+      setNotice("Browser ini tidak mendukung lokasi perangkat");
+      return;
+    }
+    setLocating(true);
+    try {
+      const result = await new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10_000 }),
+      );
+      const position = { lng: result.coords.longitude, lat: result.coords.latitude };
+      setUserPosition(position);
+      void mapRef.current?.flyTo(position, { zoom: 15, pitch: 30, offset: 0 });
+    } catch {
+      setNotice("Lokasi tidak ditemukan. Izinkan akses lokasi di browser, lalu coba lagi");
+    } finally {
+      setLocating(false);
+    }
+  }, []);
+
   const visit = async (store: StoreRecord) => {
     if (teleporting) return;
     setTeleporting(store);
@@ -512,17 +534,76 @@ export function DashboardApp({
   ) : null;
 
   const virtyContext = useCallback(
-    (): VirtyContext => ({ active_view: "dashboard", user_lat: userPosition?.lat, user_lng: userPosition?.lng }),
-    [userPosition],
+    (): VirtyContext => ({
+      active_view: "dashboard",
+      user_lat: userPosition?.lat,
+      user_lng: userPosition?.lng,
+      selected_store_id: selectedId ?? undefined,
+      // Filter yang sedang aktif agar Virty tahu apa yang dilihat pengguna.
+      filters: {
+        query: query || undefined,
+        region: (sheetRegion ?? mapRegion)?.fullName || undefined,
+        min_rating: minRating > 0 ? minRating : undefined,
+        sort_by: nearest ? "nearest" : sortBy,
+        nearest,
+      },
+    }),
+    [userPosition, selectedId, query, sheetRegion, mapRegion, minRating, sortBy, nearest],
   );
 
-  // Aksi dari kartu Virty: fokus ke pin atau masuk ke butik 3D.
+  // Aksi Virty: fokus ke pin, masuk butik 3D, membuat toko, atau menyetel filter.
   useVirtyActions((action) => {
     if (action.type === "SHOW_STORE_ON_MAP") {
       if (stores.some((store) => store.id === action.storeId)) {
         selectStore(action.storeId, true);
-      } else {
+      } else if (action.latitude !== undefined && action.longitude !== undefined) {
         void mapRef.current?.flyTo({ lng: action.longitude, lat: action.latitude }, { zoom: 16, pitch: 45 });
+      }
+      return true;
+    }
+    if (action.type === "STORE_CREATED") {
+      loadStores()
+        .then((next) => {
+          setStores(next);
+          setMetaVersion((version) => version + 1);
+          setSelectedId(action.storeId);
+          if (action.latitude !== undefined && action.longitude !== undefined) {
+            void mapRef.current?.flyTo({ lng: action.longitude, lat: action.latitude }, { zoom: 16, pitch: 45 });
+          }
+          setNotice("Toko baru dari Virty sudah tampil di peta");
+        })
+        .catch(() => setNotice("Toko dibuat, tetapi daftar toko gagal dimuat ulang"));
+      return true;
+    }
+    if (action.type === "APPLY_STORE_FILTERS") {
+      if (action.clear) {
+        setQuery("");
+        setMinRating(0);
+        setSortBy("default");
+        setNearest(false);
+        setSheetRegion(null);
+        handleMapRegionSelect(null);
+      }
+      if (action.region) {
+        // Nama wilayah dari Virty ("Bogor", "Kota Bogor") diselesaikan ke
+        // kabupaten/kota yang sama dengan pemilih wilayah manual di peta/sidebar.
+        const region = detectRegionFromAddress(action.region);
+        if (region) {
+          setSheetRegion(region);
+          handleMapRegionSelect(region);
+        } else {
+          setNotice(`Wilayah "${action.region}" tidak dikenal. Coba sebut nama kota/kabupaten yang lebih spesifik.`);
+        }
+      }
+      if (action.query !== undefined) setQuery(action.query);
+      if (action.minRating !== undefined) {
+        setMinRating(action.minRating >= 4.5 ? 4.5 : action.minRating >= 4 ? 4 : 0);
+      }
+      if (action.nearest) {
+        if (!nearest) toggleNearest();
+      } else if (action.sortBy) {
+        setNearest(false);
+        setSortBy(action.sortBy);
       }
       return true;
     }
@@ -530,6 +611,34 @@ export function DashboardApp({
       const store = stores.find((item) => item.id === action.storeId);
       if (!store) return false;
       void visit(store);
+      return true;
+    }
+    if (action.type === "LOCATE_ME") {
+      void locateMe();
+      return true;
+    }
+    if (action.type === "SET_MAP_VIEW") {
+      if (action.latitude !== undefined && action.longitude !== undefined) {
+        void mapRef.current?.flyTo(
+          { lng: action.longitude, lat: action.latitude },
+          { zoom: action.zoom ?? 15, pitch: action.pitch ?? 45, offset: 0 },
+        );
+      }
+      return true;
+    }
+    if (action.type === "STORE_UPDATED" || action.type === "STORE_DELETED") {
+      loadStores()
+        .then((next) => {
+          setStores(next);
+          setMetaVersion((version) => version + 1);
+          if (action.type === "STORE_DELETED") {
+            setSelectedId((current) => (current === action.storeId ? null : current));
+            setNotice(`Toko ${action.storeName ?? "itu"} sudah dinonaktifkan.`);
+          } else {
+            setNotice("Profil toko diperbarui oleh Virty.");
+          }
+        })
+        .catch(() => setNotice("Toko berubah, tetapi daftar toko gagal dimuat ulang"));
       return true;
     }
     if (action.type === "REFRESH_3D_STORE") setMetaVersion((version) => version + 1);
@@ -577,6 +686,7 @@ export function DashboardApp({
             userPosition={userPosition}
             sidebarOpen={sidebarOpen}
             onSelect={(id) => selectStore(id, true)}
+            onLocate={locateMe}
             popup={popup}
           />
         </div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Camera,
@@ -15,9 +16,12 @@ import {
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { VirtyWidget } from "@/components/virty/VirtyWidget";
 import { CATEGORY_BY_ID, finalPrice, formatRupiah, type BoutiqueProduct } from "@/store3d/catalog";
 import { getStoreBySlug } from "@/dashboard/stores";
-import { loadStoredCart } from "@/store3d/storage";
+import { loadStoredCart, saveStoredCart } from "@/store3d/storage";
+import { isRemoteStore, loadProducts } from "@/store3d/product-repository";
+import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { SLOT_LABEL, TRY_ON_SLOTS, slotForCategory, type TryOnSlot } from "@/fitting/TryOnEngine";
 
 type CameraStatus = "idle" | "requesting" | "active" | "error";
@@ -52,9 +56,11 @@ export function TryOnExperience({
   const cameraRequestRef = useRef(0);
   const wornRef = useRef<WornState>(EMPTY_WORN);
   const hdRequestRef = useRef(0);
+  const router = useRouter();
 
   const [cartItems, setCartItems] = useState<BoutiqueProduct[]>([]);
   const [worn, setWorn] = useState<WornState>(EMPTY_WORN);
+  const [virtyNotice, setVirtyNotice] = useState<string | null>(null);
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [facing, setFacing] = useState<Facing>("user");
@@ -123,6 +129,212 @@ export function TryOnExperience({
   useEffect(() => {
     wornRef.current = worn;
   }, [worn]);
+
+  // Virty bisa membuka ruang coba dengan ?wear=<productId>: langsung pakai produknya.
+  const wearApplied = useRef(false);
+  useEffect(() => {
+    if (wearApplied.current || cartItems.length === 0) return;
+    const wear = new URLSearchParams(window.location.search).get("wear");
+    if (!wear) return;
+    const product = cartItems.find((item) => item.id === wear);
+    if (!product) return;
+    wearApplied.current = true;
+    setWorn((current) => ({ ...current, [slotForCategory(product.category)]: product.id }));
+  }, [cartItems]);
+
+  // Virty hadir di ruang coba: lepas pakaian, ganti pakaian, kembali ke toko.
+  // Keranjang dan pakaian yang sedang dipakai ikut dilaporkan agar Virty tahu
+  // konteksnya (mis. "lepas jaketnya" tanpa perlu menyebut nama produk).
+  const virtyContext = useCallback(
+    (): VirtyContext => {
+      const lines = new Map<string, { product: BoutiqueProduct; quantity: number }>();
+      for (const item of cartItems) {
+        const key = `${item.id}|${item.selectedSize ?? ""}`;
+        const current = lines.get(key);
+        if (current) current.quantity += 1;
+        else lines.set(key, { product: item, quantity: 1 });
+      }
+      return {
+        active_view: "tryon",
+        active_store_id: isRemoteStore(cartScope) ? cartScope : undefined,
+        cart: Array.from(lines.values()).map(({ product, quantity }) => ({
+          product_id: product.id,
+          name: product.name,
+          size: product.selectedSize ?? "",
+          quantity,
+        })),
+        worn: TRY_ON_SLOTS.flatMap((slot) => {
+          const productId = worn[slot];
+          if (!productId) return [];
+          const product = cartItems.find((item) => item.id === productId);
+          return [{ slot, product_id: productId, name: product?.name ?? productId }];
+        }),
+      };
+    },
+    [cartScope, cartItems, worn],
+  );
+
+  useEffect(() => {
+    if (!virtyNotice) return;
+    const timer = window.setTimeout(() => setVirtyNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [virtyNotice]);
+
+  useVirtyActions((action) => {
+    if (action.type === "REMOVE_GARMENT") {
+      if (action.productId) {
+        const productId = action.productId;
+        setWorn((current) => {
+          const next = { ...current };
+          for (const slot of TRY_ON_SLOTS) {
+            if (next[slot] === productId) next[slot] = null;
+          }
+          return next;
+        });
+      } else if (action.slot) {
+        const slot = action.slot;
+        setWorn((current) => ({ ...current, [slot]: null }));
+      } else {
+        setWorn(EMPTY_WORN);
+      }
+      return true;
+    }
+    if (action.type === "EXIT_TRYON") {
+      router.push(visit.href);
+      return true;
+    }
+    if (action.type === "TRY_ON") {
+      if (!action.productId) return true; // sudah di ruang coba
+      const productId = action.productId;
+      const wear = (items: BoutiqueProduct[]) => {
+        const product = items.find((item) => item.id === productId);
+        if (!product) {
+          setVirtyNotice("Produk itu tidak ada di keranjang toko ini.");
+          return;
+        }
+        setWorn((current) => ({ ...current, [slotForCategory(product.category)]: product.id }));
+      };
+      if (cartItems.some((item) => item.id === productId)) {
+        wear(cartItems);
+        return true;
+      }
+      void loadProducts(cartScope)
+        .then((items) => {
+          const product = items.find((item) => item.id === productId);
+          if (!product || product.stock <= 0) {
+            wear(cartItems);
+            return;
+          }
+          const nextCart = [...cartItems, product];
+          if (saveStoredCart(nextCart, cartScope).ok) setCartItems(nextCart);
+          wear(nextCart);
+        })
+        .catch(() => wear(cartItems));
+      return true;
+    }
+    if (action.type === "ADD_TO_CART") {
+      if (!action.productId) return true;
+      const productId = action.productId;
+      const quantity = Math.max(1, Math.min(action.quantity ?? 1, 20));
+      void loadProducts(cartScope)
+        .then((items) => {
+          const product = items.find((item) => item.id === productId);
+          if (!product) {
+            setVirtyNotice("Produk itu sudah tidak ada di rak.");
+            return;
+          }
+          const inCart = cartItems.filter((item) => item.id === product.id).length;
+          const available = Math.max(0, product.stock - inCart);
+          if (available <= 0) {
+            setVirtyNotice(`Stok ${product.name} sudah habis di keranjang.`);
+            return;
+          }
+          const count = Math.min(quantity, available);
+          const item: BoutiqueProduct = { ...product, selectedSize: action.size || undefined };
+          const nextCart = [...cartItems, ...Array.from({ length: count }, () => item)];
+          if (saveStoredCart(nextCart, cartScope).ok) setCartItems(nextCart);
+          setVirtyNotice(`${count > 1 ? `${count}× ` : ""}${product.name} masuk keranjang.`);
+        })
+        .catch(() => setVirtyNotice("Keranjang belum bisa diisi. Coba lagi."));
+      return true;
+    }
+    if (action.type === "UPDATE_CART" || action.type === "REMOVE_FROM_CART" || action.type === "CLEAR_CART") {
+      // Lepas pakaian bila produknya hilang dari keranjang.
+      const unwearIfGone = (nextCart: BoutiqueProduct[], productId: string) => {
+        if (nextCart.some((item) => item.id === productId)) return;
+        setWorn((current) => {
+          const next = { ...current };
+          for (const slot of TRY_ON_SLOTS) {
+            if (next[slot] === productId) next[slot] = null;
+          }
+          return next;
+        });
+      };
+      let nextCart: BoutiqueProduct[];
+      if (action.type === "CLEAR_CART") {
+        nextCart = [];
+        setWorn(EMPTY_WORN);
+        setVirtyNotice("Keranjang dikosongkan.");
+      } else {
+        if (!action.productId) return true;
+        const productId = action.productId;
+        const size = action.size ?? "";
+        const lineOf = (item: BoutiqueProduct) =>
+          item.id === productId && (!size || (item.selectedSize ?? "") === size || !item.selectedSize);
+        if (action.type === "REMOVE_FROM_CART") {
+          nextCart = cartItems.filter((item) => !lineOf(item));
+          if (nextCart.length === cartItems.length) {
+            setVirtyNotice("Produk itu tidak ada di keranjang.");
+            return true;
+          }
+          setVirtyNotice("Produk dihapus dari keranjang.");
+        } else {
+          const lineItems = cartItems.filter(lineOf);
+          const sample = lineItems[0];
+          if (!sample) {
+            setVirtyNotice("Produk itu belum ada di keranjang.");
+            return true;
+          }
+          const target = Math.max(0, Math.min(action.quantity ?? 0, 20, sample.stock));
+          if (target === 0) {
+            nextCart = cartItems.filter((item) => !lineOf(item));
+          } else if (target >= lineItems.length) {
+            nextCart = [...cartItems, ...Array.from({ length: target - lineItems.length }, () => sample)];
+          } else {
+            let toRemove = lineItems.length - target;
+            nextCart = [...cartItems];
+            for (let index = nextCart.length - 1; index >= 0 && toRemove > 0; index -= 1) {
+              if (lineOf(nextCart[index])) {
+                nextCart.splice(index, 1);
+                toRemove -= 1;
+              }
+            }
+          }
+          setVirtyNotice(target === 0 ? `${sample.name} dihapus dari keranjang.` : `Jumlah ${sample.name} kini ${target} pcs.`);
+        }
+        unwearIfGone(nextCart, action.productId);
+      }
+      if (saveStoredCart(nextCart, cartScope).ok) setCartItems(nextCart);
+      return true;
+    }
+    if (action.type === "CAMERA") {
+      if (action.cameraOp === "off") stopCamera();
+      else if (action.cameraOp === "flip") flipCamera();
+      else void startCamera(facing);
+      return true;
+    }
+    if (action.type === "TAKE_HD_PHOTO") {
+      // Tetap lewat takeHdPhoto: ada konfirmasi biaya sebelum foto dikirim.
+      void takeHdPhoto();
+      return true;
+    }
+    if (action.type === "DOWNLOAD_PHOTO") {
+      if (hdResult) downloadHdResult();
+      else takeSnapshot();
+      return true;
+    }
+    return false;
+  });
 
   /** Jepret frame kamera mentah (di-mirror untuk kamera depan) sebagai data URL. */
   const capturePersonFrame = useCallback((): string | null => {
@@ -495,6 +707,11 @@ export function TryOnExperience({
           </div>
         </section>
       </div>
+
+      {virtyNotice ? (
+        <p className="tryon-virty-notice" role="status">{virtyNotice}</p>
+      ) : null}
+      <VirtyWidget getContext={virtyContext} />
     </main>
   );
 }

@@ -347,7 +347,7 @@ function slugify(value: string): string {
 }
 
 export const INDONESIA_REGIONS: readonly IndonesiaRegion[] = RAW_REGIONS.flatMap(([province, names]) =>
-  names.map((name) => {
+  names.map((name): IndonesiaRegion => {
     const isKota = name.startsWith("Kota ");
     const bareName = isKota ? name.slice(5) : name.slice(5);
     const fullName = isKota ? name : `Kabupaten ${bareName}`;

@@ -378,6 +378,23 @@
   line-height: 1.5;
 }
 
+/* Umpan balik singkat aksi Virty (lepas pakaian, isi keranjang) di ruang coba. */
+.tryon-virty-notice {
+  position: fixed;
+  bottom: 96px;
+  left: 50%;
+  z-index: 45;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  transform: translateX(-50%);
+}
+
 .tryon-camera__footer {
   display: flex;
   align-items: center;

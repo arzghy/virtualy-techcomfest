@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -21,6 +22,7 @@ import (
 	"virtualy/backend/internal/dashboard"
 	"virtualy/backend/internal/payment"
 	"virtualy/backend/internal/ratelimit"
+	"virtualy/backend/internal/uploads"
 	"virtualy/backend/internal/virty"
 )
 
@@ -32,6 +34,8 @@ func main() {
 }
 
 func run() error {
+	loadDotEnv(".env")
+
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
 		port = "8080"
@@ -48,10 +52,33 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("configure Supabase auth: %w", err)
 	}
+	// Foto produk/toko hanya boleh berasal dari CDN Cloudinary atau storage
+	// proyek Supabase ini (https), bukan URL eksternal sembarang.
+	if supabase, err := url.Parse(os.Getenv("SUPABASE_URL")); err == nil && supabase.Hostname() != "" {
+		dashboard.SetImageHostAllowlist(supabase.Hostname(), "res.cloudinary.com")
+	}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", http.HandlerFunc(healthHandler))
 	mux.Handle("GET /api/v1/me", authMiddleware.Handler(http.HandlerFunc(meHandler)))
+
+	// Tanda tangan unggahan Cloudinary (signed upload): secret hanya di server.
+	// Tanpa kredensial Cloudinary endpoint menjawab enabled=false dan frontend
+	// memakai Supabase Storage. Dibatasi 30 permintaan/menit per pengguna.
+	cloudinary := uploads.FromEnv()
+	if cloudinary != nil {
+		log.Printf("Cloudinary aktif: unggahan gambar memakai CDN Cloudinary")
+	} else {
+		log.Printf("Cloudinary tidak dikonfigurasi: unggahan gambar memakai Supabase Storage")
+	}
+	uploadSignLimit := ratelimit.Middleware(
+		func(r *http.Request) string {
+			user, _ := auth.UserFromContext(r.Context())
+			return user.ID
+		},
+		ratelimit.Rule{Name: "upload-sign", Limiter: ratelimit.New(30, time.Minute)},
+	)
+	mux.Handle("POST /api/v1/uploads/sign", authMiddleware.Handler(uploadSignLimit(uploads.Handler(cloudinary))))
 
 	frontendURL := strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_URL")), "/")
 	if frontendURL == "" {
@@ -134,9 +161,10 @@ func run() error {
 }
 
 // registerPayments mengaktifkan checkout Midtrans dan voucher bila MIDTRANS_SERVER_KEY diisi.
-// registerVirty memasang asisten Virty. Tanpa AI_API_KEY chat dimatikan dan
-// tanpa ELEVENLABS_API_KEY mikrofon dimatikan; keduanya menjawab 503.
-func registerVirty(mux *http.ServeMux, pool *pgxpool.Pool, products virty.ProductStore, requireAuth func(http.Handler) http.Handler) error {
+// registerVirty memasang asisten Virty. Tanpa AI_API_KEY chat dimatikan; STT
+// server memakai Groq bila GROQ_API_KEY diisi. Tanpa key tersebut endpoint
+// mikrofon menjawab 503 dan frontend beralih ke Web Speech API browser.
+func registerVirty(mux *http.ServeMux, pool *pgxpool.Pool, repo *dashboard.Postgres, requireAuth func(http.Handler) http.Handler) error {
 	model, err := virty.NewModel(virty.ModelConfig{
 		Provider: os.Getenv("AI_PROVIDER"),
 		APIKey:   strings.TrimSpace(os.Getenv("AI_API_KEY")),
@@ -150,19 +178,46 @@ func registerVirty(mux *http.ServeMux, pool *pgxpool.Pool, products virty.Produc
 	if model == nil {
 		log.Printf("AI_API_KEY kosong: chat Virty tidak diaktifkan")
 	} else {
-		opts.Agent = &virty.Agent{Model: model, Data: virty.NewPostgres(pool), Products: products}
-	}
-	if key := strings.TrimSpace(os.Getenv("ELEVENLABS_API_KEY")); key == "" {
-		log.Printf("ELEVENLABS_API_KEY kosong: mikrofon Virty tidak diaktifkan")
-	} else {
-		opts.STT = &virty.ElevenLabs{
-			APIKey:   key,
-			Model:    strings.TrimSpace(os.Getenv("ELEVENLABS_STT_MODEL")),
-			Language: "ind",
+		data := virty.NewPostgres(pool)
+		opts.Agent = &virty.Agent{
+			Model: model, Data: data, Products: repo, Stores: repo,
+			// Riwayat percakapan lintas sesi/perangkat disimpan di server.
+			Memory:  data,
+			Geocode: virty.GeocodeAddress,
+			// Tulis lewat Virty dibatasi sama dengan tulis lewat form (60/menit),
+			// karena satu giliran chat bisa memicu banyak tool tulis.
+			WriteLimiter: ratelimit.New(60, time.Minute),
 		}
+		if vouchers := newVoucherService(pool); vouchers != nil {
+			opts.Agent.Vouchers = vouchers
+		}
+	}
+	groqKey := strings.TrimSpace(os.Getenv("GROQ_API_KEY"))
+	if groqKey != "" {
+		opts.STT = &virty.Groq{
+			APIKey:   groqKey,
+			Model:    strings.TrimSpace(os.Getenv("GROQ_STT_MODEL")),
+			Language: "id",
+		}
+	} else {
+		log.Printf("GROQ_API_KEY kosong: STT server tidak diaktifkan (frontend memakai Web Speech API)")
 	}
 	virty.Register(mux, opts, requireAuth)
 	return nil
+}
+
+// newVoucherService mengaktifkan tool voucher Virty hanya bila pembayaran aktif
+// (MIDTRANS_SERVER_KEY + VOUCHER_HMAC_SECRET valid), memakai repository dan
+// penanda tangan yang sama dengan endpoint voucher HTTP.
+func newVoucherService(pool *pgxpool.Pool) *virty.PaymentVouchers {
+	if strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY")) == "" {
+		return nil
+	}
+	secret := strings.TrimSpace(os.Getenv("VOUCHER_HMAC_SECRET"))
+	if len(secret) < 32 {
+		return nil
+	}
+	return &virty.PaymentVouchers{Repo: payment.NewPostgres(pool), Signer: payment.NewSigner(secret)}
 }
 
 func registerPayments(mux *http.ServeMux, pool *pgxpool.Pool, requireAuth func(http.Handler) http.Handler, frontendURL string) error {

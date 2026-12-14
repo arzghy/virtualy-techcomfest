@@ -85,7 +85,46 @@ func validLngLat(lng, lat float64) bool {
 		lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90
 }
 
-// validateImageRef menerima URL http(s) atau data URL gambar base64.
+// imageHostAllowlist membatasi host URL gambar (wajib https) agar foto produk
+// tidak bisa menunjuk server eksternal sembarang (tracking pixel, konten
+// phishing, pelacakan pembeli). Default: CDN Cloudinary dan domain storage
+// Supabase standar. SetImageHostAllowlist menguncinya ke host proyek sendiri
+// saat server start.
+var imageHostAllowlist = []string{"res.cloudinary.com", ".supabase.co", ".supabase.in"}
+
+// SetImageHostAllowlist mengganti daftar host gambar yang diizinkan. Entri
+// berawalan "." diperlakukan sebagai sufiks domain (mis. ".supabase.co");
+// entri lain harus cocok persis (mis. "miovspiqwfvbfihhvonx.supabase.co").
+// Panggilan tanpa entri valid diabaikan agar default tetap berlaku.
+func SetImageHostAllowlist(hosts ...string) {
+	cleaned := make([]string, 0, len(hosts))
+	for _, host := range hosts {
+		host = strings.ToLower(strings.TrimSpace(host))
+		if host != "" {
+			cleaned = append(cleaned, host)
+		}
+	}
+	if len(cleaned) > 0 {
+		imageHostAllowlist = cleaned
+	}
+}
+
+func imageHostAllowed(hostname string) bool {
+	hostname = strings.ToLower(hostname)
+	for _, allowed := range imageHostAllowlist {
+		if strings.HasPrefix(allowed, ".") {
+			if strings.HasSuffix(hostname, allowed) {
+				return true
+			}
+		} else if hostname == allowed {
+			return true
+		}
+	}
+	return false
+}
+
+// validateImageRef menerima data URL gambar base64 atau URL https dari host
+// yang diizinkan (storage Supabase). http dan host eksternal ditolak.
 func validateImageRef(field, value string, maxChars int) error {
 	if len(value) > maxChars {
 		return invalid(field, "Ukuran gambar terlalu besar.")
@@ -97,10 +136,24 @@ func validateImageRef(field, value string, maxChars int) error {
 		return nil
 	}
 	parsed, err := url.Parse(value)
-	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
-		return invalid(field, "URL gambar tidak valid.")
+	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" {
+		return invalid(field, "URL gambar harus https yang valid.")
+	}
+	if !imageHostAllowed(parsed.Hostname()) {
+		return invalid(field, "Gambar harus diunggah ke penyimpanan Virtualy (Cloudinary/Supabase Storage), bukan URL eksternal.")
 	}
 	return nil
+}
+
+// validatePhotoURL dipakai untuk foto produk dan foto toko: wajib URL https
+// dari storage yang diizinkan. Data URL base64 ditolak agar tidak membengkakkan
+// database dan respons pencarian (foto bisa jutaan karakter). Tekstur motif dan
+// logo tema tetap boleh data URL kecil lewat validateImageRef.
+func validatePhotoURL(field, value string) error {
+	if strings.HasPrefix(value, "data:") {
+		return invalid(field, "Foto harus diunggah dulu ke penyimpanan (Cloudinary/Supabase Storage), bukan dikirim sebagai data base64.")
+	}
+	return validateImageRef(field, value, maxStoreImageChars)
 }
 
 // facadeColorFor memilih warna fasad stabil dari nama toko bila klien tidak mengirimnya.
@@ -139,7 +192,7 @@ func (in *StoreInput) Normalize() error {
 		if trimmed == "" {
 			in.ImageURL = nil
 		} else {
-			if err := validateImageRef("image_url", trimmed, maxStoreImageChars); err != nil {
+			if err := validatePhotoURL("image_url", trimmed); err != nil {
 				return err
 			}
 			in.ImageURL = &trimmed
@@ -220,6 +273,17 @@ func (in *ProductInput) Normalize() error {
 			return invalid("colorName", "Nama warna maksimal 60 karakter.")
 		} else {
 			in.ColorName = &name
+		}
+	}
+	if in.ImageURL != nil {
+		photo := strings.TrimSpace(*in.ImageURL)
+		if photo == "" {
+			in.ImageURL = nil
+		} else {
+			if err := validatePhotoURL("imageUrl", photo); err != nil {
+				return err
+			}
+			in.ImageURL = &photo
 		}
 	}
 
