@@ -47,6 +47,8 @@ export interface BoutiqueProduct {
   colorName?: string;
   /** Foto asli produk unggahan penjual (kolom `products.photo_url`); warna & motif 3D diturunkan darinya. */
   imageUrl?: string | null;
+  /** Klip MP4 hasil AI dari foto produk (kolom `products.video_url`). */
+  videoUrl?: string | null;
   isSample?: boolean;
   /** Ukuran yang dipilih pembeli; hanya dipakai untuk item di keranjang. */
   selectedSize?: string;

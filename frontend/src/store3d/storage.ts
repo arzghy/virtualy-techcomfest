@@ -99,6 +99,7 @@ export function parseStoredProduct(value: unknown): BoutiqueProduct | null {
         : undefined,
     colorName: typeof value.colorName === "string" && value.colorName.trim() ? value.colorName.trim() : undefined,
     imageUrl: typeof value.imageUrl === "string" && value.imageUrl.trim() ? value.imageUrl.trim() : null,
+    videoUrl: typeof value.videoUrl === "string" && value.videoUrl.startsWith("https://") ? value.videoUrl : null,
     appearance,
     isSample: false,
     selectedSize:

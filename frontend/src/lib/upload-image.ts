@@ -104,6 +104,26 @@ async function uploadToCloudinary(bucket: ImageBucket, blob: Blob): Promise<stri
 }
 
 /**
+ * Mengunggah video MP4 produk ke Supabase Storage (bucket `product-videos`,
+ * folder `<user-id>/`, sesuai policy migrasi 0010) dan mengembalikan URL publiknya.
+ */
+export async function uploadProductVideo(video: Blob): Promise<string> {
+  if (!hasSupabaseConfig()) throw new Error("Penyimpanan Supabase belum dikonfigurasi.");
+  const supabase = createClient();
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id;
+  if (!userId) throw new Error("Sesi masuk tidak ditemukan. Masuk ulang lalu coba lagi.");
+  const path = `${userId}/${crypto.randomUUID()}.mp4`;
+  const { error } = await supabase.storage.from("product-videos").upload(path, video, {
+    contentType: "video/mp4",
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) throw new Error(`Video gagal diunggah ke penyimpanan: ${error.message}`);
+  return supabase.storage.from("product-videos").getPublicUrl(path).data.publicUrl;
+}
+
+/**
  * Mengunggah gambar data URL ke penyimpanan cloud dan mengembalikan URL publiknya.
  * Utama: Cloudinary (CDN + optimasi gambar) lewat signed upload backend.
  * Fallback: Supabase Storage di folder milik pengguna (`<user-id>/<uuid>.<ext>`,

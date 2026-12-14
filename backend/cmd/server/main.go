@@ -113,6 +113,27 @@ func run() error {
 		}
 		dashboard.Register(mux, repo, limitedAuth)
 
+		// Video produk dari foto (Gemini Omni Flash). Tiap panggilan berbayar,
+		// jadi dibatasi 5 video per jam per pengguna.
+		videoGen := dashboard.NewOmniFromEnv()
+		var generator dashboard.VideoGenerator
+		if videoGen != nil {
+			generator = videoGen
+			log.Printf("Video AI aktif: model %s", videoGen.Model())
+		} else {
+			log.Printf("GEMINI_API_KEY kosong: pembuatan video AI tidak diaktifkan")
+		}
+		videoLimit := ratelimit.Middleware(
+			func(r *http.Request) string {
+				user, _ := auth.UserFromContext(r.Context())
+				return user.ID
+			},
+			ratelimit.Rule{Name: "video-generate", Limiter: ratelimit.New(5, time.Hour)},
+		)
+		dashboard.RegisterVideo(mux, repo, limitedAuth, func(next http.Handler) http.Handler {
+			return authMiddleware.Handler(videoLimit(next))
+		}, generator)
+
 		if err := registerPayments(mux, pool, limitedAuth, frontendURL); err != nil {
 			return err
 		}
