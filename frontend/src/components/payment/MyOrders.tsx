@@ -7,8 +7,8 @@ import { formatRupiah } from "@/store3d/catalog";
 import { ORDER_STATUS_LABEL, VOUCHER_STATUS_LABEL, formatDateTime, isPaymentEnabled, listMyOrders, type Order } from "@/payment/orders";
 import { Notice } from "./PaymentShell";
 
-/** Daftar "Pesanan & Voucher Saya". */
-export function MyOrders() {
+/** Daftar "Pesanan & Voucher Saya". `limit` menampilkan pesanan terbaru saja. */
+export function MyOrders({ limit }: { limit?: number } = {}) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const enabled = isPaymentEnabled();
@@ -44,7 +44,7 @@ export function MyOrders() {
 
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-      {orders.map((order) => {
+      {(limit ? orders.slice(0, limit) : orders).map((order) => {
         const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
         const label = order.voucher ? VOUCHER_STATUS_LABEL[order.voucher.status] : ORDER_STATUS_LABEL[order.status];
         return (
