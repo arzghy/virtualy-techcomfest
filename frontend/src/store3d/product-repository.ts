@@ -1,5 +1,5 @@
-import { ApiError, apiBinary, apiRequest, isApiEnabled } from "@/lib/api-client";
-import { uploadImage, uploadProductVideo } from "@/lib/upload-image";
+import { ApiError, apiRequest, isApiEnabled } from "@/lib/api-client";
+import { uploadImage } from "@/lib/upload-image";
 import type { BoutiqueProduct } from "./catalog";
 import { appendStoredProduct, loadStoredProducts, parseStoredProduct, removeStoredProduct } from "./storage";
 
@@ -55,35 +55,6 @@ export async function createRemoteProduct(storeId: string, draft: ProductDraft):
   const product = parseStoredProduct(field(payload, "product"));
   if (!product) throw new ApiError("Respons server tidak sesuai format produk.", 502);
   return product;
-}
-
-function productVideoPath(storeId: string, productId: string): string {
-  return `${productsPath(storeId)}/${encodeURIComponent(productId)}/video`;
-}
-
-async function putProductVideo(storeId: string, productId: string, videoUrl: string | null): Promise<BoutiqueProduct> {
-  const payload = await apiRequest(productVideoPath(storeId, productId), {
-    method: "PUT",
-    auth: true,
-    body: { videoUrl },
-  });
-  const product = parseStoredProduct(field(payload, "product"));
-  if (!product) throw new ApiError("Respons server tidak sesuai format produk.", 502);
-  return product;
-}
-
-/**
- * Membuat video AI dari foto produk (khusus pemilik toko): server memanggil model
- * video lalu mengirim MP4, browser mengunggahnya ke Storage, lalu URL-nya disimpan.
- */
-export async function generateProductVideo(storeId: string, productId: string, signal?: AbortSignal): Promise<BoutiqueProduct> {
-  const video = await apiBinary(`${productVideoPath(storeId, productId)}/generate`, { signal });
-  const videoUrl = await uploadProductVideo(video.type ? video : new Blob([video], { type: "video/mp4" }));
-  return putProductVideo(storeId, productId, videoUrl);
-}
-
-export function removeProductVideo(storeId: string, productId: string): Promise<BoutiqueProduct> {
-  return putProductVideo(storeId, productId, null);
 }
 
 export function saveLocalProduct(product: BoutiqueProduct, storeId?: string) {

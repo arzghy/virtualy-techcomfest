@@ -67,33 +67,6 @@ export async function apiStream(path: string, body: unknown, signal?: AbortSigna
   return response;
 }
 
-/**
- * Permintaan terautentikasi yang menjawab berkas biner (mis. video MP4).
- * Galat non-2xx tetap dibaca dari body JSON `{ error: { message } }`.
- */
-export async function apiBinary(path: string, init: { method?: string; signal?: AbortSignal } = {}): Promise<Blob> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}/api/v1${path}`, {
-      method: init.method ?? "POST",
-      headers: { Authorization: `Bearer ${await accessToken()}` },
-      cache: "no-store",
-      signal: init.signal,
-    });
-  } catch {
-    throw new ApiError("Server Virtualy tidak dapat dihubungi. Periksa koneksi lalu coba lagi.", 0);
-  }
-  if (!response.ok) {
-    const payload: unknown = await response.json().catch(() => null);
-    const apiMessage =
-      isRecord(payload) && isRecord(payload.error) && typeof payload.error.message === "string"
-        ? payload.error.message
-        : null;
-    throw new ApiError(apiMessage ?? `Permintaan gagal (HTTP ${response.status}).`, response.status);
-  }
-  return response.blob();
-}
-
 export async function apiRequest(
   path: string,
   init: { method?: string; body?: unknown; auth?: boolean } = {},

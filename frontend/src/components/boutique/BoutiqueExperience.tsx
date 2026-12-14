@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   DoorOpen,
   Keyboard,
-  Clapperboard,
   MapPin,
   Minus,
   MonitorSmartphone,
@@ -51,10 +50,8 @@ import {
 import {
   createRemoteProduct,
   deleteProduct,
-  generateProductVideo,
   isRemoteStore,
   loadProducts,
-  removeProductVideo,
   saveLocalProduct,
 } from "@/store3d/product-repository";
 import { isPaymentEnabled } from "@/payment/orders";
@@ -147,8 +144,6 @@ export function BoutiqueExperience({
   const [loadingSamples, setLoadingSamples] = useState(true);
   const [studioOpen, setStudioOpen] = useState(false);
   const [selected, setSelected] = useState<BoutiqueProduct | null>(null);
-  const [mediaView, setMediaView] = useState<"video" | "3d">("video");
-  const [videoBusyId, setVideoBusyId] = useState<string | null>(null);
   const [cartItems, setCartItems] = useState<BoutiqueProduct[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [fittingRoomNearby, setFittingRoomNearby] = useState(false);
@@ -460,50 +455,6 @@ export function BoutiqueExperience({
     if (cartOpenRef.current || studioOpenRef.current) return;
     engineRef.current?.enterLookMode();
   }, []);
-
-  const selectedId = selected?.id;
-  useEffect(() => {
-    setMediaView("video");
-  }, [selectedId]);
-
-  const applyUpdatedProduct = useCallback((updated: BoutiqueProduct) => {
-    engineRef.current?.updateProductData(updated);
-    setSelected((current) => (current?.id === updated.id ? updated : current));
-  }, []);
-
-  // Video dibuat di server (model berbayar, 1–2 menit), lalu browser pemilik
-  // toko mengunggahnya ke Storage. Satu proses dalam satu waktu.
-  const makeProductVideo = useCallback(
-    async (product: BoutiqueProduct) => {
-      if (!isRemoteStore(storeId)) return;
-      setVideoBusyId(product.id);
-      setError(null);
-      try {
-        const updated = await generateProductVideo(storeId, product.id);
-        applyUpdatedProduct(updated);
-        setMediaView("video");
-        setNotice(`Video ${updated.name} siap diputar.`);
-      } catch (reason: unknown) {
-        setError(reason instanceof Error ? reason.message : String(reason));
-      } finally {
-        setVideoBusyId(null);
-      }
-    },
-    [storeId, applyUpdatedProduct],
-  );
-
-  const dropProductVideo = useCallback(
-    async (product: BoutiqueProduct) => {
-      if (!isRemoteStore(storeId)) return;
-      try {
-        applyUpdatedProduct(await removeProductVideo(storeId, product.id));
-        setNotice(`Video ${product.name} dihapus.`);
-      } catch (reason: unknown) {
-        setError(reason instanceof Error ? reason.message : String(reason));
-      }
-    },
-    [storeId, applyUpdatedProduct],
-  );
 
   const closeCart = useCallback(() => {
     setCartOpen(false);
@@ -1214,38 +1165,13 @@ export function BoutiqueExperience({
           </button>
           <p className="product-card__category">Unit {CATEGORY_BY_ID[selected.category].unit} · {CATEGORY_BY_ID[selected.category].label}</p>
           <div className="product-card__media">
-            {selected.videoUrl && mediaView === "video" ? (
-              <video
-                key={selected.videoUrl}
-                className="product-card__video"
-                src={selected.videoUrl}
-                autoPlay={!reducedMotion}
-                controls={reducedMotion}
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                aria-label={`Video ${selected.name}`}
-              />
-            ) : (
-              <GarmentPreview
-                category={selected.category}
-                appearance={selected.appearance}
-                theme={resolvedTheme}
-                reducedMotion={reducedMotion}
-                autoRotate
-              />
-            )}
-            {selected.videoUrl ? (
-              <div className="product-card__media-toggle" role="group" aria-label="Tampilan produk">
-                <button type="button" aria-pressed={mediaView === "video"} onClick={() => setMediaView("video")}>
-                  Video
-                </button>
-                <button type="button" aria-pressed={mediaView === "3d"} onClick={() => setMediaView("3d")}>
-                  3D
-                </button>
-              </div>
-            ) : null}
+            <GarmentPreview
+              category={selected.category}
+              appearance={selected.appearance}
+              theme={resolvedTheme}
+              reducedMotion={reducedMotion}
+              autoRotate
+            />
             {selected.imageUrl ? (
               // Foto asli pemilik toko berdampingan dengan versi 3D-nya.
               // eslint-disable-next-line @next/next/no-img-element
@@ -1358,29 +1284,6 @@ export function BoutiqueExperience({
           >
             <Trash2 aria-hidden="true" /> Hapus dari rak
           </button>
-          {canEdit && isRemoteStore(storeId) && !selected.isSample && selected.imageUrl ? (
-            <div className="product-card__video-actions">
-              <button
-                className="text-button"
-                type="button"
-                disabled={videoBusyId !== null}
-                aria-busy={videoBusyId === selected.id}
-                onClick={() => void makeProductVideo(selected)}
-              >
-                <Clapperboard aria-hidden="true" />
-                {videoBusyId === selected.id
-                  ? "Membuat video, 1–2 menit"
-                  : selected.videoUrl
-                    ? "Buat ulang video AI"
-                    : "Buat video AI dari foto"}
-              </button>
-              {selected.videoUrl && videoBusyId === null ? (
-                <button className="text-button text-button--danger" type="button" onClick={() => void dropProductVideo(selected)}>
-                  Hapus video
-                </button>
-              ) : null}
-            </div>
-          ) : null}
         </aside>
       ) : null}
 

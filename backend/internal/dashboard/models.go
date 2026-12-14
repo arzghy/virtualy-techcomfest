@@ -60,21 +60,18 @@ type Appearance struct {
 
 // Product mengikuti BoutiqueProduct yang disimpan oleh storage.ts.
 type Product struct {
-	ID              string  `json:"id"`
-	StoreID         string  `json:"storeId"`
-	Name            string  `json:"name"`
-	Category        string  `json:"category"`
-	Price           float64 `json:"price"`
-	Stock           int     `json:"stock"`
-	Sizes           string  `json:"sizes"`
-	DiscountPercent float64 `json:"discountPercent"`
-	ColorName       *string `json:"colorName,omitempty"`
+	ID              string     `json:"id"`
+	StoreID         string     `json:"storeId"`
+	Name            string     `json:"name"`
+	Category        string     `json:"category"`
+	Price           float64    `json:"price"`
+	Stock           int        `json:"stock"`
+	Sizes           string     `json:"sizes"`
+	DiscountPercent float64    `json:"discountPercent"`
+	ColorName       *string    `json:"colorName,omitempty"`
 	// ImageURL adalah foto produk unggahan penjual (kolom photo_url); warna &
 	// motif 3D diturunkan dari foto ini dan foto tampil di panel detail produk.
-	ImageURL *string `json:"imageUrl"`
-	// VideoURL adalah klip MP4 hasil AI dari foto produk (kolom video_url).
-	// Hanya diubah lewat PUT .../video agar edit produk biasa tidak menghapusnya.
-	VideoURL   *string    `json:"videoUrl"`
+	ImageURL   *string    `json:"imageUrl"`
 	Appearance Appearance `json:"appearance"`
 	CreatedAt  time.Time  `json:"createdAt"`
 }
@@ -201,8 +198,6 @@ type Repository interface {
 	GetProduct(ctx context.Context, storeID, productID string) (Product, error)
 	CreateProduct(ctx context.Context, storeID string, input ProductInput) (Product, error)
 	UpdateProduct(ctx context.Context, storeID, productID string, input ProductInput) (Product, error)
-	// SetProductVideo mengisi atau mengosongkan (nil) video produk.
-	SetProductVideo(ctx context.Context, storeID, productID string, videoURL *string) (Product, error)
 	DeleteProduct(ctx context.Context, storeID, productID string) error
 
 	ListReviews(ctx context.Context, storeID string, limit int) ([]Review, error)

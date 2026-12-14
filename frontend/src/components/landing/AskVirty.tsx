@@ -47,6 +47,13 @@ export default function AskVirty({ reduced }: { reduced: boolean }) {
     return () => observer.disconnect();
   }, []);
 
+  // Sapaan hanya muncul sebentar agar tidak terus menutupi konten.
+  useEffect(() => {
+    if (!belowHero || hintDismissed) return;
+    const timer = window.setTimeout(() => setHintDismissed(true), 9000);
+    return () => window.clearTimeout(timer);
+  }, [belowHero, hintDismissed]);
+
   function openChat() {
     setHintDismissed(true);
     setOpen(true);
@@ -233,6 +240,7 @@ export default function AskVirty({ reduced }: { reduced: boolean }) {
         onClick={open ? close : openChat}
         aria-expanded={open}
         aria-controls={open ? "ask-virty-panel" : undefined}
+        aria-label={open ? "Tutup chat" : "Tanya Virty"}
         className="ask-virty-trigger"
         data-float={!reduced && !open}
       >
