@@ -74,7 +74,7 @@ export default function HeroEditorialOverlay({
       <div className="hero-enter-cue pointer-events-auto flex flex-wrap items-center justify-between gap-3">
         <a
           href="#journey"
-          className="vy-btn inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#0d1829]/30 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/95 backdrop-blur-sm hover:bg-[#0d1829]/45 hover:text-white"
+          className="vy-btn inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#0d1829]/30 px-4 py-2 text-xs font-medium text-white/95 backdrop-blur-sm hover:bg-[#0d1829]/45 hover:text-white"
         >
           <span>Scroll untuk melanjutkan</span>
           <span aria-hidden="true">↓</span>

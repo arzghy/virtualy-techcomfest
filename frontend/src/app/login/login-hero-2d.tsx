@@ -327,7 +327,7 @@ export function LoginHero2D() {
           <div className="pointer-events-none absolute bottom-3 right-4 z-10 flex flex-col items-end sm:bottom-5 sm:right-6">
             <div
               aria-live="polite"
-              className={`mb-1.5 rounded-xl px-3.5 py-2 text-xs font-medium shadow-sm ring-1 transition-all duration-300 ${
+              className={`mb-1.5 rounded-xl px-3.5 py-2 text-xs font-medium shadow-sm ring-1 transition-[transform,opacity] duration-300 ${
                 happy ? "translate-y-0 opacity-100" : "translate-y-1 opacity-95"
               } ${dark ? "bg-navy text-white ring-white/15" : "bg-white text-navy ring-navy/10"}`}
             >
@@ -338,7 +338,7 @@ export function LoginHero2D() {
               type="button"
               onClick={greet}
               aria-label="Sapa Virty"
-              className="pointer-events-auto relative aspect-[1851/1919] w-24 cursor-pointer rounded-2xl transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower sm:w-32"
+              className="pointer-events-auto relative aspect-[1851/1919] w-24 cursor-pointer rounded-2xl transition-transform active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cornflower sm:w-32"
             >
               <img
                 src="/images/landing/vivi-base.webp"
@@ -372,8 +372,8 @@ export function LoginHero2D() {
 
       {/* Editorial 2D Hero Headline */}
       <div className="relative z-10 max-w-xl">
-        <h1 className="font-display text-3xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-4xl xl:text-[2.75rem]">
-          Toko lokal, kini bisa dijelajahi dari layar.
+        <h1 className="font-display text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-4xl xl:text-[2.75rem]">
+          Ruang butik lokal, kini bisa dijelajahi dari layar.
         </h1>
         <p className={`mt-3 text-sm leading-6 sm:text-base ${dark ? "text-white/70" : "text-navy/75"}`}>
           Kelola koleksi pakaian tiga dimensi, tandai lokasi tokomu di peta, dan sapa pembeli bersama Virty.

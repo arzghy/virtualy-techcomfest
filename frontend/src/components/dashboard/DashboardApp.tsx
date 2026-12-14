@@ -101,6 +101,8 @@ export function DashboardApp({
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const [stores, setStores] = useState<StoreRecord[]>([]);
+  // Sebelum daftar pertama tiba, jangan tampilkan "belum ada toko".
+  const [storesLoaded, setStoresLoaded] = useState(false);
   const [metaVersion, setMetaVersion] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -130,6 +132,9 @@ export function DashboardApp({
         })
         .catch((reason: unknown) => {
           if (active) setNotice(reason instanceof Error ? reason.message : "Daftar toko gagal dimuat");
+        })
+        .finally(() => {
+          if (active) setStoresLoaded(true);
         });
     };
     reload();
@@ -807,7 +812,7 @@ export function DashboardApp({
             <div className="flex items-baseline justify-between px-1">
               <h2 className="text-sm font-medium">Toko di peta</h2>
               <span className="text-xs text-muted tabular-nums">
-                {visibleStores.length} dari {stores.length}
+                {storesLoaded ? `${visibleStores.length} dari ${stores.length}` : "Memuat"}
               </span>
             </div>
 
@@ -872,7 +877,9 @@ export function DashboardApp({
           <div className="dashboard-store-sheet__list min-h-0 flex-1 overflow-y-auto px-3 pb-4">
             {visibleStores.length === 0 ? (
               <p className="px-2 py-6 text-sm text-muted">
-                {stores.length === 0
+                {!storesLoaded
+                  ? "Memuat daftar toko"
+                  : stores.length === 0
                   ? "Belum ada toko. Buat toko pertama Anda"
                   : sheetRegion
                     ? `Belum ada toko terdaftar di ${sheetRegion.name}`

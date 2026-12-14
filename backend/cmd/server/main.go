@@ -81,10 +81,7 @@ func run() error {
 	)
 	mux.Handle("POST /api/v1/uploads/sign", authMiddleware.Handler(uploadSignLimit(uploads.Handler(cloudinary))))
 
-	frontendURL := strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_URL")), "/")
-	if frontendURL == "" {
-		frontendURL = "http://localhost:3000"
-	}
+	frontendOrigins, primaryFrontendURL := parseFrontendOrigins(os.Getenv("FRONTEND_URL"))
 
 	databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	if databaseURL == "" {
@@ -114,31 +111,10 @@ func run() error {
 		}
 		dashboard.Register(mux, repo, limitedAuth)
 
-		// Video produk dari foto (Gemini Omni Flash). Tiap panggilan berbayar,
-		// jadi dibatasi 5 video per jam per pengguna.
-		videoGen := dashboard.NewOmniFromEnv()
-		var generator dashboard.VideoGenerator
-		if videoGen != nil {
-			generator = videoGen
-			log.Printf("Video AI aktif: model %s", videoGen.Model())
-		} else {
-			log.Printf("GEMINI_API_KEY kosong: pembuatan video AI tidak diaktifkan")
-		}
-		videoLimit := ratelimit.Middleware(
-			func(r *http.Request) string {
-				user, _ := auth.UserFromContext(r.Context())
-				return user.ID
-			},
-			ratelimit.Rule{Name: "video-generate", Limiter: ratelimit.New(5, time.Hour)},
-		)
-		dashboard.RegisterVideo(mux, repo, limitedAuth, func(next http.Handler) http.Handler {
-			return authMiddleware.Handler(videoLimit(next))
-		}, generator)
-
 		// Analitik penjualan untuk pemilik toko (hanya baca).
 		analytics.Register(mux, analytics.NewPostgres(pool), limitedAuth, nil)
 
-		if err := registerPayments(mux, pool, limitedAuth, frontendURL); err != nil {
+		if err := registerPayments(mux, pool, limitedAuth, primaryFrontendURL); err != nil {
 			return err
 		}
 		if err := registerVirty(mux, pool, repo, authMiddleware.Handler); err != nil {
@@ -148,7 +124,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              net.JoinHostPort("", port),
-		Handler:           securityHeaders(cors(frontendURL, limitWebhook(mux))),
+		Handler:           securityHeaders(cors(frontendOrigins, limitWebhook(mux))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -318,12 +294,62 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-func cors(frontendURL string, next http.Handler) http.Handler {
+// parseFrontendOrigins mengurai FRONTEND_URL (boleh dipisah koma) menjadi
+// himpunan Origin yang diizinkan serta satu URL utama untuk redirect pembayaran.
+// Untuk pengembangan lokal, localhost dan 127.0.0.1 pada port yang sama otomatis
+// saling diizinkan agar runner dev (mis. http://127.0.0.1:4000) tidak terblokir CORS.
+func parseFrontendOrigins(raw string) (map[string]struct{}, string) {
+	allowed := make(map[string]struct{})
+	primary := ""
+	for _, part := range strings.Split(raw, ",") {
+		cleaned := strings.TrimRight(strings.TrimSpace(part), "/")
+		if cleaned == "" {
+			continue
+		}
+		if primary == "" {
+			primary = cleaned
+		}
+		addAllowedOrigin(allowed, cleaned)
+	}
+	if primary == "" {
+		primary = "http://localhost:3000"
+		addAllowedOrigin(allowed, primary)
+	}
+	return allowed, primary
+}
+
+func addAllowedOrigin(allowed map[string]struct{}, origin string) {
+	allowed[origin] = struct{}{}
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Host == "" {
+		return
+	}
+	host := parsed.Hostname()
+	port := parsed.Port()
+	var twinHost string
+	switch strings.ToLower(host) {
+	case "localhost":
+		twinHost = "127.0.0.1"
+	case "127.0.0.1":
+		twinHost = "localhost"
+	default:
+		return
+	}
+	twin := *parsed
+	if port != "" {
+		twin.Host = net.JoinHostPort(twinHost, port)
+	} else {
+		twin.Host = twinHost
+	}
+	allowed[strings.TrimRight(twin.String(), "/")] = struct{}{}
+}
+
+func cors(allowedOrigins map[string]struct{}, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		w.Header().Add("Vary", "Origin")
-		if origin == frontendURL {
-			w.Header().Set("Access-Control-Allow-Origin", frontendURL)
+		if _, ok := allowedOrigins[origin]; ok {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
