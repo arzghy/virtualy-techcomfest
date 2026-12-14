@@ -18,6 +18,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"virtualy/backend/internal/analytics"
 	"virtualy/backend/internal/auth"
 	"virtualy/backend/internal/dashboard"
 	"virtualy/backend/internal/payment"
@@ -133,6 +134,9 @@ func run() error {
 		dashboard.RegisterVideo(mux, repo, limitedAuth, func(next http.Handler) http.Handler {
 			return authMiddleware.Handler(videoLimit(next))
 		}, generator)
+
+		// Analitik penjualan untuk pemilik toko (hanya baca).
+		analytics.Register(mux, analytics.NewPostgres(pool), limitedAuth, nil)
 
 		if err := registerPayments(mux, pool, limitedAuth, frontendURL); err != nil {
 			return err

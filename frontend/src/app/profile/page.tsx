@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { SalesAnalytics } from "@/components/dashboard/SalesAnalytics";
 import { VirtyPageWidget } from "@/components/virty/VirtyPageWidget";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,7 +32,7 @@ export default async function ProfilePage() {
 
   return (
     <main className="min-h-dvh bg-canvas px-5 py-10 text-ink">
-      <div className="mx-auto w-full max-w-xl space-y-6">
+      <div className="mx-auto w-full max-w-5xl space-y-8">
         <div className="flex items-center justify-between gap-4">
           <Logo wordmark className="text-xl" />
           <Link
@@ -43,7 +44,7 @@ export default async function ProfilePage() {
           </Link>
         </div>
 
-        <section className="rounded-xl border border-line bg-surface p-6">
+        <section className="max-w-xl rounded-xl border border-line bg-surface p-6">
           <h1 className="text-lg font-semibold">Profil</h1>
           <dl className="mt-4 space-y-3 text-sm">
             <div className="flex items-baseline justify-between gap-6 border-b border-line pb-3">
@@ -56,6 +57,8 @@ export default async function ProfilePage() {
             </div>
           </dl>
         </section>
+
+        <SalesAnalytics userId={user.id} />
       </div>
       <VirtyPageWidget view="profile" />
     </main>
