@@ -46,7 +46,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="mx-auto my-auto w-full max-w-[390px] py-6">
           <h2
             id="login-heading"
-            className="font-display text-3xl font-bold tracking-[-0.03em] text-ink sm:text-[2.15rem]"
+            className="font-display text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-[2.15rem]"
           >
             Masuk ke Virtualy
           </h2>

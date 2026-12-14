@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react";
 
 const greetings = [
   "Setiap gaya dimulai dari satu langkah.",
-  "Halo! Mau lihat koleksi terbaru?",
+  "Halo, mau lihat koleksi terbaru?",
   "Psst, ada voucher di butik terdekat.",
-  "Yuk, coba outfit-nya langsung pakai AR!",
+  "Yuk, coba outfit-nya langsung lewat kamera AR.",
 ];
 
 function Arrow() {
@@ -111,10 +111,10 @@ export default function MascotSection({ dark }: { dark: boolean }) {
 
         {/* copy */}
         <div>
-          <p className={`text-xs font-bold uppercase tracking-[0.22em] ${dark ? "text-sky" : "text-primary"}`}>
+          <p className={`text-sm font-medium ${dark ? "text-sky" : "text-primary"}`}>
             Teman kecil, untuk gaya besar
           </p>
-          <h2 id="mascot-title" className="mt-6 font-display text-5xl font-bold leading-[1.05] tracking-[-0.025em] sm:text-6xl lg:text-7xl">
+          <h2 id="mascot-title" className="mt-6 font-display text-5xl font-semibold leading-[1.05] tracking-[-0.025em] sm:text-6xl lg:text-7xl">
             Kenalan, aku <span className={dark ? "text-sky" : "text-primary"}>Virty.</span>
           </h2>
           <div className={`mt-8 max-w-xl space-y-6 text-lg leading-[1.9] ${dark ? "text-white/70" : "text-navy/70"}`}>
