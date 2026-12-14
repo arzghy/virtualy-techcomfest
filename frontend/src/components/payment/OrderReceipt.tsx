@@ -16,7 +16,7 @@ import {
   syncOrderStatus,
   type Order,
 } from "@/payment/orders";
-import { Notice } from "./PaymentShell";
+import { Notice, StatusText, actionClass, primaryActionClass } from "./PaymentShell";
 
 const POLL_INTERVAL_MS = 5000;
 const POLL_LIMIT = 24; // sekitar dua menit setelah halaman dibuka
@@ -107,7 +107,7 @@ export function OrderReceipt({ code }: { code: string }) {
   };
 
   if (!order) {
-    return error ? <Notice tone="danger">{error}</Notice> : <Notice>Memuat pesanan…</Notice>;
+    return error ? <Notice tone="danger">{error}</Notice> : <Notice>Memuat pesanan</Notice>;
   }
 
   const voucher = order.voucher;
@@ -119,23 +119,15 @@ export function OrderReceipt({ code }: { code: string }) {
       {error ? <Notice tone="danger">{error}</Notice> : null}
 
       <section className="rounded-xl border border-line bg-surface p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-              paid ? "bg-emerald-600 text-white" : order.status === "pending" ? "bg-primary text-white" : "bg-canvas-soft text-muted"
-            }`}
-          >
-            {paid ? "LUNAS" : ORDER_STATUS_LABEL[order.status]}
-          </span>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <StatusText tone={paid ? "good" : order.status === "pending" ? "wait" : "muted"}>
+            {ORDER_STATUS_LABEL[order.status]}
+          </StatusText>
           {voucher ? (
-            <span
-              className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${
-                voucher.status === "active" ? "border-emerald-600 text-emerald-700 dark:text-emerald-400" : "border-line text-muted"
-              }`}
-            >
+            <StatusText tone={voucher.status === "active" ? "good" : "muted"}>
               {VOUCHER_STATUS_LABEL[voucher.status]}
               {voucher.status === "redeemed" && voucher.redeemed_at ? ` · ${formatDateTime(voucher.redeemed_at)}` : ""}
-            </span>
+            </StatusText>
           ) : null}
         </div>
 
@@ -150,7 +142,7 @@ export function OrderReceipt({ code }: { code: string }) {
                 <button
                   type="button"
                   onClick={() => void continuePayment()}
-                  className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white"
+                  className={primaryActionClass}
                 >
                   Lanjutkan bayar
                 </button>
@@ -162,9 +154,9 @@ export function OrderReceipt({ code }: { code: string }) {
                   void refresh(true);
                 }}
                 disabled={checking}
-                className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm font-semibold transition-colors hover:border-primary disabled:opacity-50"
+                className={actionClass}
               >
-                <RefreshCw className={`size-4 ${checking ? "animate-spin" : ""}`} strokeWidth={1.8} aria-hidden="true" />
+                <RefreshCw className={`size-4 ${checking ? "animate-spin" : ""}`} strokeWidth={1.6} aria-hidden="true" />
                 Cek status pembayaran
               </button>
             </div>
@@ -185,14 +177,18 @@ export function OrderReceipt({ code }: { code: string }) {
             <div className="space-y-3">
               <p className="text-xs text-muted">Kode voucher</p>
               <div className="flex items-center gap-2">
-                <p className="font-display text-2xl font-semibold tracking-[0.04em] tabular-nums">{voucher.code}</p>
+                <p className="font-mono text-2xl font-medium tracking-[0.04em] tabular-nums">{voucher.code}</p>
                 <button
                   type="button"
                   onClick={() => void copyCode()}
-                  className="rounded-lg border border-line p-2 text-muted transition-colors hover:border-primary hover:text-ink print:hidden"
-                  aria-label="Salin kode voucher"
+                  className="inline-flex size-10 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-primary/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary print:hidden"
+                  aria-label={copied ? "Kode voucher tersalin" : "Salin kode voucher"}
                 >
-                  {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                  {copied ? (
+                    <Check className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                  ) : (
+                    <Copy className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                  )}
                 </button>
               </div>
               <p className="text-sm text-muted">
@@ -203,7 +199,7 @@ export function OrderReceipt({ code }: { code: string }) {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:border-primary"
+                  className={actionClass}
                 >
                   <Printer className="size-4" strokeWidth={1.6} aria-hidden="true" /> Cetak / simpan PDF
                 </button>
@@ -211,7 +207,7 @@ export function OrderReceipt({ code }: { code: string }) {
                   <a
                     href={qr}
                     download={`voucher-${voucher.code}.png`}
-                    className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:border-primary"
+                    className={actionClass}
                   >
                     <Download className="size-4" strokeWidth={1.6} aria-hidden="true" /> Simpan QR
                   </a>
@@ -223,14 +219,14 @@ export function OrderReceipt({ code }: { code: string }) {
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-6">
-        <h2 className="text-sm font-semibold">Ambil di toko</h2>
+        <h2 className="text-sm font-medium text-muted">Ambil di toko</h2>
         <p className="mt-2 font-medium">{order.store.name}</p>
         <p className="text-sm text-muted">{order.store.address}</p>
         <div className="mt-3 flex flex-wrap gap-2 print:hidden">
           <Link
             href="/dashboard"
             onClick={() => setPendingMapFocus(order.store.id)}
-            className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:border-primary"
+            className={actionClass}
           >
             <MapPin className="size-4" strokeWidth={1.6} aria-hidden="true" /> Lihat di peta
           </Link>
@@ -238,7 +234,7 @@ export function OrderReceipt({ code }: { code: string }) {
             href={mapsUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:border-primary"
+            className={actionClass}
           >
             <Navigation className="size-4" strokeWidth={1.6} aria-hidden="true" /> Rute Google Maps
           </a>
@@ -246,7 +242,7 @@ export function OrderReceipt({ code }: { code: string }) {
             <Link
               href="/dashboard"
               onClick={() => setPendingMapFocus(order.store.id, true)}
-              className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:border-primary"
+              className={actionClass}
             >
               <Star className="size-4" strokeWidth={1.6} aria-hidden="true" /> Beri rating toko
             </Link>
@@ -256,7 +252,7 @@ export function OrderReceipt({ code }: { code: string }) {
 
       <section className="rounded-xl border border-line bg-surface p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold">Rincian pesanan</h2>
+          <h2 className="text-sm font-medium text-muted">Rincian pesanan</h2>
           <p className="text-xs text-muted tabular-nums">{order.code}</p>
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
@@ -296,8 +292,8 @@ export function OrderReceipt({ code }: { code: string }) {
               <dd className="text-right tabular-nums">−{formatRupiah(order.discount_total)}</dd>
             </>
           ) : null}
-          <dt className="font-semibold">Total dibayar</dt>
-          <dd className="text-right font-semibold tabular-nums">{formatRupiah(order.total)}</dd>
+          <dt className="font-medium">Total dibayar</dt>
+          <dd className="text-right font-medium tabular-nums">{formatRupiah(order.total)}</dd>
         </dl>
       </section>
     </div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { formatRupiah } from "@/store3d/catalog";
 import { ORDER_STATUS_LABEL, VOUCHER_STATUS_LABEL, formatDateTime, isPaymentEnabled, listMyOrders, type Order } from "@/payment/orders";
-import { Notice } from "./PaymentShell";
+import { Notice, StatusText } from "./PaymentShell";
 
 /** Daftar "Pesanan & Voucher Saya". `limit` menampilkan pesanan terbaru saja. */
 export function MyOrders({ limit }: { limit?: number } = {}) {
@@ -59,16 +59,10 @@ export function MyOrders({ limit }: { limit?: number } = {}) {
                   {formatDateTime(order.created_at)} · {itemCount} barang · {formatRupiah(order.total)}
                 </p>
               </div>
-              <span
-                className={`shrink-0 rounded-md px-2 py-1 text-xs font-semibold ${
-                  order.voucher?.status === "active"
-                    ? "bg-emerald-600 text-white"
-                    : order.status === "pending"
-                      ? "bg-primary text-white"
-                      : "bg-canvas-soft text-muted"
-                }`}
-              >
-                {label}
+              <span className="shrink-0">
+                <StatusText tone={order.voucher?.status === "active" ? "good" : order.status === "pending" ? "wait" : "muted"}>
+                  {label}
+                </StatusText>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
             </Link>
