@@ -437,6 +437,9 @@
   top: 84px;
   right: 16px;
   width: min(300px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 22px;
   border-radius: 12px;
 }
@@ -1093,8 +1096,31 @@
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.75);
   color: #1d3557;
-  font-size: 9px;
+  font-size: 11px;
   pointer-events: none;
+}
+
+/* Kartu produk: model 3D berputar dengan foto asli di sudut. */
+.product-card__media {
+  position: relative;
+  margin-top: 12px;
+}
+
+.product-card__media .garment-preview {
+  height: 220px;
+  border-radius: 12px;
+}
+
+.product-card__photo-thumb {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--color-canvas);
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(29, 53, 87, 0.16);
 }
 
 .processing-note {
@@ -1213,7 +1239,12 @@
     right: 10px;
     bottom: 66px;
     width: min(290px, calc(100vw - 20px));
+    max-height: calc(100dvh - 140px);
     padding: 18px;
+  }
+
+  .product-card__media .garment-preview {
+    height: 160px;
   }
 
   .product-card h2 {

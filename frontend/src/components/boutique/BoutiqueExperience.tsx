@@ -61,6 +61,8 @@ import { consumeQueuedVirtyAction, runVirtyAction, useVirtyActions, type VirtyCo
 import { ProductStudio } from "./ProductStudio";
 import { StoreDesigner } from "./StoreDesigner";
 import { StoreSwitcher } from "./StoreSwitcher";
+import { GarmentPreview } from "./GarmentPreview";
+import { useTheme } from "@/components/theme-provider";
 import { TouchJoystick } from "./TouchJoystick";
 import { useExternalInput } from "@/hooks/use-external-input";
 
@@ -124,6 +126,7 @@ export function BoutiqueExperience({
   openDesignerOnReady = false,
 }: BoutiqueExperienceProps = {}) {
   const router = useRouter();
+  const { resolvedTheme, reducedMotion } = useTheme();
   const { hasExternalInput, mode: inputMode, setMode: setInputMode } = useExternalInput();
   const storeId = store?.id;
   const canEdit = !store || store.isOwner;
@@ -1161,10 +1164,20 @@ export function BoutiqueExperience({
             <X aria-hidden="true" />
           </button>
           <p className="product-card__category">Unit {CATEGORY_BY_ID[selected.category].unit} · {CATEGORY_BY_ID[selected.category].label}</p>
-          {selected.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={selected.imageUrl} alt={`Foto ${selected.name}`} className="product-card__photo" />
-          ) : null}
+          <div className="product-card__media">
+            <GarmentPreview
+              category={selected.category}
+              appearance={selected.appearance}
+              theme={resolvedTheme}
+              reducedMotion={reducedMotion}
+              autoRotate
+            />
+            {selected.imageUrl ? (
+              // Foto asli pemilik toko berdampingan dengan versi 3D-nya.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={selected.imageUrl} alt={`Foto asli ${selected.name}`} className="product-card__photo-thumb" />
+            ) : null}
+          </div>
           <h2>{selected.name}</h2>
           <p className="product-card__price">
             {selected.discountPercent ? (
