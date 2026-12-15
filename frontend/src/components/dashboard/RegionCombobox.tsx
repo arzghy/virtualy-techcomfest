@@ -232,11 +232,11 @@ export function RegionCombobox({
 
             {registeredMatches.length > 0 ? (
               <>
-                <li className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                <li className="px-2.5 pb-1 pt-1 text-xs font-medium text-muted">
                   Terdaftar di sistem
                 </li>
                 {registeredMatches.map(renderRow)}
-                <li className="mt-1 border-t border-line px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                <li className="mt-1 border-t border-line px-2.5 pb-1 pt-2 text-xs font-medium text-muted">
                   Seluruh Indonesia ({INDONESIA_REGIONS.length})
                 </li>
               </>

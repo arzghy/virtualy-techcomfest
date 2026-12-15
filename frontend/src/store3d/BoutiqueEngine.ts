@@ -75,6 +75,17 @@ function getViewAngles(position: THREE.Vector3, target: THREE.Vector3): { yaw: n
   };
 }
 
+interface GarmentSway {
+  phase: number;
+  baseZ: number;
+  baseY: number;
+  /** 0..1, naik saat pembeli lewat dekat lalu meluruh. */
+  kick: number;
+}
+
+const SWAY_BRUSH_RADIUS = 1.1;
+const swayProbe = new THREE.Vector3();
+
 export const MAIN_VIEW = {
   position: new THREE.Vector3(0, EYE_HEIGHT, 6.6),
   target: new THREE.Vector3(0, 1.55, -4.2),
@@ -721,6 +732,15 @@ export class BoutiqueEngine {
     instance.object.traverse((object) => {
       object.userData.productId = product.id;
     });
+    if (product.category !== "sepatu") {
+      // Busana gantung berayun pelan di rel; sepatu tetap diam di rak.
+      instance.object.userData.sway = {
+        phase: Math.random() * Math.PI * 2,
+        baseZ: instance.object.rotation.z,
+        baseY: instance.object.rotation.y,
+        kick: 0,
+      } satisfies GarmentSway;
+    }
     this.products.set(product.id, { data: product, instance });
 
     const targetScale = instance.object.scale.clone();
@@ -1154,6 +1174,35 @@ export class BoutiqueEngine {
     }
   }
 
+  /**
+   * Ayunan busana di rel: sangat pelan saat diam, lebih kuat sebentar ketika
+   * pembeli berjalan melewatinya, lalu kembali tenang.
+   */
+  private updateGarmentSway(now: number, delta: number): void {
+    const seconds = now / 1000;
+    const moving = this.walkMotion > 0.15;
+    for (const product of this.products.values()) {
+      const object = product.instance.object;
+      const sway = object.userData.sway as GarmentSway | undefined;
+      if (!sway) continue;
+      if (this.reducedMotion) {
+        object.rotation.z = sway.baseZ;
+        object.rotation.y = sway.baseY;
+        continue;
+      }
+      if (moving) {
+        object.getWorldPosition(swayProbe);
+        const dx = swayProbe.x - this.camera.position.x;
+        const dz = swayProbe.z - this.camera.position.z;
+        if (dx * dx + dz * dz < SWAY_BRUSH_RADIUS * SWAY_BRUSH_RADIUS) sway.kick = 1;
+      }
+      sway.kick = Math.max(0, sway.kick - delta * 0.6);
+      const amplitude = 0.014 + 0.06 * sway.kick * sway.kick;
+      object.rotation.z = sway.baseZ + Math.sin(seconds * 1.7 + sway.phase) * amplitude;
+      object.rotation.y = sway.baseY + Math.sin(seconds * 0.9 + sway.phase * 1.3) * amplitude * 0.6;
+    }
+  }
+
   private updatePopAnimations(now: number): void {
     for (const [id, animation] of this.popAnimations) {
       const product = this.products.get(id);
@@ -1208,6 +1257,7 @@ export class BoutiqueEngine {
     this.updateFittingRoomProximity();
     this.updateCashierProximity();
     this.updatePopAnimations(now);
+    this.updateGarmentSway(now, delta);
     this.room.update(this.camera.position, delta);
     this.basket.update(now, this.walkPhase, this.walkMotion);
     this.scenic.update(now / 1000, this.reducedMotion);

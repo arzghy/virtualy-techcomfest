@@ -58,11 +58,11 @@ export function CloudPortalOverlay({
           }}
         >
           <p
-            className={`text-[11px] font-semibold uppercase tracking-[0.22em] ${
+            className={`text-xs font-medium ${
               dark ? "text-[#8fcdf3]/90" : "text-[#4169e1]"
             }`}
           >
-            Simulasi Butik
+            Simulasi butik
           </p>
 
           <h2

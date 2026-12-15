@@ -47,8 +47,8 @@ export default function PickupPassCard({
       }`}
     >
       <div className="bg-[#4169e1] px-5 py-5 text-white sm:px-7 sm:py-7">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-white/90">
-          VIRTUALY · PICKUP PASS
+        <p className="text-xs font-medium text-white/90">
+          Virtualy · Pickup pass
         </p>
         <p
           key={cardTitle}
@@ -63,11 +63,11 @@ export default function PickupPassCard({
           <div className="min-w-0">
             <p className="text-[13px] font-semibold leading-[1.4]">Atelier Loka · Bandung</p>
             <p
-              className={`mt-5 text-[9.5px] font-semibold uppercase tracking-[0.08em] ${
+              className={`mt-5 text-xs font-medium ${
                 dark ? "text-[#b8c9da]" : "text-[#485c73]"
               }`}
             >
-              KODE PESANAN
+              Kode pesanan
             </p>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
@@ -150,11 +150,11 @@ export default function PickupPassCard({
         </div>
 
         <p
-          className={`text-[9.5px] font-semibold uppercase tracking-[0.08em] ${
+          className={`text-xs font-medium ${
             dark ? "text-[#b8c9da]" : "text-[#485c73]"
           }`}
         >
-          STATUS
+          Status
         </p>
         <span
           key={badge}

@@ -437,6 +437,9 @@
   top: 84px;
   right: 16px;
   width: min(300px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 22px;
   border-radius: 12px;
 }
@@ -696,10 +699,8 @@
 
 .cart-item__facts dt {
   color: var(--color-muted);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .cart-item__facts dd {
@@ -1095,8 +1096,31 @@
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.75);
   color: #1d3557;
-  font-size: 9px;
+  font-size: 11px;
   pointer-events: none;
+}
+
+/* Kartu produk: model 3D berputar dengan foto asli di sudut. */
+.product-card__media {
+  position: relative;
+  margin-top: 12px;
+}
+
+.product-card__media .garment-preview {
+  height: 220px;
+  border-radius: 12px;
+}
+
+.product-card__photo-thumb {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--color-canvas);
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(29, 53, 87, 0.16);
 }
 
 .processing-note {
@@ -1215,7 +1239,12 @@
     right: 10px;
     bottom: 66px;
     width: min(290px, calc(100vw - 20px));
+    max-height: calc(100dvh - 140px);
     padding: 18px;
+  }
+
+  .product-card__media .garment-preview {
+    height: 160px;
   }
 
   .product-card h2 {
@@ -1314,7 +1343,7 @@
 }
 
 .boutique-storefront strong {
-  font-family: var(--font-bitter), Georgia, serif;
+  font-family: var(--font-poppins), sans-serif;
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -1366,7 +1395,7 @@
 }
 
 .boutique-arrival p {
-  font-family: var(--font-bitter), Georgia, serif;
+  font-family: var(--font-poppins), sans-serif;
   font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.03em;
@@ -1482,7 +1511,7 @@
    Elemen ini hanya dirender saat portrait terdeteksi (lihat
    `portraitBlocked` di BoutiqueExperience.tsx), jadi tidak perlu
    `display: none` + media query.
-   Tata letak mengikuti acuan desain: ikon di kiri, teks kapital di kanan. */
+   Ikon di kiri, judul di kanan, memakai palet dan tipografi Virtualy. */
 .boutique-landscape-guard {
   position: absolute;
   inset: 0;
@@ -1494,8 +1523,8 @@
   gap: 28px;
   padding: clamp(20px, 5vw, 32px);
   text-align: left;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 .boutique-landscape-guard--inline {
@@ -1517,13 +1546,13 @@
   flex: none;
   width: clamp(64px, 19vw, 104px);
   aspect-ratio: 1;
-  color: inherit;
+  color: var(--color-primary);
 }
 
 .boutique-landscape-guard__arc {
   width: 100%;
   height: 100%;
-  stroke-width: 1.1;
+  stroke-width: 1.25;
 }
 
 /* Ponsel dimiringkan seperti ikon "putar perangkat" pada acuan desain.
@@ -1533,18 +1562,28 @@
   position: absolute;
   width: 44%;
   height: 44%;
-  stroke-width: 2.4;
+  stroke-width: 2.6;
   transform: rotate(-35deg);
 }
 
 .boutique-landscape-guard__title {
   display: grid;
+  gap: 4px;
   margin: 0;
-  font-size: clamp(20px, 6.2vw, 44px);
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
+  font-family: var(--font-poppins), sans-serif;
+  font-size: clamp(22px, 6.2vw, 34px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.boutique-landscape-guard__title small {
+  color: var(--color-muted);
+  font-family: var(--font-poppins), sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.5;
 }
 
 .boutique-landscape-guard__title span {
@@ -1556,38 +1595,32 @@
   align-items: center;
   justify-content: center;
   min-height: 40px;
-  padding: 0 18px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
+  padding: 0 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
   background: transparent;
-  color: inherit;
+  color: var(--color-ink);
   cursor: pointer;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 500;
   text-decoration: none;
-  opacity: 0.5;
-  transition: opacity 150ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .boutique-landscape-guard__back:active {
-  opacity: 1;
+  background: var(--color-canvas-soft);
   transform: scale(0.97);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .boutique-landscape-guard__back:hover {
-    opacity: 1;
+    background: var(--color-canvas-soft);
   }
 }
 
-/* Mode gelap: latar hitam, ikon & teks putih. Mode terang: latar putih,
-   ikon & teks hitam (diwarisi dari `color` karena ikon memakai currentColor). */
-:root[data-theme="dark"] .boutique-landscape-guard {
-  background: #000000;
-  color: #ffffff;
+:root[data-theme="dark"] .boutique-landscape-guard__icon {
+  color: var(--color-sky);
 }
 
 /* Ringkasan bayar di bawah keranjang. */
@@ -1740,4 +1773,177 @@
   .cashier-action--goto {
     bottom: 150px;
   }
+}
+
+/* Pemilih toko di header toko 3D. */
+.store-switcher {
+  position: relative;
+}
+
+.store-switcher__trigger {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  padding-top: 0;
+  padding-right: 8px;
+  padding-bottom: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 0 8px 8px 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.store-switcher__trigger:hover,
+.store-switcher__trigger[aria-expanded="true"] {
+  background: var(--color-canvas-soft);
+}
+
+.store-switcher__trigger:focus-visible {
+  outline: 2px solid var(--color-cornflower);
+  outline-offset: 2px;
+}
+
+.store-switcher__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.store-switcher__chevron {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-muted);
+  stroke-width: 1.5;
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.store-switcher__trigger[aria-expanded="true"] .store-switcher__chevron {
+  transform: rotate(180deg);
+}
+
+.store-switcher__panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 12px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(420px, 70dvh);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-canvas);
+  box-shadow: 0 8px 24px rgba(29, 53, 87, 0.12);
+}
+
+.store-switcher__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-canvas-soft);
+}
+
+.store-switcher__search svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-muted);
+  stroke-width: 1.5;
+}
+
+.store-switcher__search input {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 13px;
+  outline: none;
+}
+
+.store-switcher__note {
+  margin: 0;
+  padding: 12px 16px 16px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.store-switcher__list {
+  margin: 0;
+  padding: 0 4px 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.store-switcher__option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.store-switcher__option:hover,
+.store-switcher__option:focus-visible {
+  background: var(--color-canvas-soft);
+  outline: none;
+}
+
+.store-switcher__swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 4px;
+}
+
+.store-switcher__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.store-switcher__text > span,
+.store-switcher__text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.store-switcher__text small {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.store-switcher__check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-primary);
+  stroke-width: 2;
 }

@@ -86,7 +86,7 @@ export default function LandingFooter({
               className="grid grid-cols-2 gap-8 sm:gap-14 lg:col-span-5 lg:justify-self-end"
             >
               <div className="grid content-start gap-3">
-                <strong className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#8fcdf3]">
+                <strong className="text-xs font-medium text-[#8fcdf3]">
                   Jelajahi
                 </strong>
                 <a href="#journey" className="text-[13px] font-medium text-white/90 transition-colors duration-150 hover:text-white hover:underline">
@@ -105,7 +105,7 @@ export default function LandingFooter({
               </div>
 
               <div className="grid content-start gap-3">
-                <strong className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#8fcdf3]">
+                <strong className="text-xs font-medium text-[#8fcdf3]">
                   Bantuan
                 </strong>
                 <a href="#virty" className="text-[13px] font-medium text-white/90 transition-colors duration-150 hover:text-white hover:underline">

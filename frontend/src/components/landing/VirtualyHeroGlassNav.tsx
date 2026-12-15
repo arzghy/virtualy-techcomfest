@@ -73,7 +73,7 @@ export default function VirtualyHeroGlassNav({
       className="fixed inset-x-0 top-[max(0.875rem,env(safe-area-inset-top))] z-50 px-3 sm:top-5 sm:px-6"
     >
       <div className="mx-auto max-w-5xl">
-        <div className="flex items-center justify-between gap-2 rounded-full border border-white/25 bg-[#10131a]/35 p-2 px-3.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_14px_36px_rgba(0,0,0,0.22)] backdrop-blur-xl backdrop-saturate-150 sm:gap-3 sm:px-4">
+        <div className="flex items-center justify-between gap-2 rounded-full border border-white/25 bg-[#10131a]/60 p-2 px-3.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_14px_36px_rgba(0,0,0,0.22)] backdrop-blur-xl backdrop-saturate-150 sm:gap-3 sm:px-4">
           <a
             href="#toko"
             aria-label="Virtualy, kembali ke atas"

@@ -1,10 +1,37 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 
 export const runtime = "nodejs";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_GARMENTS = 3;
 const OPENAI_TIMEOUT_MS = 120_000;
+// Setiap foto AI berbiaya: batasi per akun dalam satu jam (per proses server).
+const HOURLY_LIMIT = 20;
+const usage = new Map<string, number[]>();
+
+function takeQuota(userId: string, now = Date.now()): boolean {
+  const recent = (usage.get(userId) ?? []).filter((time) => now - time < 3_600_000);
+  if (recent.length >= HOURLY_LIMIT) {
+    usage.set(userId, recent);
+    return false;
+  }
+  recent.push(now);
+  usage.set(userId, recent);
+  return true;
+}
+
+/** ID pengguna dari sesi Supabase (cookie), atau null bila belum masuk. */
+async function currentUserId(): Promise<string | null> {
+  if (!hasSupabaseConfig()) return null;
+  try {
+    const { data } = await (await createClient()).auth.getUser();
+    return data.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 interface GarmentInput {
   name: string;
@@ -15,6 +42,20 @@ interface GarmentInput {
 interface TryOnPhotoRequest {
   personImage?: unknown;
   garments?: unknown;
+  /** "portrait" untuk foto seluruh badan (mode foto), selain itu lanskap (mode kamera). */
+  orientation?: unknown;
+}
+
+/** Foto produk hanya diunduh dari storage milik aplikasi (Supabase atau Cloudinary). */
+function isTrustedImageHost(url: URL): boolean {
+  if (url.protocol !== "https:") return false;
+  if (url.hostname === "res.cloudinary.com") return true;
+  try {
+    const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    return Boolean(supabase) && url.hostname === new URL(supabase as string).hostname;
+  } catch {
+    return false;
+  }
 }
 
 function isDataImage(value: string): boolean {
@@ -31,8 +72,9 @@ async function sourceToBlob(source: string, label: string): Promise<Blob> {
     }
     return new Blob([new Uint8Array(buffer)], { type: mime });
   }
-  if (/^https?:\/\//i.test(source)) {
-    const res = await fetch(source, { signal: AbortSignal.timeout(20_000) });
+  if (/^https:\/\//i.test(source)) {
+    if (!isTrustedImageHost(new URL(source))) throw new Error(`Gambar ${label} harus dari storage Virtualy.`);
+    const res = await fetch(source, { redirect: "error", signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`Gambar ${label} tidak dapat diunduh (${res.status}).`);
     const type = res.headers.get("content-type") ?? "";
     if (!/^image\/(png|jpeg|webp)/i.test(type)) {
@@ -58,6 +100,11 @@ export async function POST(request: Request) {
       { configured: false, message: "Foto HD belum dikonfigurasi. Pasang OPENAI_API_KEY di server." },
       { status: 503 },
     );
+  }
+
+  const userId = await currentUserId();
+  if (!userId) {
+    return NextResponse.json({ message: "Masuk dulu untuk memakai foto AI ruang coba." }, { status: 401 });
   }
 
   let body: TryOnPhotoRequest;
@@ -114,7 +161,7 @@ export async function POST(request: Request) {
     // gpt-image-1 shut down 23 Okt 2026; Sunburst = pengganti resmi untuk edit presisi.
     form.append("model", "gpt-image-2.5-sunburst");
     form.append("prompt", prompt);
-    form.append("size", "1536x1024");
+    form.append("size", body.orientation === "portrait" ? "1024x1536" : "1536x1024");
     form.append("quality", "medium");
     // Keluarga gpt-image-2.x otomatis memproses input di high fidelity —
     // parameter input_fidelity tidak dipakai lagi.
@@ -133,6 +180,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { message: reason instanceof Error ? reason.message : "Gambar tidak valid." },
       { status: 400 },
+    );
+  }
+
+  if (!takeQuota(userId)) {
+    return NextResponse.json(
+      { message: `Batas ${HOURLY_LIMIT} foto AI per jam tercapai. Coba lagi nanti.` },
+      { status: 429 },
     );
   }
 

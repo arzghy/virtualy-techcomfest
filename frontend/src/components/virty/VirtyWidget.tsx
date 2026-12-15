@@ -737,7 +737,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
             ) : null}
             {entries.length === 0 ? (
               <div className="space-y-1 text-sm">
-                <p className="font-medium">Halo, aku Virty!</p>
+                <p className="font-medium">Halo, aku Virty</p>
                 <p className="text-muted">
                   Aku bisa mencari produk, toko terdekat, dan ulasan.
                   {canManageProducts ? " Aku juga bisa menambah, mengubah, atau menghapus produk di tokomu." : ""}
@@ -984,7 +984,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="pointer-events-auto relative grid size-14 place-items-center rounded-full border border-line bg-surface shadow-lg transition-transform hover:-translate-y-0.5"
+        className="pointer-events-auto relative grid size-14 place-items-center rounded-full border border-line bg-surface shadow-lg transition-[transform,border-color] hover:border-primary/40 active:scale-95"
         aria-label={open ? "Tutup Virty" : "Buka Virty"}
         aria-expanded={open}
       >

@@ -60,6 +60,9 @@ import { VirtyWidget } from "@/components/virty/VirtyWidget";
 import { consumeQueuedVirtyAction, runVirtyAction, useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { ProductStudio } from "./ProductStudio";
 import { StoreDesigner } from "./StoreDesigner";
+import { StoreSwitcher } from "./StoreSwitcher";
+import { GarmentPreview } from "./GarmentPreview";
+import { useTheme } from "@/components/theme-provider";
 import { TouchJoystick } from "./TouchJoystick";
 import { useExternalInput } from "@/hooks/use-external-input";
 
@@ -113,6 +116,8 @@ type BoutiqueExperienceProps = {
   enforceLandscape?: boolean;
   landscapeGuardVariant?: "standalone" | "inline" | "fullscreen";
   onPortraitBlockedChange?: (blocked: boolean) => void;
+  /** Buka panel Desain Toko 3D begitu butik siap (dari tombol "Desain 3D" di peta). */
+  openDesignerOnReady?: boolean;
 };
 
 export function BoutiqueExperience({
@@ -124,8 +129,10 @@ export function BoutiqueExperience({
   enforceLandscape = !embedded,
   landscapeGuardVariant = embedded ? "fullscreen" : "standalone",
   onPortraitBlockedChange,
+  openDesignerOnReady = false,
 }: BoutiqueExperienceProps = {}) {
   const router = useRouter();
+  const { resolvedTheme, reducedMotion } = useTheme();
   const { hasExternalInput, mode: inputMode, setMode: setInputMode } = useExternalInput();
   const storeId = store?.id;
   const canEdit = !store || store.isOwner;
@@ -186,12 +193,13 @@ export function BoutiqueExperience({
       const { width, height } = viewport.getBoundingClientRect();
       if (width < 1 || height < 1) return;
       const isPortrait = height > width;
-      const coarsePointer = window.matchMedia("(any-pointer: coarse)").matches;
-      const touchCapable = navigator.maxTouchPoints > 0;
+      // Hanya pointer utama: laptop layar sentuh tetap ber-pointer `fine`
+      // sehingga jendela tinggi di desktop tidak ikut terkunci.
+      const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
       // Emulator ponsel di desktop pointer-nya tetap `fine`, jadi lebar kotak
       // toko dipakai sebagai sinyal ketiga: kotak sempit = perilaku ponsel.
       const phoneSized = width <= 560;
-      setPortraitBlocked(isPortrait && (coarsePointer || touchCapable || phoneSized));
+      setPortraitBlocked(isPortrait && (coarsePointer || phoneSized));
     };
 
     evaluate();
@@ -335,6 +343,10 @@ export function BoutiqueExperience({
   useEffect(() => {
     if (openStudioOnReady && canEdit && !loadingSamples) setStudioOpen(true);
   }, [openStudioOnReady, canEdit, loadingSamples]);
+
+  useEffect(() => {
+    if (openDesignerOnReady && canEdit && !loadingSamples) setDesignerOpen(true);
+  }, [openDesignerOnReady, canEdit, loadingSamples]);
 
   // Toko tanpa Go API (simulasi & toko lokal) menyimpan desainnya di browser.
   useEffect(() => {
@@ -877,8 +889,8 @@ export function BoutiqueExperience({
               <Smartphone className="boutique-landscape-guard__phone" />
             </span>
             <p className="boutique-landscape-guard__title">
-              <span>Putar</span>
-              <span>perangkatmu</span>
+              <span>Putar perangkatmu</span>
+              <small>Butik 3D paling nyaman dijelajahi dalam posisi mendatar</small>
             </p>
           </div>
           {landscapeGuardVariant === "standalone" ? (
@@ -917,10 +929,7 @@ export function BoutiqueExperience({
               <ArrowLeft aria-hidden="true" />
               <span className="action-button__label">Peta</span>
             </Link>
-            <span className="boutique-storefront">
-              <strong>{store.name}</strong>
-              <small>{store.ratingLabel}</small>
-            </span>
+            <StoreSwitcher storeId={store.id} storeName={store.name} ratingLabel={store.ratingLabel} />
           </div>
         ) : (
           <div className="boutique-brand">
@@ -1183,10 +1192,20 @@ export function BoutiqueExperience({
             <X aria-hidden="true" />
           </button>
           <p className="product-card__category">Unit {CATEGORY_BY_ID[selected.category].unit} · {CATEGORY_BY_ID[selected.category].label}</p>
-          {selected.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={selected.imageUrl} alt={`Foto ${selected.name}`} className="product-card__photo" />
-          ) : null}
+          <div className="product-card__media">
+            <GarmentPreview
+              category={selected.category}
+              appearance={selected.appearance}
+              theme={resolvedTheme}
+              reducedMotion={reducedMotion}
+              autoRotate
+            />
+            {selected.imageUrl ? (
+              // Foto asli pemilik toko berdampingan dengan versi 3D-nya.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={selected.imageUrl} alt={`Foto asli ${selected.name}`} className="product-card__photo-thumb" />
+            ) : null}
+          </div>
           <h2>{selected.name}</h2>
           <p className="product-card__price">
             {selected.discountPercent ? (
