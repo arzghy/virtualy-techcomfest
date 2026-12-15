@@ -8,7 +8,11 @@ export const metadata: Metadata = {
 
 export default function OrdersPage() {
   return (
-    <PaymentShell title="Pesanan & voucher saya" virtyView="orders">
+    <PaymentShell
+      title="Pesanan & voucher saya"
+      description="Pantau pembayaran, lihat rincian belanja, dan buka voucher untuk ditukarkan di toko."
+      virtyView="orders"
+    >
       <MyOrders />
     </PaymentShell>
   );

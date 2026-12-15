@@ -23,7 +23,7 @@ const TRYON_GARMENTS: readonly TryOnGarment[] = [
     store: "Ruang Kain",
     hex: "#4169e1",
     imageSrc: "/images/landing/tryon-royal-shirt.png",
-    fitNote: "AI Match · 98% pas di bahu",
+    fitNote: "Pas di bahu",
   },
   {
     id: "navy-jacket",
@@ -32,7 +32,7 @@ const TRYON_GARMENTS: readonly TryOnGarment[] = [
     store: "Atelier Loka",
     hex: "#1d3557",
     imageSrc: "/images/landing/tryon-navy-jacket.png",
-    fitNote: "AI Match · Potongan terstruktur",
+    fitNote: "Potongan terstruktur",
   },
   {
     id: "sand-tee",
@@ -41,7 +41,7 @@ const TRYON_GARMENTS: readonly TryOnGarment[] = [
     store: "Sora Studio",
     hex: "#d6c2a5",
     imageSrc: "/images/landing/tryon-sand-tee.png",
-    fitNote: "AI Match · Jatuh santai alami",
+    fitNote: "Jatuh santai alami",
   },
 ] as const;
 
@@ -282,7 +282,7 @@ export default function FittingPreviewCard({
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
               <p
-                className={`text-[10px] font-semibold uppercase tracking-[0.08em] ${
+                className={`text-xs font-medium ${
                   dark ? "text-[#8fcdf3]" : "text-[#3257d0]"
                 }`}
               >

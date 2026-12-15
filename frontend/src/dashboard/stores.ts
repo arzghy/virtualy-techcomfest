@@ -457,6 +457,51 @@ export async function createStore(input: NewStoreInput): Promise<StoreRecord> {
   return storeFromPayload(payload);
 }
 
+export interface StoreProfileInput {
+  name: string;
+  /** URL foto, atau `null` untuk kembali ke ilustrasi fasad. */
+  imageUrl: string | null;
+  facadeColor: string;
+  address: string;
+  position: LngLat;
+}
+
+function updateLocalStore(storeId: string, input: StoreProfileInput): StoreRecord {
+  const stores = readStores();
+  const index = stores.findIndex((store) => store.id === storeId);
+  if (index < 0) throw new ApiError("Toko contoh tidak dapat diubah. Buat toko sendiri lebih dulu.", 404);
+  const updated: StoreRecord = {
+    ...stores[index],
+    name: input.name.trim(),
+    image_url: input.imageUrl,
+    facade_color: input.facadeColor,
+    address: input.address.trim(),
+    latitude: input.position.lat,
+    longitude: input.position.lng,
+    location: toGeoPoint(input.position),
+  };
+  writeStores(stores.map((store, position) => (position === index ? updated : store)));
+  return updated;
+}
+
+/** Ubah profil toko. Backend hanya mengizinkan pemilik toko. */
+export async function updateStore(storeId: string, input: StoreProfileInput): Promise<StoreRecord> {
+  if (!isStoreApiEnabled()) return updateLocalStore(storeId, input);
+  const payload = await apiRequest(`/stores/${encodeURIComponent(storeId)}`, {
+    method: "PUT",
+    auth: true,
+    body: {
+      name: input.name.trim(),
+      // String kosong berarti foto dihapus (lihat StoreUpdateInput.Merge).
+      image_url: input.imageUrl ?? "",
+      facade_color: input.facadeColor,
+      address: input.address.trim(),
+      location: toGeoPoint(input.position),
+    },
+  });
+  return storeFromPayload(payload);
+}
+
 /** Mengembalikan toko dengan rating dan daftar ulasan terbaru. */
 export async function addReview(storeId: string, review: NewReviewInput): Promise<StoreRecord> {
   if (!isStoreApiEnabled()) return addLocalReview(storeId, review);

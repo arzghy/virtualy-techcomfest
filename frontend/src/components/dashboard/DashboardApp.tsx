@@ -11,6 +11,8 @@ import {
   DoorOpen,
   LocateFixed,
   MapPin,
+  Palette,
+  PenLine,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -43,6 +45,7 @@ import { ReviewDialog, Stars } from "./ReviewDialog";
 import { StoreFacade } from "./StoreFacade";
 import { StoreMap, type StoreMapHandle } from "./StoreMap";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
+import { VirtyFlight } from "@/components/virty/VirtyAvatar";
 import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import "./dashboard.css";
 
@@ -98,6 +101,8 @@ export function DashboardApp({
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const [stores, setStores] = useState<StoreRecord[]>([]);
+  // Sebelum daftar pertama tiba, jangan tampilkan "belum ada toko".
+  const [storesLoaded, setStoresLoaded] = useState(false);
   const [metaVersion, setMetaVersion] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -113,6 +118,7 @@ export function DashboardApp({
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editingStore, setEditingStore] = useState<StoreRecord | null>(null);
   const [reviewStore, setReviewStore] = useState<StoreRecord | null>(null);
   const [teleporting, setTeleporting] = useState<StoreRecord | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -126,6 +132,9 @@ export function DashboardApp({
         })
         .catch((reason: unknown) => {
           if (active) setNotice(reason instanceof Error ? reason.message : "Daftar toko gagal dimuat");
+        })
+        .finally(() => {
+          if (active) setStoresLoaded(true);
         });
     };
     reload();
@@ -422,6 +431,10 @@ export function DashboardApp({
     router.push(`/simulation/${storeSlug(store.name)}?kelola=1`);
   };
 
+  const designStore = (store: StoreRecord) => {
+    router.push(`/simulation/${storeSlug(store.name)}?desain=1`);
+  };
+
   const signOut = async () => {
     setSigningOut(true);
     try {
@@ -436,7 +449,10 @@ export function DashboardApp({
   };
 
   // Callback stabil: dialog mereset isi form setiap kali referensi onClose berubah.
-  const closeCreate = useCallback(() => setCreating(false), []);
+  const closeCreate = useCallback(() => {
+    setCreating(false);
+    setEditingStore(null);
+  }, []);
   const closeReview = useCallback(() => setReviewStore(null), []);
 
   const primaryAction = () => {
@@ -527,6 +543,26 @@ export function DashboardApp({
               <Settings2 className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <span>Kelola produk</span>
             </Button>
+          ) : null}
+          {selected.owner_id === user.id ? (
+            <>
+              <Button
+                variant="secondary"
+                className="min-w-[132px] flex-1 gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px]"
+                onClick={() => setEditingStore(selected)}
+              >
+                <PenLine className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <span>Ubah profil</span>
+              </Button>
+              <Button
+                variant="secondary"
+                className="min-w-[132px] flex-1 gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px]"
+                onClick={() => designStore(selected)}
+              >
+                <Palette className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <span>Desain 3D</span>
+              </Button>
+            </>
           ) : null}
         </div>
       </div>
@@ -697,11 +733,11 @@ export function DashboardApp({
           aria-hidden={!sidebarOpen}
           inert={!sidebarOpen}
           className={cn(
-            "dashboard-sidebar absolute inset-x-0 bottom-0 z-20 flex h-[45dvh] min-h-0 flex-col border-t border-line bg-canvas shadow-[0_-12px_32px_rgba(29,53,87,0.14)]",
-            "lg:inset-x-auto lg:bottom-0 lg:left-0 lg:top-0 lg:h-full lg:w-[360px] lg:border-r lg:border-t-0 lg:shadow-[12px_0_32px_rgba(29,53,87,0.14)]",
+            "dashboard-sidebar absolute inset-x-0 bottom-0 z-20 flex h-[45dvh] min-h-0 flex-col bg-canvas shadow-[0_-12px_32px_rgba(29,53,87,0.14)]",
+            "lg:inset-x-auto lg:bottom-0 lg:left-0 lg:top-0 lg:h-full lg:w-[360px] lg:border-r lg:shadow-[12px_0_32px_rgba(29,53,87,0.14)]",
           )}
         >
-          <div className="dashboard-rail hidden h-16 shrink-0 items-center justify-between border-b border-line px-5 lg:flex">
+          <div className="dashboard-rail hidden h-16 shrink-0 items-center justify-between px-5 lg:flex">
             <Logo wordmark className="text-xl" />
             <div className="flex items-center gap-1">
               <ThemeToggle />
@@ -723,8 +759,10 @@ export function DashboardApp({
             </div>
           </div>
 
-        <div className="shrink-0 space-y-3 px-5 pb-4 pt-4">
-          <Button className="w-full rounded-lg" onClick={primaryAction}>
+        <VirtyFlight className="shrink-0" />
+
+        <div className="shrink-0 space-y-2 px-5 pb-4 pt-4">
+          <Button className="w-full rounded-xl" onClick={primaryAction}>
             {ownStores.length === 0 ? (
               <><Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />Buat toko</>
             ) : (
@@ -774,7 +812,7 @@ export function DashboardApp({
             <div className="flex items-baseline justify-between px-1">
               <h2 className="text-sm font-medium">Toko di peta</h2>
               <span className="text-xs text-muted tabular-nums">
-                {visibleStores.length} dari {stores.length}
+                {storesLoaded ? `${visibleStores.length} dari ${stores.length}` : "Memuat"}
               </span>
             </div>
 
@@ -839,7 +877,9 @@ export function DashboardApp({
           <div className="dashboard-store-sheet__list min-h-0 flex-1 overflow-y-auto px-3 pb-4">
             {visibleStores.length === 0 ? (
               <p className="px-2 py-6 text-sm text-muted">
-                {stores.length === 0
+                {!storesLoaded
+                  ? "Memuat daftar toko"
+                  : stores.length === 0
                   ? "Belum ada toko. Buat toko pertama Anda"
                   : sheetRegion
                     ? `Belum ada toko terdaftar di ${sheetRegion.name}`
@@ -1092,15 +1132,22 @@ export function DashboardApp({
       </main>
 
       <CreateStoreDrawer
-        open={creating}
+        open={creating || editingStore !== null}
         ownerId={user.id}
         theme={resolvedTheme}
         initialPosition={userPosition}
+        store={editingStore}
         onClose={closeCreate}
         onCreated={(store) => {
+          const wasEditing = editingStore !== null;
           setCreating(false);
-          setStores((current) => [...current.filter((item) => item.id !== store.id), store]);
-          setNotice(`${store.name} sudah tampil di peta`);
+          setEditingStore(null);
+          setStores((current) =>
+            wasEditing
+              ? current.map((item) => (item.id === store.id ? store : item))
+              : [...current.filter((item) => item.id !== store.id), store],
+          );
+          setNotice(wasEditing ? `Profil ${store.name} diperbarui` : `${store.name} sudah tampil di peta`);
           window.setTimeout(() => {
             setSelectedId(store.id);
             void mapRef.current?.flyTo({ lng: store.longitude, lat: store.latitude }, { zoom: 16, pitch: 45 });

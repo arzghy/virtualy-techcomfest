@@ -12,6 +12,8 @@ interface GarmentPreviewProps {
   appearance: GarmentAppearance;
   theme: ResolvedTheme;
   reducedMotion: boolean;
+  /** Putar otomatis seperti meja putar; berhenti sebentar saat pembeli menyeret. */
+  autoRotate?: boolean;
 }
 
 interface PreviewRuntime {
@@ -25,13 +27,14 @@ interface PreviewRuntime {
   frameId: number;
 }
 
-export function GarmentPreview({ category, appearance, theme, reducedMotion }: GarmentPreviewProps) {
+export function GarmentPreview({ category, appearance, theme, reducedMotion, autoRotate = false }: GarmentPreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<PreviewRuntime | null>(null);
   const instanceRef = useRef<GarmentInstance | null>(null);
   const generationRef = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const spinRef = useRef(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -56,6 +59,17 @@ export function GarmentPreview({ category, appearance, theme, reducedMotion }: G
     controls.enablePan = false;
     controls.minDistance = 1.7;
     controls.maxDistance = 5;
+    controls.autoRotateSpeed = 3;
+    let resumeTimer = 0;
+    controls.addEventListener("start", () => {
+      window.clearTimeout(resumeTimer);
+      controls.autoRotate = false;
+    });
+    controls.addEventListener("end", () => {
+      resumeTimer = window.setTimeout(() => {
+        controls.autoRotate = spinRef.current;
+      }, 2500);
+    });
     controls.update();
 
     const hemisphere = new THREE.HemisphereLight("#E4F4FF", "#7E6D58", 2.1);
@@ -101,6 +115,7 @@ export function GarmentPreview({ category, appearance, theme, reducedMotion }: G
 
     return () => {
       disposed = true;
+      window.clearTimeout(resumeTimer);
       generationRef.current += 1;
       cancelAnimationFrame(runtime.frameId);
       resizeObserver.disconnect();
@@ -122,7 +137,9 @@ export function GarmentPreview({ category, appearance, theme, reducedMotion }: G
     if (!runtime) return;
     runtime.scene.background = new THREE.Color(theme === "dark" ? "#111F33" : "#EDF4F4");
     runtime.controls.enableDamping = !reducedMotion;
-  }, [theme, reducedMotion]);
+    spinRef.current = autoRotate && !reducedMotion;
+    runtime.controls.autoRotate = spinRef.current;
+  }, [theme, reducedMotion, autoRotate]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;

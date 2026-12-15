@@ -140,6 +140,8 @@ func (m *Midtrans) CreateSnap(ctx context.Context, req SnapRequest) (token, redi
 		"transaction_details": map[string]any{"order_id": req.OrderCode, "gross_amount": req.Total},
 		"item_details":        items,
 		"credit_card":         map[string]any{"secure": true},
+		// Batas bayar di Midtrans sama dengan masa berlaku pesanan pending di database.
+		"expiry": map[string]any{"unit": "minute", "duration": int(PendingValidity / time.Minute)},
 	}
 	customer := map[string]any{}
 	if req.CustomerEmail != "" {

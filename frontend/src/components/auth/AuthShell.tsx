@@ -103,7 +103,7 @@ export function AuthShell({
           {/* Indeks studio halus di lantai paling bawah (Desktop) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 hidden items-center justify-center gap-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted/85 lg:flex"
+            className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 hidden items-center justify-center gap-3 text-xs font-medium text-muted/85 lg:flex"
           >
             <span>01 Butik 3D</span>
             <span className="text-primary">·</span>

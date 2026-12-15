@@ -112,8 +112,8 @@ export default function VirtualyKeloHero({
               <path d="M44 6c0-2.8 2.4-4.5 4.8-4.5 2.3 0 4.2 1.7 4.2 3.8 0 2.1-1.7 3.2-4.2 4.3L44 12" />
               <path d="M44 12 10 30c-3 1.6-2.2 5 1.2 5h65.6c3.4 0 4.2-3.4 1.2-5L44 12Z" />
             </svg>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#cfeff2]/90">
-              Butik Virtual UMKM Indonesia
+            <p className="text-xs font-medium text-[#cfeff2]/90">
+              Butik virtual UMKM Indonesia
             </p>
           </motion.div>
 
@@ -185,7 +185,7 @@ export default function VirtualyKeloHero({
           transition={{ delay: motionReduced ? 0 : 0.66, duration: 0.55 }}
           className="absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-2 text-white/70 transition-colors duration-150 hover:text-white sm:bottom-10 [@media(min-height:600px)]:flex"
         >
-          <span className="text-[10px] font-semibold uppercase tracking-[0.26em]">Scroll</span>
+          <span className="text-xs font-medium">Gulir</span>
           <span className="relative h-10 w-[1.5px] overflow-hidden rounded-full bg-white/20">
             <span className="hero-scroll-beam block h-4 w-full rounded-full bg-[#8fcdf3]" />
           </span>

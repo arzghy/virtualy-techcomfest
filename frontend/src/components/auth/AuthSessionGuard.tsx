@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 
 const PROTECTED_ROOTS = ["/dashboard", "/pesanan", "/profile"];
 
@@ -20,6 +21,8 @@ export function AuthSessionGuard() {
   const pathname = usePathname();
 
   useEffect(() => {
+    // Mode lokal tanpa Supabase tidak punya sesi yang perlu dijaga.
+    if (!hasSupabaseConfig()) return;
     const supabase = createClient();
     const goLogin = () => {
       if (isProtected(window.location.pathname)) {

@@ -6,7 +6,7 @@ import { ImagePlus, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reverseGeocode, searchPlaces, type GeocodeResult } from "@/dashboard/geocode";
 import { formatCoordinates, isValidLngLat, roundCoord, toGeoPoint, type LngLat } from "@/dashboard/spatial";
-import { createStore, prepareStoreImage, type StoreRecord } from "@/dashboard/stores";
+import { FACADE_COLORS, createStore, prepareStoreImage, updateStore, type StoreRecord } from "@/dashboard/stores";
 import { uploadImage } from "@/lib/upload-image";
 import { BANDUNG_CENTER, mapStyle, tintDarkMap } from "./StoreMap";
 
@@ -15,6 +15,8 @@ interface CreateStoreDrawerProps {
   ownerId: string;
   theme: "light" | "dark";
   initialPosition: LngLat | null;
+  /** Toko yang sedang diubah. Kosong berarti membuat toko baru. */
+  store?: StoreRecord | null;
   onClose: () => void;
   onCreated: (store: StoreRecord) => void;
 }
@@ -22,7 +24,8 @@ interface CreateStoreDrawerProps {
 const fieldClass =
   "w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink placeholder:text-muted transition-colors focus:border-cornflower focus:outline-none";
 
-export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClose, onCreated }: CreateStoreDrawerProps) {
+export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store = null, onClose, onCreated }: CreateStoreDrawerProps) {
+  const editing = store !== null;
   const formId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -40,16 +43,18 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [facadeColor, setFacadeColor] = useState<string>(FACADE_COLORS[0]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   // Reset form setiap kali drawer dibuka.
   useEffect(() => {
     if (!open) return;
-    setName("");
-    setImage(null);
-    setPosition(null);
-    setAddress("");
+    setName(store?.name ?? "");
+    setImage(store?.image_url ?? null);
+    setPosition(store ? { lng: store.longitude, lat: store.latitude } : null);
+    setAddress(store?.address ?? "");
+    setFacadeColor(store?.facade_color ?? FACADE_COLORS[0]);
     setQuery("");
     setResults([]);
     setError(null);
@@ -64,7 +69,7 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [open, onClose, store]);
 
   const placePin = (next: LngLat, options: { fly?: boolean; lookup?: boolean } = {}) => {
     const rounded = { lng: roundCoord(next.lng), lat: roundCoord(next.lat) };
@@ -92,7 +97,9 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
     const container = pickerRef.current;
     if (!container) return;
     let disposed = false;
-    const start = initialPosition ?? BANDUNG_CENTER;
+    const storePosition = store ? { lng: store.longitude, lat: store.latitude } : null;
+    const pinned = storePosition ?? initialPosition;
+    const start = pinned ?? BANDUNG_CENTER;
 
     void import("maplibre-gl").then((maplibre) => {
       if (disposed) return;
@@ -100,7 +107,7 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
         container,
         style: mapStyle(theme),
         center: [start.lng, start.lat],
-        zoom: initialPosition ? 15 : 12.5,
+        zoom: pinned ? 15 : 12.5,
         attributionControl: { compact: true },
       });
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
@@ -119,7 +126,11 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
       });
       markerRef.current = marker;
       mapRef.current = map;
-      if (initialPosition) {
+      if (storePosition) {
+        // Alamat toko yang sudah ada tidak ditimpa hasil geocode otomatis.
+        marker.addTo(map);
+        placePinRef.current(storePosition, { lookup: false });
+      } else if (initialPosition) {
         marker.addTo(map);
         placePinRef.current(initialPosition);
       }
@@ -217,9 +228,12 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
     }
     setSaving(true);
     try {
-      const imageUrl = image ? await uploadImage("store-images", image) : image;
-      const store = await createStore({ ownerId, name, imageUrl, address, position });
-      onCreated(store);
+      // Foto lama berupa URL tidak perlu diunggah ulang; hanya foto baru (data URL).
+      const imageUrl = image?.startsWith("data:") ? await uploadImage("store-images", image) : image;
+      const saved = store
+        ? await updateStore(store.id, { name, imageUrl, facadeColor, address, position })
+        : await createStore({ ownerId, name, imageUrl, address, position });
+      onCreated(saved);
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -240,9 +254,11 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
         <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
           <div>
             <h2 id={`${formId}-title`} className="font-display text-2xl font-semibold tracking-[-0.02em]">
-              Buat toko
+              {editing ? "Ubah profil toko" : "Buat toko"}
             </h2>
-            <p className="mt-1 text-sm text-muted">Toko langsung muncul di peta setelah disimpan</p>
+            <p className="mt-1 text-sm text-muted">
+              {editing ? "Perubahan langsung tampil di peta setelah disimpan" : "Toko langsung muncul di peta setelah disimpan"}
+            </p>
           </div>
           <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas-soft hover:text-ink" aria-label="Tutup">
             <X className="size-[18px]" strokeWidth={1.5} />
@@ -273,8 +289,40 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
               className="sr-only"
               onChange={(event) => void onImage(event.target.files?.[0])}
             />
-            <p className="text-xs text-muted">Opsional. Tanpa foto, peta memakai ilustrasi fasad toko</p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-muted">Opsional. Tanpa foto, peta memakai ilustrasi fasad toko</p>
+              {image ? (
+                <button
+                  type="button"
+                  onClick={() => setImage(null)}
+                  className="shrink-0 text-xs font-medium text-danger underline-offset-4 hover:underline"
+                >
+                  Hapus foto
+                </button>
+              ) : null}
+            </div>
           </section>
+
+          {editing ? (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Warna fasad di peta</legend>
+              <div className="flex flex-wrap gap-2">
+                {FACADE_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => setFacadeColor(color)}
+                    aria-label={`Warna fasad ${color}`}
+                    aria-pressed={facadeColor.toUpperCase() === color}
+                    className={`size-8 rounded-lg ring-offset-2 ring-offset-canvas transition-shadow ${
+                      facadeColor.toUpperCase() === color ? "ring-2 ring-primary" : "ring-1 ring-line hover:ring-cornflower"
+                    }`}
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
 
           <section className="space-y-2">
             <label className="text-sm font-medium" htmlFor={`${formId}-name`}>Nama toko</label>
@@ -370,14 +418,16 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, onClo
             ) : null}
           </section>
 
-          <p className="text-xs text-muted">Toko baru dimulai tanpa rating dan ulasan. Pengunjung bisa menilai setelah toko tampil di peta</p>
+          {editing ? null : (
+            <p className="text-xs text-muted">Toko baru dimulai tanpa rating dan ulasan. Pengunjung bisa menilai setelah toko tampil di peta</p>
+          )}
         </div>
 
         <footer className="flex items-center justify-between gap-4 border-t border-line px-6 py-4">
           <p role="alert" className="min-h-5 text-sm text-danger">{error}</p>
           <div className="flex shrink-0 gap-2">
             <Button variant="ghost" onClick={onClose} className="rounded-lg">Batal</Button>
-            <Button type="submit" isLoading={saving} className="rounded-lg">Simpan toko</Button>
+            <Button type="submit" isLoading={saving} className="rounded-lg">{editing ? "Simpan perubahan" : "Simpan toko"}</Button>
           </div>
         </footer>
       </form>
