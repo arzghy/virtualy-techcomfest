@@ -46,7 +46,7 @@ export default function PickupPassCard({
         dark ? "border-[#8fcdf3]/20 bg-[#101c34] text-white" : "border-white/60 bg-white text-[#1d3557]"
       }`}
     >
-      <div className="bg-[#4169e1] px-6 py-6 text-white sm:px-7 sm:py-7">
+      <div className="bg-[#4169e1] px-5 py-5 text-white sm:px-7 sm:py-7">
         <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-white/90">
           VIRTUALY · PICKUP PASS
         </p>
@@ -58,8 +58,8 @@ export default function PickupPassCard({
         </p>
       </div>
 
-      <div className="p-6 sm:p-7">
-        <div className="flex items-start justify-between gap-4">
+      <div className="p-4 sm:p-7">
+        <div className="flex items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <p className="text-[13px] font-semibold leading-[1.4]">Atelier Loka · Bandung</p>
             <p
@@ -71,7 +71,7 @@ export default function PickupPassCard({
             </p>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
-              <p className="text-[19px] font-bold tracking-[0.02em] tabular-nums sm:text-[21px]">
+              <p className="text-[17px] font-bold tracking-[0.02em] tabular-nums sm:text-[21px]">
                 VL-24K8-7M
               </p>
 
@@ -79,7 +79,7 @@ export default function PickupPassCard({
                 type="button"
                 onClick={handleCopyCode}
                 aria-label="Salin kode pesanan VL-24K8-7M"
-                className={`vy-btn inline-flex min-h-[32px] items-center gap-1.5 rounded-[8px] border px-2.5 text-[11px] font-semibold ${
+                className={`vy-btn inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border px-3 text-[11px] font-semibold ${
                   dark
                     ? "border-white/15 bg-[#222733] text-[#8fcdf3] hover:border-[#8fcdf3]"
                     : "border-[#d7e6ec] bg-[#f8fcfd] text-[#3257d0] hover:border-[#4169e1]"
@@ -112,7 +112,7 @@ export default function PickupPassCard({
               shapeRendering="crispEdges"
               role="img"
               aria-label="Contoh kode QR pengambilan voucher VL-24K8-7M"
-              className="block size-[96px] sm:size-[116px]"
+              className="block size-[84px] sm:size-[116px]"
             >
               {QR_TILES.map(([col, row]) => (
                 <rect
@@ -136,13 +136,13 @@ export default function PickupPassCard({
         <div className="relative my-5">
           <span
             aria-hidden="true"
-            className={`absolute -left-9 top-1/2 size-5 -translate-y-1/2 rounded-full ${
+            className={`absolute -left-[26px] top-1/2 size-5 -translate-y-1/2 rounded-full sm:-left-9 ${
               dark ? "bg-[#132240]" : "bg-[#4169e1]"
             }`}
           />
           <span
             aria-hidden="true"
-            className={`absolute -right-9 top-1/2 size-5 -translate-y-1/2 rounded-full ${
+            className={`absolute -right-[26px] top-1/2 size-5 -translate-y-1/2 rounded-full sm:-right-9 ${
               dark ? "bg-[#132240]" : "bg-[#4169e1]"
             }`}
           />

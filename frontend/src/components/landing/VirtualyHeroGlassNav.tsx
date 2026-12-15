@@ -56,7 +56,7 @@ export default function VirtualyHeroGlassNav({
     return (
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-5 z-50 -translate-y-4 px-4 opacity-0 transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] sm:px-6"
+        className="pointer-events-none fixed inset-x-0 top-[max(0.875rem,env(safe-area-inset-top))] z-50 -translate-y-4 px-3 opacity-0 transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] sm:top-5 sm:px-6"
       />
     );
   }
@@ -70,10 +70,10 @@ export default function VirtualyHeroGlassNav({
       initial={motionReduced ? false : { y: -16, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.42, ease: [0.23, 1, 0.32, 1] }}
-      className="fixed inset-x-0 top-5 z-50 px-4 sm:px-6"
+      className="fixed inset-x-0 top-[max(0.875rem,env(safe-area-inset-top))] z-50 px-3 sm:top-5 sm:px-6"
     >
       <div className="mx-auto max-w-5xl">
-        <div className="flex items-center justify-between gap-3 rounded-full border border-white/25 bg-[#10131a]/35 p-2 px-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_14px_36px_rgba(0,0,0,0.22)] backdrop-blur-xl backdrop-saturate-150">
+        <div className="flex items-center justify-between gap-2 rounded-full border border-white/25 bg-[#10131a]/35 p-2 px-3.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_14px_36px_rgba(0,0,0,0.22)] backdrop-blur-xl backdrop-saturate-150 sm:gap-3 sm:px-4">
           <a
             href="#toko"
             aria-label="Virtualy, kembali ke atas"
@@ -166,14 +166,14 @@ export default function VirtualyHeroGlassNav({
             )}
           </div>
 
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-1.5 md:hidden">
             <button
               type="button"
               data-audio-toggle="true"
               onClick={onToggleAudio}
               aria-pressed={audioPlaying}
               aria-label={audioPlaying ? "Jeda audio latar" : "Putar audio latar"}
-              className={`vy-btn grid size-9 place-items-center rounded-full border ${
+              className={`vy-btn grid size-10 place-items-center rounded-full border ${
                 audioPlaying
                   ? "border-white/50 bg-white/25 text-white transition-[transform,background-color] duration-150 active:scale-[0.97]"
                   : glassBtn
@@ -191,7 +191,7 @@ export default function VirtualyHeroGlassNav({
               onClick={onToggleMode}
               aria-pressed={dark}
               aria-label={dark ? "Ganti ke mode pagi" : "Ganti ke mode malam"}
-              className={`vy-btn grid size-9 place-items-center rounded-full border ${glassBtn}`}
+              className={`vy-btn grid size-10 place-items-center rounded-full border ${glassBtn}`}
             >
               {dark ? (
                 <Sun className="size-4 text-white" aria-hidden="true" />
@@ -205,7 +205,7 @@ export default function VirtualyHeroGlassNav({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-label="Buka atau tutup menu navigasi"
-              className="flex size-9 flex-col items-center justify-center gap-[5px] transition-transform duration-150 active:scale-[0.95]"
+              className="flex size-10 flex-col items-center justify-center gap-[5px] transition-transform duration-150 active:scale-[0.95]"
             >
               <span
                 className={`block h-[2px] w-5 bg-white transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${

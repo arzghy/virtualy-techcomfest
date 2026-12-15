@@ -146,7 +146,7 @@ export function FooterBoutiqueScene({ dark }: { dark: boolean }) {
         <div
           role="status"
           aria-live="polite"
-          className={`pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 origin-bottom whitespace-nowrap rounded-full border border-white/60 bg-white px-3 py-1 text-[11px] font-semibold text-[#1d3557] shadow-[0_8px_20px_-6px_rgba(14,28,68,0.35)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+          className={`pointer-events-none absolute bottom-full right-0 mb-1 origin-bottom whitespace-nowrap rounded-full border border-white/60 bg-white px-3 py-1 text-[11px] font-semibold text-[#1d3557] shadow-[0_8px_20px_-6px_rgba(14,28,68,0.35)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 ${
             greetingVisible ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >

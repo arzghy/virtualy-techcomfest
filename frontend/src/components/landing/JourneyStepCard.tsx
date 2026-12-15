@@ -98,7 +98,7 @@ export function JourneyStepCard({
       onMouseEnter={() => motionReduced && onSelectStep(index)}
       onMouseMove={handlePointerMove}
       onClick={handleClick}
-      className={`vy-btn group relative flex h-full flex-col justify-between overflow-hidden rounded-[20px] border p-3.5 text-left transition-[transform,opacity,border-color,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:p-5 ${cardSurface}`}
+      className={`vy-btn group relative flex h-full flex-col justify-between overflow-hidden rounded-[20px] border p-3 text-left transition-[transform,opacity,border-color,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:p-5 ${cardSurface}`}
     >
       {!motionReduced && (
         <span
@@ -170,7 +170,7 @@ export function JourneyStepCard({
         />
       </div>
 
-      <div className="relative z-10 mt-3 sm:mt-5">
+      <div className={`relative z-10 ${isActive || motionReduced ? "mt-2.5 sm:mt-5" : "mt-1.5 sm:mt-5"}`}>
         <h3
           className={`text-[15px] font-semibold leading-[1.35] sm:text-[15.5px] ${
             onLightCard ? "text-[#1d3557]" : "text-white"
@@ -180,8 +180,8 @@ export function JourneyStepCard({
         </h3>
         <p
           className={`mt-1 text-[12px] leading-[1.5] sm:mt-1.5 sm:text-[12.5px] sm:leading-[1.55] ${
-            onLightCard ? "text-[#485c73]" : "text-[#dceefc]"
-          }`}
+            isActive || motionReduced ? "block" : "hidden sm:block"
+          } ${onLightCard ? "text-[#485c73]" : "text-[#dceefc]"}`}
         >
           {step.desc}
         </p>

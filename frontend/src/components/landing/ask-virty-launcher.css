@@ -121,3 +121,13 @@ html[data-motion="reduced"] .ask-virty-eyes,
 html[data-motion="reduced"] .ask-virty-trigger {
   animation: none;
 }
+
+@media (max-width: 639px) {
+  .ask-virty-face {
+    height: 3rem;
+  }
+  .ask-virty-label {
+    padding: 0.38rem 0.78rem;
+    font-size: 0.75rem;
+  }
+}
