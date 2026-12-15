@@ -37,7 +37,7 @@
   gap: 0.85rem;
   padding: 1rem;
   width: min(23rem, calc(100vw - 2rem));
-  height: min(27rem, calc(100dvh - 7.5rem));
+  height: min(27rem, calc(100dvh - 7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   border: 1px solid var(--virty-border);
   border-radius: 1.25rem;
   background: var(--virty-bg);
@@ -183,4 +183,10 @@
 
 .ask-virty-send:disabled {
   opacity: 0.42;
+}
+
+@media (max-width: 639px) {
+  .ask-virty-hint {
+    max-width: calc(100vw - 2rem);
+  }
 }

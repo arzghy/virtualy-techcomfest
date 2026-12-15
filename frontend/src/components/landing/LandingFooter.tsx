@@ -144,7 +144,7 @@ export default function LandingFooter({
 
         {/* Bagian bawah: wordmark monumental ala splash screen & baris legal */}
         <div
-          className={`relative z-10 px-6 pb-8 pt-6 sm:px-12 lg:px-20 ${
+          className={`relative z-10 px-6 pb-[max(5.5rem,calc(4.5rem+env(safe-area-inset-bottom)))] pt-6 sm:px-12 sm:pb-8 lg:px-20 ${
             dark ? "bg-[#0c172b]" : "bg-[#2e52c2]"
           }`}
         >
@@ -159,7 +159,7 @@ export default function LandingFooter({
               </a>
             </div>
 
-            <div className="mt-7 flex flex-col justify-between gap-3 border-t border-white/15 pt-5 pr-20 text-[11.5px] text-[#dceefc] sm:flex-row sm:items-center sm:pr-28">
+            <div className="mt-7 flex flex-col justify-between gap-3 border-t border-white/15 pt-5 pr-0 text-[11.5px] text-[#dceefc] sm:flex-row sm:items-center sm:pr-28">
               <span>© 2026 Virtualy · Mendukung UMKM fashion lokal</span>
               <a
                 href="#toko"

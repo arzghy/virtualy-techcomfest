@@ -67,7 +67,7 @@ export function CloudPortalOverlay({
 
           <h2
             id="teleport-title"
-            className={`mt-3 text-balance text-[34px] font-bold leading-[1.06] tracking-[-0.035em] sm:text-[52px] ${
+            className={`mt-3 text-balance text-[28px] font-bold leading-[1.08] tracking-[-0.035em] sm:text-[52px] sm:leading-[1.06] ${
               dark ? "text-white" : "text-[#1d3557]"
             }`}
           >
@@ -82,7 +82,7 @@ export function CloudPortalOverlay({
             Gulir ke bawah untuk menyibak awan, lalu susuri rak koleksi dan lihat tiap pakaian dari dekat.
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:mt-6 sm:gap-3">
             <button
               type="button"
               onClick={onScrollToStore}
@@ -140,7 +140,7 @@ export function CloudPortalOverlay({
         <div
           aria-hidden={!storeInteractive}
           inert={!storeInteractive}
-          className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex flex-wrap items-center justify-center gap-3 pl-4 pr-24 will-change-[opacity,transform] sm:px-4"
+          className="pointer-events-none absolute inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center justify-center gap-3 pl-4 pr-24 will-change-[opacity,transform] sm:bottom-5 sm:px-4"
           style={{
             opacity: hudOpacity,
             transform: `translate3d(0, ${((1 - hudOpacity) * 8).toFixed(1)}px, 0)`,

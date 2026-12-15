@@ -90,7 +90,7 @@ export default function JourneySection({
         className={
           motionReduced
             ? "mx-auto max-w-[1440px] px-2 sm:px-4 lg:px-6"
-            : "sticky top-0 mx-auto flex min-h-[100dvh] max-w-[1440px] flex-col justify-center px-2 pb-4 pt-16 sm:px-4 sm:py-12 lg:px-6"
+            : "sticky top-0 mx-auto flex min-h-[100dvh] max-w-[1440px] flex-col justify-center px-2 pb-4 pt-[max(4.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-12 lg:px-6"
         }
       >
         <div
@@ -115,7 +115,7 @@ export default function JourneySection({
           <div className="relative z-10 grid gap-4 lg:grid-cols-12 lg:items-end lg:gap-12">
             <h2
               id="journey-heading"
-              className="text-[28px] font-bold leading-[1.18] tracking-[-0.025em] text-white sm:text-[40px] lg:col-span-7 lg:text-[44px]"
+              className="text-[24px] font-bold leading-[1.18] tracking-[-0.025em] text-white sm:text-[40px] lg:col-span-7 lg:text-[44px]"
             >
               <WordReveal lines={["Cari toko. Coba gaya.", "Ambil langsung."]} />
             </h2>
@@ -137,7 +137,7 @@ export default function JourneySection({
                       type="button"
                       onClick={() => scrollToStep(index)}
                       aria-label={`Langkah ${step.num}: ${step.title}`}
-                      className={`rounded-full px-2.5 py-0.5 tabular-nums transition-colors duration-150 ${
+                      className={`min-h-[30px] rounded-full px-3 py-0.5 tabular-nums transition-colors duration-150 sm:min-h-0 sm:px-2.5 ${
                         active
                           ? dark
                             ? "bg-[#8fcdf3] text-[#0c172b]"
