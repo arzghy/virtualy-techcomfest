@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Search } from "lucide-react";
+import { storeCitySortKey } from "@/dashboard/indonesia-regions";
 import { formatRating, loadStores, storeSlug, type StoreRecord } from "@/dashboard/stores";
 
 interface StoreSwitcherProps {
@@ -11,11 +12,8 @@ interface StoreSwitcherProps {
   ratingLabel: string;
 }
 
-/** Kota dari alamat "Kecamatan, Kota, Provinsi" agar daftar mudah dipindai. */
-function cityOf(address: string): string {
-  const parts = address.split(",").map((part) => part.trim()).filter(Boolean);
-  return parts.length >= 2 ? parts[parts.length - 2] : (parts[0] ?? "");
-}
+/** Kab/kota dari alamat (tahan kode pos & "Indonesia" di akhir alamat hasil geocoder). */
+const cityOf = storeCitySortKey;
 
 /** Nama toko di header toko 3D yang sekaligus menjadi pemilih toko lain. */
 export function StoreSwitcher({ storeId, storeName, ratingLabel }: StoreSwitcherProps) {
