@@ -294,10 +294,6 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// parseFrontendOrigins mengurai FRONTEND_URL (boleh dipisah koma) menjadi
-// himpunan Origin yang diizinkan serta satu URL utama untuk redirect pembayaran.
-// Untuk pengembangan lokal, localhost dan 127.0.0.1 pada port yang sama otomatis
-// saling diizinkan agar runner dev (mis. http://127.0.0.1:4000) tidak terblokir CORS.
 // pingWithRetry mencoba koneksi database beberapa kali. Koneksi TLS pertama ke
 // pooler Supabase kadang lebih lama dari batas satu percobaan, jadi startup
 // tidak langsung gagal hanya karena satu percobaan lambat.
@@ -320,6 +316,10 @@ func pingWithRetry(ctx context.Context, ping func(context.Context) error, attemp
 	return err
 }
 
+// parseFrontendOrigins mengurai FRONTEND_URL (boleh dipisah koma) menjadi
+// himpunan Origin yang diizinkan serta satu URL utama untuk redirect pembayaran.
+// Untuk pengembangan lokal, localhost dan 127.0.0.1 pada port yang sama otomatis
+// saling diizinkan agar runner dev (mis. http://127.0.0.1:4000) tidak terblokir CORS.
 func parseFrontendOrigins(raw string) (map[string]struct{}, string) {
 	allowed := make(map[string]struct{})
 	primary := ""
