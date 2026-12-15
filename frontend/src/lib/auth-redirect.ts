@@ -26,14 +26,35 @@ export function sanitizeRedirectPath(raw: string | null | undefined): string | n
   }
 }
 
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
+
+/** Daftar toko publik dari Go API (tabel `stores` tidak bisa dibaca langsung lewat Supabase REST). */
+async function ownsStoreViaApi(userId: string): Promise<boolean> {
+  const response = await fetch(`${API_URL}/api/v1/stores?limit=500`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!response.ok) return false;
+  const body: unknown = await response.json();
+  const stores = (body as { stores?: unknown }).stores;
+  return Array.isArray(stores) && stores.some((store) => (store as { owner_id?: unknown })?.owner_id === userId);
+}
+
 /**
- * Cek apakah pengguna sudah memiliki minimal satu toko di tabel `stores`.
+ * Cek apakah pengguna sudah memiliki minimal satu toko.
  * Gagal jaringan / tabel belum siap mengembalikan `false` agar alur login tidak terblokir.
  */
 export async function checkUserHasStore(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<boolean> {
+  if (API_URL) {
+    try {
+      return await ownsStoreViaApi(userId);
+    } catch {
+      return false;
+    }
+  }
   try {
     const { count, error } = await supabase
       .from("stores")

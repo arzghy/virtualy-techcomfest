@@ -93,7 +93,7 @@ func run() error {
 		}
 		defer pool.Close()
 		repo := dashboard.NewPostgres(pool)
-		if err := repo.Ping(context.Background()); err != nil {
+		if err := pingWithRetry(context.Background(), repo.Ping, 4, 2*time.Second); err != nil {
 			return fmt.Errorf("connect database: %w", err)
 		}
 		// Operasi tulis dibatasi per pengguna setelah token terverifikasi.
@@ -298,6 +298,28 @@ func securityHeaders(next http.Handler) http.Handler {
 // himpunan Origin yang diizinkan serta satu URL utama untuk redirect pembayaran.
 // Untuk pengembangan lokal, localhost dan 127.0.0.1 pada port yang sama otomatis
 // saling diizinkan agar runner dev (mis. http://127.0.0.1:4000) tidak terblokir CORS.
+// pingWithRetry mencoba koneksi database beberapa kali. Koneksi TLS pertama ke
+// pooler Supabase kadang lebih lama dari batas satu percobaan, jadi startup
+// tidak langsung gagal hanya karena satu percobaan lambat.
+func pingWithRetry(ctx context.Context, ping func(context.Context) error, attempts int, wait time.Duration) error {
+	var err error
+	for attempt := 1; attempt <= attempts; attempt++ {
+		if err = ping(ctx); err == nil {
+			return nil
+		}
+		if attempt == attempts {
+			break
+		}
+		log.Printf("database belum terjangkau (percobaan %d/%d): %v", attempt, attempts, err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait * time.Duration(attempt)):
+		}
+	}
+	return err
+}
+
 func parseFrontendOrigins(raw string) (map[string]struct{}, string) {
 	allowed := make(map[string]struct{})
 	primary := ""
