@@ -1,14 +1,13 @@
-// Lapisan overlay tur interaktif dashboard: membuat lubang spotlight tajam dan merender kartu panduan.
+// Portal overlay spotlight SVG yang menyorot elemen aktif pada setiap langkah tur panduan.
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { DashboardTourCard } from "./DashboardTourCard";
-import type { DashboardTourStep } from "./tour-steps";
-import type { TourTargetBox, ViewportSize } from "./useDashboardTour";
-import "./dashboard-tour.css";
+import { SpotlightTourCard } from "./SpotlightTourCard";
+import type { TourStep, TourTargetBox, ViewportSize } from "./types";
+import "./spotlight-tour.css";
 
-export function DashboardTour({
+export function SpotlightTour({
   open,
   step,
   stepIndex,
@@ -23,7 +22,7 @@ export function DashboardTour({
   onSkip,
 }: {
   open: boolean;
-  step: DashboardTourStep | undefined;
+  step: TourStep | undefined;
   stepIndex: number;
   totalSteps: number;
   direction: 1 | -1;
@@ -74,14 +73,14 @@ export function DashboardTour({
   );
 
   return createPortal(
-    <div className="dashboard-tour-root" data-entered={entered ? "true" : "false"}>
-      <svg className="dashboard-tour-scrim" aria-hidden="true">
+    <div className="spotlight-tour-root" data-entered={entered ? "true" : "false"}>
+      <svg className="spotlight-tour-scrim" aria-hidden="true">
         <defs>
           <mask id={maskId}>
             <rect width="100%" height="100%" fill="white" />
             {targetBox ? (
               <rect
-                className="dashboard-tour-scrim__hole"
+                className="spotlight-tour-scrim__hole"
                 x={targetBox.left}
                 y={targetBox.top}
                 width={targetBox.width}
@@ -96,7 +95,7 @@ export function DashboardTour({
         <rect
           width="100%"
           height="100%"
-          className="dashboard-tour-scrim__fill"
+          className="spotlight-tour-scrim__fill"
           mask={`url(#${maskId})`}
         />
       </svg>
@@ -104,7 +103,7 @@ export function DashboardTour({
       {targetBox ? (
         <div
           aria-hidden="true"
-          className="dashboard-tour-ring"
+          className="spotlight-tour-ring"
           style={{
             width: `${targetBox.width}px`,
             height: `${targetBox.height}px`,
@@ -114,7 +113,7 @@ export function DashboardTour({
         />
       ) : null}
 
-      <DashboardTourCard
+      <SpotlightTourCard
         cardRef={cardRef}
         step={step}
         stepIndex={stepIndex}

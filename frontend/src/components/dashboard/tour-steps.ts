@@ -1,23 +1,9 @@
 // Definisi urutan langkah panduan interaktif peta dan kontrol utama Dashboard Virtualy.
-export type TourPlacement = "center" | "bottom" | "right" | "left" | "top";
-
-export interface DashboardTourStep {
-  id: string;
-  badge: string;
-  title: string;
-  description: string;
-  tip: string;
-  selector: string | null;
-  mobileSelector?: string;
-  placement: TourPlacement;
-  requiresSidebar?: boolean;
-  padding?: number;
-  radius?: number;
-}
+import type { TourStep } from "@/components/tour/types";
 
 export const TOUR_STORAGE_KEY = "virtualy.dashboard.tour.v1";
 
-export function buildDashboardTourSteps(hasOwnStore: boolean): DashboardTourStep[] {
+export function buildDashboardTourSteps(hasOwnStore: boolean): TourStep[] {
   return [
     {
       id: "welcome",

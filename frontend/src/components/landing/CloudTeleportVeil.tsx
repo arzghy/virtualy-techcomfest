@@ -37,7 +37,7 @@ export function CloudTeleportVeil({
           aria-modal="true"
           aria-label="Simulasi toko virtual 3D Virtualy"
         >
-          <EmbeddedSimulation onExit={onExit} onReady={onReady} />
+          <EmbeddedSimulation onExit={onExit} onReady={onReady} tourReady={phase === "active"} />
         </div>
       )}
 

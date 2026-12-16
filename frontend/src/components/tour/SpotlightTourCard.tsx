@@ -1,14 +1,13 @@
-// Kartu penjelasan langkah panduan dashboard yang otomatis mencari sisi teraman dan tidak menutupi sorotan.
+// Kartu popover interaktif untuk panduan langkah demi langkah dengan navigasi Lanjut, Kembali, dan Lewati.
 "use client";
 
 import type { CSSProperties, RefObject } from "react";
 import { ArrowLeft, ArrowRight, Check, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { computeCardLayout } from "./tour-layout";
-import type { DashboardTourStep } from "./tour-steps";
-import type { TourTargetBox, ViewportSize } from "./useDashboardTour";
+import type { TourStep, TourTargetBox, ViewportSize } from "./types";
 
-export function DashboardTourCard({
+export function SpotlightTourCard({
   cardRef,
   step,
   stepIndex,
@@ -23,7 +22,7 @@ export function DashboardTourCard({
   onSkip,
 }: {
   cardRef: RefObject<HTMLElement | null>;
-  step: DashboardTourStep;
+  step: TourStep;
   stepIndex: number;
   totalSteps: number;
   direction: 1 | -1;
@@ -47,8 +46,8 @@ export function DashboardTourCard({
       ref={cardRef}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="dashboard-tour-title"
-      aria-describedby="dashboard-tour-desc"
+      aria-labelledby="spotlight-tour-title"
+      aria-describedby="spotlight-tour-desc"
       tabIndex={-1}
       style={{
         top: `${layout.top}px`,
@@ -56,7 +55,7 @@ export function DashboardTourCard({
         width: `${layout.width}px`,
         transformOrigin: layout.transformOrigin,
       }}
-      className="dashboard-tour-card rounded-2xl border border-line bg-canvas p-4 text-ink shadow-[0_24px_56px_-12px_rgba(13,24,41,0.34)] outline-none sm:p-5"
+      className="spotlight-tour-card rounded-2xl border border-line bg-canvas p-4 text-ink shadow-[0_24px_56px_-12px_rgba(13,24,41,0.34)] outline-none sm:p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -74,49 +73,51 @@ export function DashboardTourCard({
           onClick={onSkip}
           aria-label="Tutup panduan"
           title="Tutup panduan"
-          className="dashboard-tour-btn dashboard-tour-btn--ghost grid size-8 place-items-center rounded-full text-muted"
+          className="spotlight-tour-btn spotlight-tour-btn--ghost grid size-8 place-items-center rounded-full text-muted"
         >
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="mt-3 flex gap-1.5" role="group" aria-label="Kemajuan langkah panduan">
-        {Array.from({ length: totalSteps }).map((_, idx) => {
-          const active = idx === stepIndex;
-          const completed = idx < stepIndex;
-          return (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => onGoTo(idx)}
-              aria-label={`Langkah ${idx + 1} dari ${totalSteps}`}
-              aria-current={active ? "step" : undefined}
-              className="group py-1 flex-1 cursor-pointer outline-none"
-            >
-              <span
-                className={cn(
-                  "block h-1 w-full rounded-full transition-colors duration-200",
-                  active ? "bg-primary dark:bg-sky" : completed ? "bg-sky" : "bg-line",
-                )}
-              />
-            </button>
-          );
-        })}
-      </div>
+      {totalSteps > 1 ? (
+        <div className="mt-3 flex gap-1.5" role="group" aria-label="Kemajuan langkah panduan">
+          {Array.from({ length: totalSteps }).map((_, idx) => {
+            const active = idx === stepIndex;
+            const completed = idx < stepIndex;
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => onGoTo(idx)}
+                aria-label={`Langkah ${idx + 1} dari ${totalSteps}`}
+                aria-current={active ? "step" : undefined}
+                className="flex-1 cursor-pointer py-1 outline-none"
+              >
+                <span
+                  className={cn(
+                    "block h-1 w-full rounded-full transition-colors duration-200",
+                    active ? "bg-primary dark:bg-sky" : completed ? "bg-sky" : "bg-line",
+                  )}
+                />
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div
         key={step.id}
         data-instant={instant ? "true" : "false"}
         style={contentStyle}
-        className="dashboard-tour-content mt-3 space-y-2"
+        className="spotlight-tour-content mt-3 space-y-2"
       >
         <h2
-          id="dashboard-tour-title"
+          id="spotlight-tour-title"
           className="font-display text-[17px] font-semibold leading-snug tracking-[-0.02em] text-ink"
         >
           {step.title}
         </h2>
-        <p id="dashboard-tour-desc" className="text-[13px] leading-relaxed text-muted">
+        <p id="spotlight-tour-desc" className="text-[13px] leading-relaxed text-muted">
           {step.description}
         </p>
         <p className="rounded-xl border border-line bg-canvas-soft px-3 py-2 text-[12px] leading-relaxed text-ink">
@@ -130,7 +131,7 @@ export function DashboardTourCard({
           <button
             type="button"
             onClick={onSkip}
-            className="dashboard-tour-btn dashboard-tour-btn--ghost min-h-[38px] rounded-xl px-2.5 text-[13px] font-medium text-muted"
+            className="spotlight-tour-btn spotlight-tour-btn--ghost min-h-[38px] rounded-xl px-2.5 text-[13px] font-medium text-muted"
           >
             Lewati
           </button>
@@ -143,7 +144,7 @@ export function DashboardTourCard({
             <button
               type="button"
               onClick={onPrev}
-              className="dashboard-tour-btn dashboard-tour-btn--secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 text-[13px] font-medium text-ink"
+              className="spotlight-tour-btn spotlight-tour-btn--secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 text-[13px] font-medium text-ink"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               <span>Kembali</span>
@@ -153,9 +154,9 @@ export function DashboardTourCard({
           <button
             type="button"
             onClick={onNext}
-            className="dashboard-tour-btn dashboard-tour-btn--primary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-primary px-4 text-[13px] font-semibold text-white shadow-[0_6px_18px_rgba(65,105,225,0.28)]"
+            className="spotlight-tour-btn spotlight-tour-btn--primary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-primary px-4 text-[13px] font-semibold text-white shadow-[0_6px_18px_rgba(65,105,225,0.28)]"
           >
-            <span>{isFirst ? "Mulai panduan" : isLast ? "Selesai" : "Lanjut"}</span>
+            <span>{isFirst && totalSteps > 1 ? "Mulai panduan" : isLast ? "Selesai" : "Lanjut"}</span>
             {isLast ? (
               <Check className="size-3.5" aria-hidden="true" />
             ) : (

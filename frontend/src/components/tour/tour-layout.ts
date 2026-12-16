@@ -1,6 +1,32 @@
-// Penghitung posisi kartu panduan dashboard agar tidak menutupi elemen yang sedang disorot.
-import type { TourPlacement } from "./tour-steps";
-import type { TourTargetBox, ViewportSize } from "./useDashboardTour";
+// Penghitung posisi kartu panduan dan batas sorotan target di viewport.
+import type { TourPlacement, TourStep, TourTargetBox, ViewportSize } from "./types";
+
+export function resolveTourSelector(step: TourStep | undefined, viewportWidth: number): string | null {
+  if (!step) return null;
+  if (viewportWidth < 1024 && step.mobileSelector) return step.mobileSelector;
+  return step.selector;
+}
+
+export function measureTourTargetBox(
+  step: TourStep | undefined,
+  viewport: ViewportSize,
+): TourTargetBox | null {
+  const selector = resolveTourSelector(step, viewport.width);
+  if (!selector || !step) return null;
+  const el = document.querySelector<HTMLElement>(selector);
+  if (!el) return null;
+  const rect = el.getBoundingClientRect();
+  if (rect.width < 2 || rect.height < 2) return null;
+  const pad = step.padding ?? 6;
+  const top = Math.max(4, rect.top - pad);
+  const left = Math.max(4, rect.left - pad);
+  return {
+    top,
+    left,
+    width: Math.min(rect.width + pad * 2, Math.max(0, viewport.width - left - 4)),
+    height: Math.min(rect.height + pad * 2, Math.max(0, viewport.height - top - 4)),
+  };
+}
 
 export interface ComputedCardLayout {
   top: number;
