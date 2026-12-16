@@ -1,0 +1,133 @@
+/* Gaya peluncur Virty dashboard yang selaras dengan landing page dengan ukuran lebih besar. */
+.virty-launcher-trigger {
+  --virty-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --virty-bg: rgba(255, 255, 255, 0.94);
+  --virty-ink: #1d3557;
+  --virty-border: rgba(29, 53, 87, 0.12);
+  --virty-accent: #4169e1;
+  --virty-sky: #8fcdf3;
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 160ms var(--virty-ease);
+}
+
+:root[data-theme="dark"] .virty-launcher-trigger {
+  --virty-bg: rgba(20, 23, 31, 0.92);
+  --virty-ink: #f4f8fb;
+  --virty-border: rgba(255, 255, 255, 0.14);
+}
+
+.virty-launcher-face {
+  height: clamp(4.25rem, 6.8vw, 5.4rem);
+  width: auto;
+  filter: drop-shadow(0 6px 14px rgba(16, 33, 58, 0.28));
+  transform-origin: 50% 78%;
+  transition: transform 180ms var(--virty-ease);
+}
+
+.virty-launcher-gaze {
+  transition: transform 90ms var(--virty-ease);
+}
+
+.virty-launcher-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  padding: 0.48rem 1rem;
+  border: 1px solid var(--virty-border);
+  border-radius: 999px;
+  background: var(--virty-bg);
+  color: var(--virty-ink);
+  backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: 0 6px 20px -4px rgba(29, 53, 87, 0.22);
+  font-size: 0.825rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.virty-launcher-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  background: var(--virty-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--virty-sky) 45%, transparent);
+}
+
+.virty-launcher-dot[data-state="listening"] {
+  background: #dc2626;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #dc2626 28%, transparent);
+}
+
+.virty-launcher-trigger:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .virty-launcher-trigger[data-float="true"]:hover .virty-launcher-face,
+  .virty-launcher-trigger[data-float="true"]:focus-visible .virty-launcher-face {
+    transform: rotate(-4deg) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .virty-launcher-trigger[data-float="true"] {
+    animation: virty-launcher-bob 3.2s ease-in-out infinite;
+  }
+
+  .virty-launcher-trigger:is(:hover, :focus-visible) {
+    animation-play-state: paused;
+  }
+
+  .virty-launcher-eyes {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: virty-launcher-blink 5.6s ease-in-out infinite;
+  }
+
+  .virty-launcher-dot[data-state="busy"] {
+    animation: virty-launcher-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes virty-launcher-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes virty-launcher-blink {
+  0%, 94%, 100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.15);
+  }
+}
+
+@keyframes virty-launcher-pulse {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+html[data-motion="reduced"] .virty-launcher-eyes,
+html[data-motion="reduced"] .virty-launcher-trigger,
+html[data-motion="reduced"] .virty-launcher-dot[data-state="busy"] {
+  animation: none;
+}
+
+/* Di layar kecil tampilkan kepala Virty berukuran ringkas tanpa label pil agar kontrol peta tetap lapang. */
+@media (max-width: 640px) {
+  .virty-launcher-face {
+    height: 3.75rem;
+  }
+
+  .virty-launcher-label {
+    display: none;
+  }
+}
