@@ -983,6 +983,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
 
       <button
         type="button"
+        data-tour="virty-launcher"
         onClick={() => setOpen((value) => !value)}
         className="pointer-events-auto relative grid size-14 place-items-center rounded-full border border-line bg-surface shadow-lg transition-[transform,border-color] hover:border-primary/40 active:scale-95"
         aria-label={open ? "Tutup Virty" : "Buka Virty"}
