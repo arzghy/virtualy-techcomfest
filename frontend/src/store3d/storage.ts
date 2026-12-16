@@ -9,6 +9,45 @@ import {
 export const UPLOADED_PRODUCTS_STORAGE_KEY = "virtualy:simulation:uploaded-products:v1";
 export const STORE_CLEARED_STORAGE_KEY = "virtualy:simulation:store-cleared:v1";
 export const CART_STORAGE_KEY = "virtualy:simulation:cart:v1";
+const FITTING_ROOM_RETURN_KEY = "virtualy:boutique:return-from-tryon:v1";
+const FITTING_ROOM_RETURN_TTL_MS = 30_000;
+
+/** Tandai bahwa pembeli baru keluar dari ruang coba agar toko memunculkan avatar di depan bilik. */
+export function markFittingRoomReturn(slug: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      FITTING_ROOM_RETURN_KEY,
+      JSON.stringify({ slug, at: Date.now() }),
+    );
+  } catch {
+    // Abaikan jika sessionStorage dibatasi browser.
+  }
+}
+
+/** Baca sekali tanda keluar dari ruang coba untuk slug toko tertentu. */
+export function consumeFittingRoomReturn(slug: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.sessionStorage.getItem(FITTING_ROOM_RETURN_KEY);
+    if (!raw) return false;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || typeof parsed.slug !== "string" || typeof parsed.at !== "number") {
+      window.sessionStorage.removeItem(FITTING_ROOM_RETURN_KEY);
+      return false;
+    }
+    const fresh = Date.now() - parsed.at <= FITTING_ROOM_RETURN_TTL_MS;
+    if (!fresh) {
+      window.sessionStorage.removeItem(FITTING_ROOM_RETURN_KEY);
+      return false;
+    }
+    if (parsed.slug !== slug) return false;
+    window.sessionStorage.removeItem(FITTING_ROOM_RETURN_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Keranjang tiap toko terpisah agar barang toko lain tidak ikut dibawa ke ruang coba. */
 function cartKey(scope?: string): string {

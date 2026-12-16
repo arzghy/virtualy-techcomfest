@@ -28,15 +28,42 @@ interface ProductStudioProps {
   onDisplay: (product: Omit<BoutiqueProduct, "id" | "isSample">) => Promise<void>;
 }
 
+const ALLOWED_PRODUCT_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_PRODUCT_IMAGE_BYTES = 10 * 1024 * 1024;
+
+function parseProductSizes(raw: string): { sizes: string[]; error?: string } {
+  const seen = new Set<string>();
+  const sizes: string[] = [];
+  for (const part of raw.split(",")) {
+    const label = part.trim();
+    if (!label) continue;
+    if (label.length > 20) {
+      return { sizes: [], error: "Setiap label ukuran maksimal 20 karakter." };
+    }
+    if (!seen.has(label)) {
+      seen.add(label);
+      sizes.push(label);
+    }
+  }
+  if (sizes.length === 0) {
+    return { sizes: [], error: "Ukuran produk wajib diisi, misalnya S, M, L." };
+  }
+  if (sizes.length > 30) {
+    return { sizes: [], error: "Maksimal 30 ukuran per produk." };
+  }
+  return { sizes };
+}
+
 export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) {
   const id = useId();
   const nameRef = useRef<HTMLInputElement>(null);
+  const sizesRef = useRef<HTMLInputElement>(null);
   const { resolvedTheme, reducedMotion } = useTheme();
   const [name, setName] = useState("");
   const [category, setCategory] = useState<GarmentCategoryId>("kaos_pendek");
   const [price, setPrice] = useState("250000");
   const [stock, setStock] = useState("1");
-  const [sizes, setSizes] = useState("S, M, L");
+  const [sizes, setSizes] = useState("");
   const [discount, setDiscount] = useState("0");
   const [file, setFile] = useState<File | null>(null);
   const [sourceFile, setSourceFile] = useState<File | null>(null);
@@ -53,16 +80,21 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const timer = window.setTimeout(() => nameRef.current?.focus(), 0);
+    return () => {
+      window.clearTimeout(timer);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       // Saat pemotong foto terbuka, Escape hanya menutup pemotong.
       if (event.key === "Escape" && !saving && !cropFile) onClose();
     };
     document.addEventListener("keydown", onKeyDown);
-    window.setTimeout(() => nameRef.current?.focus(), 0);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-    };
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onClose, saving, cropFile]);
 
   useEffect(() => {
@@ -140,8 +172,14 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
     const numericPrice = Number(price);
     const numericStock = Number(stock);
     const numericDiscount = Number(discount || "0");
-    if (!Number.isFinite(numericPrice) || numericPrice < 0 || !Number.isInteger(numericStock) || numericStock < 0) {
-      setError("Harga dan stok harus berupa angka yang valid.");
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0 || !Number.isInteger(numericStock) || numericStock < 0) {
+      setError("Harga (lebih dari 0) dan stok harus berupa angka yang valid.");
+      return;
+    }
+    const parsedSizes = parseProductSizes(sizes);
+    if (parsedSizes.error) {
+      setError(parsedSizes.error);
+      sizesRef.current?.focus();
       return;
     }
     if (!Number.isFinite(numericDiscount) || numericDiscount < 0 || numericDiscount > 99) {
@@ -157,13 +195,14 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
         category,
         price: numericPrice,
         stock: numericStock,
-        sizes: sizes.trim() || "Satu ukuran",
+        sizes: parsedSizes.sizes.join(", "),
         discountPercent: numericDiscount,
         colorName: describeColor(extraction.primaryColor),
         imageUrl,
         appearance,
       });
       setName("");
+      setSizes("");
       setFile(null);
       setSourceFile(null);
       setExtraction(null);
@@ -200,10 +239,18 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
                 onChange={(event) => {
                   const selected = event.target.files?.[0] ?? null;
                   event.target.value = "";
-                  if (selected) {
-                    setSourceFile(selected);
-                    setCropFile(selected);
+                  if (!selected) return;
+                  if (!ALLOWED_PRODUCT_IMAGE_TYPES.has(selected.type)) {
+                    setError("Format foto harus JPEG, PNG, atau WebP.");
+                    return;
                   }
+                  if (selected.size > MAX_PRODUCT_IMAGE_BYTES) {
+                    setError("Ukuran foto maksimal 10 MiB.");
+                    return;
+                  }
+                  setError(null);
+                  setSourceFile(selected);
+                  setCropFile(selected);
                 }}
               />
               <Upload aria-hidden="true" />
@@ -246,8 +293,15 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
               <input type="number" min="0" step="1" value={stock} onChange={(event) => setStock(event.target.value)} required />
             </label>
             <label className="field">
-              <span>Ukuran</span>
-              <input value={sizes} onChange={(event) => setSizes(event.target.value)} maxLength={60} />
+              <span>Ukuran (wajib)</span>
+              <input
+                ref={sizesRef}
+                value={sizes}
+                onChange={(event) => setSizes(event.target.value)}
+                required
+                maxLength={60}
+                placeholder={category === "sepatu" ? "Mis. 38, 39, 40" : "Mis. S, M, L"}
+              />
             </label>
             <label className="field">
               <span>Diskon (%)</span>
@@ -333,6 +387,7 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
         <ImageCropper
           file={cropFile}
           aspect={4 / 3}
+          kicker="Potong foto produk"
           title="Potong foto produk"
           hint="Geser dan zoom foto agar produk pas di bingkai 4:3. Area ini dipakai untuk warna & motif 3D sekaligus foto di panel detail."
           onCancel={() => setCropFile(null)}

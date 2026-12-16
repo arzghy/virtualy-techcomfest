@@ -172,8 +172,8 @@ func WriteTools() []Tool {
 		},
 		{
 			Name:        "create_product",
-			Description: "Tambah produk baru ke toko milik pengguna dan pajang di rak 3D. WAJIB ada foto produk terlampir pada pesan ini (tombol foto di widget): warna, motif, dan foto produk diambil dari foto itu. Bila belum ada foto, minta pengguna mengirimnya dulu — jangan memanggil tool ini tanpa foto. Jangan meminta pengguna mengetik nama/kode warna.",
-			Parameters:  object(createFields, "name", "category_template", "price", "stock"),
+			Description: "Tambah produk baru ke toko milik pengguna dan pajang di rak 3D. WAJIB ada foto produk terlampir pada pesan ini (tombol foto di widget): warna, motif, dan foto produk diambil dari foto itu, dan ukuran (sizes) juga wajib diisi. Bila belum ada foto atau ukuran, minta pengguna memberikannya dulu — jangan memanggil tool ini tanpa foto dan ukuran. Jangan meminta pengguna mengetik nama/kode warna.",
+			Parameters:  object(createFields, "name", "category_template", "price", "sizes", "stock"),
 		},
 		{
 			Name:        "update_product",
@@ -1012,8 +1012,8 @@ func (e *executor) createProduct(ctx context.Context, args json.RawMessage) (any
 	if err != nil {
 		return nil, err
 	}
-	if in.Name == nil || in.Category == nil || in.Price == nil || in.Stock == nil {
-		return nil, failure("MISSING_FIELDS", "Nama, kategori, harga, dan stok wajib diisi. Tanyakan yang belum disebut pengguna.")
+	if in.Name == nil || in.Category == nil || in.Price == nil || in.Stock == nil || len(in.Sizes) == 0 || string(in.Sizes) == "null" {
+		return nil, failure("MISSING_FIELDS", "Nama, kategori, harga, ukuran, dan stok wajib diisi. Tanyakan yang belum disebut pengguna.")
 	}
 	if e.attachment == nil {
 		return nil, failure("MISSING_PHOTO", "Foto produk wajib ada. Minta pengguna mengirim foto produk lewat tombol foto (ikon gambar) di widget, lalu panggil create_product lagi pada pesan berfoto itu.")

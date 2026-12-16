@@ -3,84 +3,52 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Camera,
-  CameraOff,
-  Check,
-  HelpCircle,
-  ImageDown,
-  Shirt,
-  ShoppingBasket,
-  Sparkles,
-  SwitchCamera,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Camera, ImagePlus, ShoppingBasket } from "lucide-react";
+import { LandingWordmark } from "@/components/landing/LandingHeaderControls";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { TourTriggerButton } from "@/components/tour/TourTriggerButton";
 import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
 import { TRYON_TOUR_KEY, buildTryOnTourSteps } from "@/components/tour/boutique-tour-steps";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
-import { CATEGORY_BY_ID, finalPrice, formatRupiah, type BoutiqueProduct } from "@/store3d/catalog";
+import { type BoutiqueProduct } from "@/store3d/catalog";
 import { getStoreBySlug } from "@/dashboard/stores";
-import { loadStoredCart, saveStoredCart } from "@/store3d/storage";
+import { loadStoredCart, markFittingRoomReturn, saveStoredCart } from "@/store3d/storage";
 import { isRemoteStore, loadProducts } from "@/store3d/product-repository";
 import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
-import { SLOT_LABEL, TRY_ON_SLOTS, slotForCategory, type TryOnSlot } from "@/fitting/TryOnEngine";
-import { PhotoFittingRoom } from "./PhotoFittingRoom";
-
-type CameraStatus = "idle" | "requesting" | "active" | "error";
-type Facing = "user" | "environment";
-type FittingMode = "photo" | "camera";
-type WornState = Record<TryOnSlot, string | null>;
-
-const EMPTY_WORN: WornState = { top: null, bottom: null, shoes: null };
-
-/** Referensi visual produk untuk Foto HD: foto penjual bila ada, else swatch warna. */
-function garmentReference(product: BoutiqueProduct): string | null {
-  if (product.appearance.patternTexture) return product.appearance.patternTexture;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  context.fillStyle = product.appearance.primaryColor;
-  context.fillRect(0, 0, 256, 256);
-  return canvas.toDataURL("image/png");
-}
+import { TRY_ON_SLOTS, slotForCategory, type TryOnSlot } from "@/fitting/TryOnEngine";
+import { CameraFittingRoom, type CameraFittingRoomHandle } from "./CameraFittingRoom";
+import { PhotoFittingRoom, type PhotoFittingRoomHandle } from "./PhotoFittingRoom";
+import { EMPTY_WORN, buildTryOnHref, type FittingMode, type WornState } from "./tryon-utils";
 
 export function TryOnExperience({
+  mode,
   storeName,
   storeSlug,
   storeId,
 }: {
+  mode: FittingMode;
   storeName: string;
   storeSlug: string;
   storeId?: string;
 }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const cameraRequestRef = useRef(0);
-  const wornRef = useRef<WornState>(EMPTY_WORN);
-  const hdRequestRef = useRef(0);
   const router = useRouter();
+  const cameraRef = useRef<CameraFittingRoomHandle>(null);
+  const photoRef = useRef<PhotoFittingRoomHandle>(null);
 
   const [cartItems, setCartItems] = useState<BoutiqueProduct[]>([]);
   const [worn, setWorn] = useState<WornState>(EMPTY_WORN);
   const [virtyNotice, setVirtyNotice] = useState<string | null>(null);
-  const [cameraStatus, setCameraStatus] = useState<CameraStatus>("idle");
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const [facing, setFacing] = useState<Facing>("user");
   const [hdConfigured, setHdConfigured] = useState<boolean | null>(null);
-  const [hdBusy, setHdBusy] = useState(false);
-  const [hdError, setHdError] = useState<string | null>(null);
-  const [hdResult, setHdResult] = useState<string | null>(null);
-  // Nama toko tersimpan di localStorage browser, jadi baru bisa dibaca setelah mount.
-  const [visit, setVisit] = useState({ name: storeName, href: "/simulation" });
-  // Keranjang disimpan per ID toko; ID diturunkan dari slug agar URL tetap bersih.
+  const [autoCameraOp, setAutoCameraOp] = useState<"on" | "flip" | null>(null);
+
+  // Nama toko tersimpan di API/localStorage, jadi nama pasti baru diketahui setelah mount.
+  const defaultHref = storeSlug && storeSlug !== "butik-danau" ? `/simulation/${storeSlug}` : "/simulation";
+  const [visit, setVisit] = useState({ name: storeName, href: defaultHref });
   const [cartScope, setCartScope] = useState<string | undefined>(storeId);
-  const [mode, setMode] = useState<FittingMode>("photo");
   const [storeProducts, setStoreProducts] = useState<BoutiqueProduct[] | null>(null);
   const [productError, setProductError] = useState<string | null>(null);
+
   const tourSteps = useMemo(() => buildTryOnTourSteps(mode), [mode]);
   const tour = useSpotlightTour({
     storageKey: TRYON_TOUR_KEY,
@@ -113,7 +81,7 @@ export function TryOnExperience({
         if (!storeId) setCartScope(store.id);
       })
       .catch(() => {
-        // Tanpa data toko, ruang ganti tetap memakai nama dari URL.
+        // Tanpa data toko, ruang coba tetap memakai nama dari URL.
       });
     return () => {
       active = false;
@@ -138,13 +106,12 @@ export function TryOnExperience({
   }, [cartScope]);
 
   useEffect(() => {
-    return () => {
-      cameraRequestRef.current += 1;
-      hdRequestRef.current += 1;
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
+    const onPopState = () => {
+      markFittingRoomReturn(storeSlug);
     };
-  }, []);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [storeSlug]);
 
   const cartGroups = Array.from(
     cartItems
@@ -157,26 +124,30 @@ export function TryOnExperience({
       .values(),
   );
 
-  useEffect(() => {
-    wornRef.current = worn;
-  }, [worn]);
-
-  // Virty bisa membuka ruang coba dengan ?wear=<productId>: langsung pakai produknya.
+  // Virty bisa mengarahkan ke ruang coba dengan ?wear=<productId> atau ?cam=on|flip.
+  const camApplied = useRef(false);
   const wearApplied = useRef(false);
   useEffect(() => {
-    if (wearApplied.current || cartItems.length === 0) return;
-    const wear = new URLSearchParams(window.location.search).get("wear");
-    if (!wear) return;
+    const params = new URLSearchParams(window.location.search);
+    const cam = params.get("cam");
+    if (!camApplied.current && (cam === "on" || cam === "flip")) {
+      camApplied.current = true;
+      setAutoCameraOp(cam);
+      params.delete("cam");
+      const nextQuery = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`);
+    }
+    const wear = params.get("wear");
+    if (wearApplied.current || !wear || cartItems.length === 0) return;
     const product = cartItems.find((item) => item.id === wear);
     if (!product) return;
     wearApplied.current = true;
-    setMode("camera");
     setWorn((current) => ({ ...current, [slotForCategory(product.category)]: product.id }));
   }, [cartItems]);
 
-  // Virty hadir di ruang coba: lepas pakaian, ganti pakaian, kembali ke toko.
-  // Keranjang dan pakaian yang sedang dipakai ikut dilaporkan agar Virty tahu
-  // konteksnya (mis. "lepas jaketnya" tanpa perlu menyebut nama produk).
+  const handleAutoCameraHandled = useCallback(() => setAutoCameraOp(null), []);
+
+  // Virty hadir di ruang coba: lepas pakaian, ganti pakaian, kendalikan kamera, kembali ke toko.
   const virtyContext = useCallback(
     (): VirtyContext => {
       const lines = new Map<string, { product: BoutiqueProduct; quantity: number }>();
@@ -212,6 +183,8 @@ export function TryOnExperience({
     return () => window.clearTimeout(timer);
   }, [virtyNotice]);
 
+  const activeRouteStoreId = storeId ?? (isRemoteStore(cartScope) ? cartScope : undefined);
+
   useVirtyActions((action) => {
     if (action.type === "REMOVE_GARMENT") {
       if (action.productId) {
@@ -232,37 +205,46 @@ export function TryOnExperience({
       return true;
     }
     if (action.type === "EXIT_TRYON") {
+      cameraRef.current?.stopCamera();
+      markFittingRoomReturn(storeSlug);
       router.push(visit.href);
       return true;
     }
     if (action.type === "TRY_ON") {
-      setMode("camera");
-      if (!action.productId) return true; // sudah di ruang coba
+      if (!action.productId) {
+        if (mode !== "camera") {
+          router.push(buildTryOnHref(storeSlug, "camera", { storeId: activeRouteStoreId }));
+        }
+        return true;
+      }
       const productId = action.productId;
-      const wear = (items: BoutiqueProduct[]) => {
+      const wearAndShow = (items: BoutiqueProduct[]) => {
         const product = items.find((item) => item.id === productId);
         if (!product) {
           setVirtyNotice("Produk itu tidak ada di keranjang toko ini.");
           return;
         }
         setWorn((current) => ({ ...current, [slotForCategory(product.category)]: product.id }));
+        if (mode !== "camera") {
+          router.push(buildTryOnHref(storeSlug, "camera", { storeId: activeRouteStoreId, wear: product.id }));
+        }
       };
       if (cartItems.some((item) => item.id === productId)) {
-        wear(cartItems);
+        wearAndShow(cartItems);
         return true;
       }
       void loadProducts(cartScope)
         .then((items) => {
           const product = items.find((item) => item.id === productId);
           if (!product || product.stock <= 0) {
-            wear(cartItems);
+            wearAndShow(cartItems);
             return;
           }
           const nextCart = [...cartItems, product];
           if (saveStoredCart(nextCart, cartScope).ok) setCartItems(nextCart);
-          wear(nextCart);
+          wearAndShow(nextCart);
         })
-        .catch(() => wear(cartItems));
+        .catch(() => wearAndShow(cartItems));
       return true;
     }
     if (action.type === "ADD_TO_CART") {
@@ -292,7 +274,6 @@ export function TryOnExperience({
       return true;
     }
     if (action.type === "UPDATE_CART" || action.type === "REMOVE_FROM_CART" || action.type === "CLEAR_CART") {
-      // Lepas pakaian bila produknya hilang dari keranjang.
       const unwearIfGone = (nextCart: BoutiqueProduct[], productId: string) => {
         if (nextCart.some((item) => item.id === productId)) return;
         setWorn((current) => {
@@ -351,176 +332,34 @@ export function TryOnExperience({
       return true;
     }
     if (action.type === "CAMERA") {
-      setMode("camera");
-      if (action.cameraOp === "off") stopCamera();
-      else if (action.cameraOp === "flip") flipCamera();
-      else void startCamera(facing);
+      if (mode !== "camera") {
+        if (action.cameraOp === "off") return true;
+        router.push(
+          buildTryOnHref(storeSlug, "camera", {
+            storeId: activeRouteStoreId,
+            cam: action.cameraOp === "flip" ? "flip" : "on",
+          }),
+        );
+        return true;
+      }
+      cameraRef.current?.handleCameraAction(action.cameraOp);
       return true;
     }
     if (action.type === "TAKE_HD_PHOTO") {
-      // Tetap lewat takeHdPhoto: ada konfirmasi biaya sebelum foto dikirim.
-      void takeHdPhoto();
+      if (mode !== "camera") {
+        setVirtyNotice("Pindah ke halaman Kamera terlebih dulu untuk mengambil Foto HD.");
+        return true;
+      }
+      void cameraRef.current?.takeHdPhoto();
       return true;
     }
     if (action.type === "DOWNLOAD_PHOTO") {
-      if (hdResult) downloadHdResult();
-      else takeSnapshot();
+      if (mode === "photo") photoRef.current?.download();
+      else cameraRef.current?.download();
       return true;
     }
     return false;
   });
-
-  /** Jepret frame kamera mentah (di-mirror untuk kamera depan) sebagai data URL. */
-  const capturePersonFrame = useCallback((): string | null => {
-    const video = videoRef.current;
-    if (!video || video.readyState < 2 || video.videoWidth === 0) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    if (facing === "user") {
-      context.translate(canvas.width, 0);
-      context.scale(-1, 1);
-    }
-    context.drawImage(video, 0, 0);
-    return canvas.toDataURL("image/jpeg", 0.92);
-  }, [facing]);
-
-  const takeHdPhoto = useCallback(async () => {
-    if (cameraStatus !== "active" || hdBusy) return;
-    const products = TRY_ON_SLOTS.flatMap((slot) => {
-      const product = cartItems.find((item) => item.id === wornRef.current[slot]);
-      return product ? [product] : [];
-    });
-    if (products.length === 0) {
-      setHdError("Pakai minimal satu pakaian dari keranjang dulu sebelum memotret.");
-      return;
-    }
-    const personImage = capturePersonFrame();
-    if (!personImage) {
-      setHdError("Frame kamera belum siap. Tunggu sebentar lalu coba lagi.");
-      return;
-    }
-    const ok = window.confirm(
-      "Foto HD mengirim 1 frame kamera Anda + foto produk ke OpenAI untuk diproses AI generatif.\n" +
-        "Berbeda dengan mode gratis, foto ini keluar dari perangkat Anda dan berbiaya per gambar.\n\n" +
-        "Lanjutkan?",
-    );
-    if (!ok) return;
-
-    const requestId = ++hdRequestRef.current;
-    setHdBusy(true);
-    setHdError(null);
-    try {
-      const res = await fetch("/api/tryon-photo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          personImage,
-          garments: products.map((product) => ({
-            name: product.name,
-            description:
-              `${SLOT_LABEL[slotForCategory(product.category)]} — ${CATEGORY_BY_ID[product.category].label}, ` +
-              `warna utama ${product.appearance.primaryColor}, warna sekunder ${product.appearance.secondaryColor}, ` +
-              `ukuran ${product.sizes}`,
-            image: garmentReference(product),
-          })),
-        }),
-      });
-      const body = (await res.json().catch(() => null)) as { image?: string; message?: string } | null;
-      if (requestId !== hdRequestRef.current) return;
-      if (!res.ok || !body?.image) {
-        throw new Error(body?.message ?? "Foto HD gagal diproses. Coba lagi.");
-      }
-      setHdResult(body.image);
-    } catch (reason: unknown) {
-      if (requestId !== hdRequestRef.current) return;
-      setHdError(reason instanceof Error ? reason.message : "Foto HD gagal diproses. Coba lagi.");
-    } finally {
-      if (requestId === hdRequestRef.current) setHdBusy(false);
-    }
-  }, [cameraStatus, hdBusy, cartItems, capturePersonFrame]);
-
-  const downloadHdResult = useCallback(() => {
-    if (!hdResult) return;
-    const link = document.createElement("a");
-    link.href = hdResult;
-    link.download = `tryon-hd-${storeName}-${Date.now()}.png`;
-    link.click();
-  }, [hdResult, storeName]);
-
-  const stopCamera = useCallback(() => {
-    cameraRequestRef.current += 1;
-    hdRequestRef.current += 1;
-    setHdBusy(false);
-    setHdResult(null);
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setCameraStatus("idle");
-  }, []);
-
-  const startCamera = useCallback(
-    async (facingMode: Facing) => {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraStatus("error");
-        setCameraError("Browser ini tidak mendukung akses kamera. Gunakan browser modern melalui HTTPS atau localhost.");
-        return;
-      }
-
-      const requestId = ++cameraRequestRef.current;
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-      setCameraStatus("requesting");
-      setCameraError(null);
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        });
-        if (requestId !== cameraRequestRef.current) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-
-        streamRef.current = stream;
-        const video = videoRef.current;
-        if (!video) throw new Error("Layar kamera belum siap.");
-        video.srcObject = stream;
-        await video.play();
-        if (requestId !== cameraRequestRef.current) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-
-        setCameraStatus("active");
-      } catch (reason: unknown) {
-        if (requestId !== cameraRequestRef.current) return;
-        streamRef.current?.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-        if (videoRef.current) videoRef.current.srcObject = null;
-        setCameraStatus("error");
-        setCameraError(
-          reason instanceof DOMException && reason.name === "NotAllowedError"
-            ? "Izin kamera ditolak. Izinkan kamera melalui pengaturan situs browser, lalu coba lagi."
-            : reason instanceof Error
-              ? reason.message
-              : "Kamera tidak dapat dinyalakan. Periksa izin dan perangkat kamera Anda.",
-        );
-      }
-    },
-    [],
-  );
-
-  const flipCamera = useCallback(() => {
-    const next: Facing = facing === "user" ? "environment" : "user";
-    setFacing(next);
-    setHdResult(null);
-    if (cameraStatus === "active" || cameraStatus === "requesting") {
-      void startCamera(next);
-    }
-  }, [facing, cameraStatus, startCamera]);
 
   const toggleWear = useCallback((product: BoutiqueProduct) => {
     const slot = slotForCategory(product.category);
@@ -530,14 +369,9 @@ export function TryOnExperience({
     }));
   }, []);
 
-  const takeSnapshot = useCallback(() => {
-    const url = capturePersonFrame();
-    if (!url) return;
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `tryon-${storeName}-${Date.now()}.png`;
-    link.click();
-  }, [storeName, capturePersonFrame]);
+  const removeSlot = useCallback((slot: TryOnSlot) => {
+    setWorn((current) => ({ ...current, [slot]: null }));
+  }, []);
 
   const addOutfitToCart = useCallback(
     (items: BoutiqueProduct[]): string | null => {
@@ -554,257 +388,131 @@ export function TryOnExperience({
     [cartItems, cartScope],
   );
 
-  const switchMode = (next: FittingMode) => {
-    if (next === mode) return;
-    if (next === "photo") stopCamera();
-    setMode(next);
-  };
-
-  const wornProducts = TRY_ON_SLOTS.flatMap((slot) => {
-    const product = cartGroups.find(({ product: item }) => item.id === worn[slot])?.product;
-    return product ? [{ slot, product }] : [];
-  });
+  const photoHref = buildTryOnHref(storeSlug, "photo", { storeId: activeRouteStoreId });
+  const cameraHref = buildTryOnHref(storeSlug, "camera", { storeId: activeRouteStoreId });
 
   return (
-    <main className="tryon-shell">
-      <header className="tryon-header">
-        <div className="tryon-heading">
-          <Link className="tryon-back" href={visit.href} aria-label="Kembali ke simulasi toko">
-            <ArrowLeft aria-hidden="true" />
-          </Link>
-          <div>
-            <p>{visit.name}</p>
-            <h1>Ruang coba</h1>
-          </div>
-        </div>
-        <div className="tryon-header__actions">
-          <div data-tour="tryon-mode" className="tryon-mode" role="tablist" aria-label="Cara mencoba pakaian">
-            {(["photo", "camera"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="tab"
-                aria-selected={mode === option}
-                className={mode === option ? "is-active" : ""}
-                onClick={() => switchMode(option)}
+    <main className="min-h-dvh bg-canvas-soft text-ink">
+      {/* Navbar kapsul glassmorphism konsisten dengan Profil & Pesanan */}
+      <header className="fixed inset-x-0 top-5 z-50 px-4 sm:px-6">
+        <div className="mx-auto max-w-5xl">
+          <div className="flex items-center justify-between gap-3 rounded-full border border-white/25 bg-[#10131a]/80 px-4 py-2 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_14px_36px_rgba(0,0,0,0.22)] backdrop-blur-xl backdrop-saturate-150">
+            <Link
+              href="/"
+              onClick={() => cameraRef.current?.stopCamera()}
+              aria-label="Virtualy, kembali ke landing page"
+              className="pl-1.5 font-brand text-[22px] font-bold leading-none tracking-[-0.035em] text-white transition-opacity duration-150 hover:opacity-90"
+            >
+              <LandingWordmark dotClassName="text-[#8fcdf3]" />
+            </Link>
+            <div className="flex items-center gap-2">
+              <TourTriggerButton tourKey={TRYON_TOUR_KEY} label="Panduan ruang coba" />
+              <ThemeToggle className="!size-9 !rounded-full border border-white/25 bg-white/15 text-white backdrop-blur-md transition-colors hover:border-white/45 hover:bg-white/25 sm:!size-10" />
+              <Link
+                href={visit.href}
+                onClick={() => {
+                  cameraRef.current?.stopCamera();
+                  markFittingRoomReturn(storeSlug);
+                }}
+                className="vy-btn inline-flex h-9 items-center justify-center gap-2 rounded-full bg-[#4169e1] px-3 text-[13px] font-semibold text-white shadow-[0_6px_18px_rgba(65,105,225,0.38)] transition-[transform,background-color,box-shadow] duration-150 hover:bg-[#3558c7] active:scale-[0.97] sm:h-10 sm:px-5"
               >
-                {option === "photo" ? "Foto" : "Kamera"}
-              </button>
-            ))}
+                <ArrowLeft className="size-4" strokeWidth={1.7} aria-hidden="true" />
+                <span className="hidden sm:inline">Kembali ke toko</span>
+                <span className="sm:hidden">Toko</span>
+              </Link>
+            </div>
           </div>
-          <span className="tryon-header__cart" aria-label={`${cartItems.length} barang di keranjang`}>
-            <ShoppingBasket aria-hidden="true" />
-            {cartItems.length}
-          </span>
-          <button
-            type="button"
-            onClick={tour.restart}
-            aria-label="Panduan ruang coba"
-            title="Panduan ruang coba"
-            className="grid size-9 place-items-center rounded-lg border border-transparent text-ink transition-colors hover:bg-canvas-soft"
-          >
-            <HelpCircle className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
-          </button>
-          <ThemeToggle />
         </div>
       </header>
 
-      {mode === "photo" ? (
-        <PhotoFittingRoom
-          products={storeProducts}
-          productError={productError}
-          configured={hdConfigured}
-          storeName={visit.name}
-          onAddToCart={addOutfitToCart}
-        />
-      ) : null}
-
-      <div className="tryon-layout" hidden={mode !== "camera"}>
-        <aside data-tour={mode === "camera" ? "tryon-picker" : undefined} className="tryon-cart" aria-label="Daftar produk di keranjang">
-          <div className="tryon-cart__header">
-            <div>
-              <p>Keranjang Anda</p>
-              <h2>Pilih pakaian</h2>
-            </div>
-            <span><ShoppingBasket aria-hidden="true" />{cartItems.length}</span>
+      <div className="mx-auto w-full max-w-[1360px] px-4 pb-20 pt-24 sm:px-6 sm:pb-24 sm:pt-28 lg:px-8">
+        <div className="mb-6 flex flex-col gap-3.5 sm:mb-7 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium text-muted sm:text-sm">{visit.name}</p>
+            <h1 className="truncate font-brand text-2xl font-bold tracking-tight text-ink sm:text-3xl">Ruang coba</h1>
           </div>
 
-          {cartGroups.length === 0 ? (
-            <div className="tryon-cart__empty">
-              <ShoppingBasket aria-hidden="true" />
-              <h3>Keranjang masih kosong</h3>
-              <p>Kembali ke toko dan masukkan pakaian ke keranjang sebelum mencobanya.</p>
-              <Link href={visit.href}>Ambil pakaian di toko</Link>
-            </div>
-          ) : (
-            <>
-              <p className="tryon-cart__tip">
-                Klik untuk memakai/melepas. Bisa dipakai bersamaan: 1 atasan + 1 bawahan + 1 sepatu.
-              </p>
-              <ul className="tryon-cart__list">
-                {cartGroups.map(({ product, quantity }) => {
-                  const slot = slotForCategory(product.category);
-                  const isWorn = worn[slot] === product.id;
-                  return (
-                    <li key={product.id}>
-                      <button
-                        type="button"
-                        className={isWorn ? "is-selected" : ""}
-                        onClick={() => toggleWear(product)}
-                        aria-pressed={isWorn}
-                      >
-                        <span className="tryon-product__swatch" style={{ backgroundColor: product.appearance.primaryColor }}>
-                          <Shirt aria-hidden="true" />
-                        </span>
-                        <span className="tryon-product__description">
-                          <strong>{product.name}</strong>
-                          <small>{SLOT_LABEL[slot]} · {CATEGORY_BY_ID[product.category].shortLabel} · {product.sizes}</small>
-                          <span>{formatRupiah(finalPrice(product))}</span>
-                        </span>
-                        <span className="tryon-product__quantity">×{quantity}</span>
-                        <span className={`tryon-product__wear${isWorn ? " is-worn" : ""}`}>
-                          {isWorn ? <><Check aria-hidden="true" /> Dipakai</> : "Coba"}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </aside>
+          <div className="flex items-center gap-2.5">
+            <nav
+              data-tour="tryon-mode"
+              aria-label="Pilih halaman ruang coba"
+              className="grid flex-1 grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1 shadow-sm sm:inline-flex sm:flex-none"
+            >
+              <Link
+                href={photoHref}
+                onClick={() => cameraRef.current?.stopCamera()}
+                aria-current={mode === "photo" ? "page" : undefined}
+                className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors sm:text-sm ${
+                  mode === "photo"
+                    ? "bg-primary text-white shadow-[0_4px_12px_rgba(65,105,225,0.28)]"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                <ImagePlus className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span>Foto</span>
+              </Link>
+              <Link
+                href={cameraHref}
+                aria-current={mode === "camera" ? "page" : undefined}
+                className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors sm:text-sm ${
+                  mode === "camera"
+                    ? "bg-primary text-white shadow-[0_4px_12px_rgba(65,105,225,0.28)]"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                <Camera className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span>Kamera</span>
+              </Link>
+            </nav>
 
-        <section data-tour={mode === "camera" ? "tryon-stage" : undefined} className="tryon-camera" aria-label="Layar kamera ruang coba">
-          <div className="tryon-camera__header">
-            <div>
-              <p>Pratinjau langsung</p>
-              <h2>Cermin ruang coba</h2>
-            </div>
-            <span className={`tryon-camera__status is-${cameraStatus}`}>
-              {hdBusy
-                ? "Memproses Foto HD…"
-                : cameraStatus === "active"
-                  ? "Kamera aktif"
-                  : "Kamera nonaktif"}
+            <span
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink shadow-sm tabular-nums"
+              aria-label={`${cartItems.length} barang di keranjang`}
+              title={`${cartItems.length} barang di keranjang`}
+            >
+              <ShoppingBasket className="size-4 text-primary" strokeWidth={1.8} aria-hidden="true" />
+              <span>{cartItems.length}</span>
             </span>
           </div>
+        </div>
 
-          <div className="tryon-camera__screen">
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              className={facing === "environment" ? "is-rear" : ""}
-              aria-label="Pratinjau kamera Anda"
-            />
-            {cameraStatus === "active" && wornProducts.length > 0 ? (
-              <div className="tryon-camera__worn">
-                {wornProducts.map(({ slot, product }) => (
-                  <span key={slot} className="tryon-camera__worn-chip">
-                    <i style={{ backgroundColor: product.appearance.primaryColor }} />
-                    {product.name}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-
-            {hdBusy ? (
-              <p className="tryon-camera__tracker">Memproses Foto HD di OpenAI… bisa memakan 10–30 detik.</p>
-            ) : null}
-
-            {hdResult ? (
-              <div className="tryon-camera__result">
-                {/* Hasil OpenAI sudah berorientasi final — jangan di-mirror lagi. */}
-                <img src={hdResult} alt="Hasil try-on Foto HD" />
-                <div className="tryon-camera__result-actions">
-                  <button type="button" className="tryon-camera__button" onClick={downloadHdResult}>
-                    <ImageDown aria-hidden="true" /> Unduh PNG
-                  </button>
-                  <button
-                    type="button"
-                    className="tryon-camera__button is-secondary"
-                    onClick={() => setHdResult(null)}
-                  >
-                    <X aria-hidden="true" /> Kembali ke cermin
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {cameraStatus !== "active" ? (
-              <div className="tryon-camera__placeholder">
-                {cameraStatus === "error" ? <CameraOff aria-hidden="true" /> : <Camera aria-hidden="true" />}
-                <h3>{cameraStatus === "requesting" ? "Meminta izin kamera…" : "Nyalakan cermin Anda"}</h3>
-                <p>
-                  Posisikan diri di tengah bingkai, pilih pakaian di keranjang, lalu klik
-                  Foto HD untuk melihat hasil try-on realistis. Kamera diproses 100% di
-                  perangkat Anda — video tidak pernah direkam atau dikirim ke server.
-                </p>
-              </div>
-            ) : null}
-          </div>
-
-          {cameraError ? <p className="tryon-camera__error" role="alert">{cameraError}</p> : null}
-          {hdError ? <p className="tryon-camera__error" role="alert">{hdError}</p> : null}
-
-          <div className="tryon-camera__footer">
-            <p>
-              {hdConfigured === false
-                ? "Kamera hanya aktif setelah izin Anda. Video tidak direkam atau dikirim. Foto HD tersedia setelah OPENAI_API_KEY dipasang di server."
-                : "Pratinjau diproses 100% di perangkat Anda. Hanya saat klik Foto HD, satu frame kamera + foto produk dikirim ke OpenAI (berbiaya per gambar)."}
-            </p>
-            <div className="tryon-camera__actions">
-              {hdConfigured ? (
-                <button
-                  type="button"
-                  className="tryon-camera__button is-hd"
-                  onClick={() => void takeHdPhoto()}
-                  disabled={cameraStatus !== "active" || hdBusy || wornProducts.length === 0}
-                  title="Foto try-on realistis via OpenAI — satu frame dikirim ke server, berbiaya per gambar"
-                >
-                  <Sparkles aria-hidden="true" /> {hdBusy ? "Memproses…" : "Foto HD"}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="tryon-camera__button is-secondary"
-                onClick={takeSnapshot}
-                disabled={cameraStatus !== "active"}
-              >
-                <ImageDown aria-hidden="true" /> Simpan foto
-              </button>
-              <button
-                type="button"
-                className="tryon-camera__button is-secondary"
-                onClick={flipCamera}
-                disabled={cameraStatus !== "active"}
-              >
-                <SwitchCamera aria-hidden="true" /> Ganti kamera
-              </button>
-              {cameraStatus === "active" ? (
-                <button type="button" className="tryon-camera__button is-stop" onClick={stopCamera}>
-                  <CameraOff aria-hidden="true" /> Matikan kamera
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="tryon-camera__button"
-                  onClick={() => void startCamera(facing)}
-                  disabled={cameraStatus === "requesting"}
-                >
-                  <Camera aria-hidden="true" />
-                  {cameraStatus === "requesting" ? "Menunggu izin…" : cameraStatus === "error" ? "Coba lagi" : "Nyalakan kamera"}
-                </button>
-              )}
-            </div>
-          </div>
-        </section>
+        {mode === "photo" ? (
+          <PhotoFittingRoom
+            ref={photoRef}
+            products={storeProducts}
+            productError={productError}
+            configured={hdConfigured}
+            storeName={visit.name}
+            onAddToCart={addOutfitToCart}
+          />
+        ) : (
+          <CameraFittingRoom
+            ref={cameraRef}
+            storeName={visit.name}
+            storeSlug={storeSlug}
+            storeId={activeRouteStoreId}
+            visitHref={visit.href}
+            cartGroups={cartGroups}
+            cartItems={cartItems}
+            worn={worn}
+            hdConfigured={hdConfigured}
+            autoCameraOp={autoCameraOp}
+            onAutoCameraHandled={handleAutoCameraHandled}
+            onToggleWear={toggleWear}
+            onRemoveSlot={removeSlot}
+          />
+        )}
       </div>
 
       {virtyNotice ? (
-        <p className="tryon-virty-notice" role="status">{virtyNotice}</p>
+        <p
+          className="fixed bottom-24 left-1/2 z-40 max-w-[min(420px,calc(100vw-32px))] -translate-x-1/2 rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-medium text-ink shadow-lg"
+          role="status"
+        >
+          {virtyNotice}
+        </p>
       ) : null}
+
       <VirtyWidget getContext={virtyContext} />
 
       <SpotlightTour

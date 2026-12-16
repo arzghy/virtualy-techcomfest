@@ -15,6 +15,12 @@ export const FITTING_ROOM_VIEW = Object.freeze({
   target: new THREE.Vector3(-3.9, 1.5, -6.2),
 });
 
+/** Posisi keluar dari ruang coba: di depan bilik namun menghadap ke dalam toko agar langsung siap berjalan. */
+export const FITTING_ROOM_EXIT_VIEW = Object.freeze({
+  position: new THREE.Vector3(-3.9, 1.65, -3.5),
+  target: new THREE.Vector3(-1.8, 1.55, 1.8),
+});
+
 const LIGHT_X_POSITIONS = [-6, 0, 6] as const;
 const LIGHT_Z_POSITIONS = [-3.8, 2.8] as const;
 

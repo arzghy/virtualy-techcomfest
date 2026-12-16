@@ -7,14 +7,21 @@ interface ImageCropperProps {
   file: File;
   /** Rasio lebar / tinggi bingkai potong. Default 4:3 (sama dengan panel detail produk). */
   aspect?: number;
+  /** "cover" mengisi penuh bingkai; "contain" memuat gambar utuh terlebih dulu (cocok untuk logo). */
+  fitMode?: "cover" | "contain";
+  /** Pertahankan transparansi (ekspor PNG) alih-alih memberi latar putih JPEG. */
+  preserveTransparency?: boolean;
+  /** Sisi terpanjang hasil potongan dalam piksel. */
+  outputMaxSide?: number;
+  kicker?: string;
   title?: string;
   hint?: string;
   onCancel: () => void;
   onConfirm: (file: File) => void;
 }
 
-/** Sisi terpanjang hasil potongan; sejalan dengan kompresi foto produk. */
-const OUTPUT_MAX_SIDE = 1600;
+/** Sisi terpanjang bawaan hasil potongan; sejalan dengan kompresi foto produk. */
+const DEFAULT_OUTPUT_MAX_SIDE = 1600;
 
 interface Point {
   x: number;
@@ -23,6 +30,21 @@ interface Point {
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
+}
+
+function baseScaleFor(
+  image: HTMLImageElement,
+  viewWidth: number,
+  viewHeight: number,
+  rotation: number,
+  fitMode: "cover" | "contain",
+): number {
+  const swapped = Math.abs(rotation % 180) === 90;
+  const baseWidth = swapped ? image.naturalHeight : image.naturalWidth;
+  const baseHeight = swapped ? image.naturalWidth : image.naturalHeight;
+  return fitMode === "contain"
+    ? Math.min(viewWidth / baseWidth, viewHeight / baseHeight)
+    : Math.max(viewWidth / baseWidth, viewHeight / baseHeight);
 }
 
 /**
@@ -38,6 +60,8 @@ function paint(
   pan: Point,
   rotation: number,
   pixelScale: number,
+  fitMode: "cover" | "contain",
+  preserveTransparency: boolean,
 ) {
   const width = Math.max(1, Math.round(viewWidth * pixelScale));
   const height = Math.max(1, Math.round(viewHeight * pixelScale));
@@ -46,30 +70,39 @@ function paint(
 
   const context = canvas.getContext("2d");
   if (!context) return;
-  // Latar putih agar PNG transparan tidak menjadi hitam saat diekspor JPEG.
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, width, height);
+  if (preserveTransparency) {
+    context.clearRect(0, 0, width, height);
+  } else {
+    // Latar putih agar PNG transparan tidak menjadi hitam saat diekspor JPEG.
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, height);
+  }
 
-  const cover =
-    Math.max(
-      viewWidth / (Math.abs(rotation % 180) === 90 ? image.naturalHeight : image.naturalWidth),
-      viewHeight / (Math.abs(rotation % 180) === 90 ? image.naturalWidth : image.naturalHeight),
-    ) *
-    zoom *
-    pixelScale;
+  const scale = baseScaleFor(image, viewWidth, viewHeight, rotation, fitMode) * zoom * pixelScale;
   context.save();
   context.translate((viewWidth / 2 + pan.x) * pixelScale, (viewHeight / 2 + pan.y) * pixelScale);
   context.rotate((rotation * Math.PI) / 180);
-  context.scale(cover, cover);
+  context.scale(scale, scale);
   context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
   context.restore();
 }
 
 /**
  * Pemotong foto sebelum diunggah: geser untuk mengatur posisi, atur zoom, dan putar 90°.
- * Hasilnya selalu JPEG dengan bingkai tetap sehingga warna & motif 3D dibaca dari area yang dipilih.
+ * Rasio bingkai disesuaikan dengan wadah tampilan agar foto pas tanpa terpotong acak.
  */
-export function ImageCropper({ file, aspect = 4 / 3, title = "Sesuaikan foto", hint, onCancel, onConfirm }: ImageCropperProps) {
+export function ImageCropper({
+  file,
+  aspect = 4 / 3,
+  fitMode = "cover",
+  preserveTransparency = false,
+  outputMaxSide = DEFAULT_OUTPUT_MAX_SIDE,
+  kicker = "Sesuaikan bingkai foto",
+  title = "Sesuaikan foto",
+  hint,
+  onCancel,
+  onConfirm,
+}: ImageCropperProps) {
   const id = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -119,8 +152,8 @@ export function ImageCropper({ file, aspect = 4 / 3, title = "Sesuaikan foto", h
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ratio = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
-    paint(canvas, image, stage.width, stage.height, zoom, pan, rotation, ratio);
-  }, [image, stage, zoom, pan, rotation]);
+    paint(canvas, image, stage.width, stage.height, zoom, pan, rotation, ratio, fitMode, preserveTransparency);
+  }, [image, stage, zoom, pan, rotation, fitMode, preserveTransparency]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -144,14 +177,14 @@ export function ImageCropper({ file, aspect = 4 / 3, title = "Sesuaikan foto", h
       const swapped = Math.abs(rotationValue % 180) === 90;
       const baseWidth = swapped ? image.naturalHeight : image.naturalWidth;
       const baseHeight = swapped ? image.naturalWidth : image.naturalHeight;
-      const cover = Math.max(stage.width / baseWidth, stage.height / baseHeight) * zoomValue;
-      const boxWidth = baseWidth * cover;
-      const boxHeight = baseHeight * cover;
-      const maxX = Math.max(0, (boxWidth - stage.width) / 2);
-      const maxY = Math.max(0, (boxHeight - stage.height) / 2);
+      const scale = baseScaleFor(image, stage.width, stage.height, rotationValue, fitMode) * zoomValue;
+      const boxWidth = baseWidth * scale;
+      const boxHeight = baseHeight * scale;
+      const maxX = Math.abs(boxWidth - stage.width) / 2;
+      const maxY = Math.abs(boxHeight - stage.height) / 2;
       return { x: clamp(next.x, -maxX, maxX), y: clamp(next.y, -maxY, maxY) };
     },
-    [image, stage],
+    [image, stage, fitMode],
   );
 
   // Saat bingkai berubah ukuran (rotasi layar / jendela), jaga agar gambar tetap menutupi bingkai.
@@ -199,9 +232,11 @@ export function ImageCropper({ file, aspect = 4 / 3, title = "Sesuaikan foto", h
     setSaving(true);
     setError(null);
     try {
-      const pixelScale = Math.min(4, Math.max(1, OUTPUT_MAX_SIDE / Math.max(stage.width, stage.height)));
+      const pixelScale = Math.min(4, Math.max(1, outputMaxSide / Math.max(stage.width, stage.height)));
       const canvas = document.createElement("canvas");
-      paint(canvas, image, stage.width, stage.height, zoom, pan, rotation, pixelScale);
+      paint(canvas, image, stage.width, stage.height, zoom, pan, rotation, pixelScale, fitMode, preserveTransparency);
+      const mime = preserveTransparency ? "image/png" : "image/jpeg";
+      const extension = preserveTransparency ? "png" : "jpg";
       canvas.toBlob(
         (blob) => {
           if (!blob) {
@@ -210,10 +245,10 @@ export function ImageCropper({ file, aspect = 4 / 3, title = "Sesuaikan foto", h
             return;
           }
           const base = file.name.replace(/\.[^.]+$/, "") || "foto";
-          onConfirm(new File([blob], `${base}-potong.jpg`, { type: "image/jpeg", lastModified: Date.now() }));
+          onConfirm(new File([blob], `${base}-potong.${extension}`, { type: mime, lastModified: Date.now() }));
         },
-        "image/jpeg",
-        0.9,
+        mime,
+        preserveTransparency ? undefined : 0.9,
       );
     } catch (reason) {
       setSaving(false);
@@ -240,7 +275,7 @@ export function ImageCropper({ file, aspect = 4 / 3, title = "Sesuaikan foto", h
       >
         <header className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold text-primary">Potong foto produk</p>
+            <p className="text-[11px] font-semibold text-primary">{kicker}</p>
             <h2 id={`${id}-title`} className="font-display text-lg font-semibold leading-tight">
               {title}
             </h2>
@@ -263,15 +298,26 @@ export function ImageCropper({ file, aspect = 4 / 3, title = "Sesuaikan foto", h
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           className="relative w-full touch-none select-none overflow-hidden rounded-xl border border-line bg-canvas-soft cursor-grab active:cursor-grabbing"
-          style={{ aspectRatio: String(aspect) }}
+          style={{
+            aspectRatio: String(aspect),
+            ...(preserveTransparency
+              ? {
+                  backgroundColor: "#f8fafc",
+                  backgroundImage:
+                    "linear-gradient(45deg, rgba(29,53,87,0.08) 25%, transparent 25%), linear-gradient(-45deg, rgba(29,53,87,0.08) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(29,53,87,0.08) 75%), linear-gradient(-45deg, transparent 75%, rgba(29,53,87,0.08) 75%)",
+                  backgroundSize: "16px 16px",
+                  backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
+                }
+              : {}),
+          }}
         >
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Pratinjau potongan foto" />
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-            <span className="absolute inset-y-0 left-1/3 w-px bg-white/40" />
-            <span className="absolute inset-y-0 left-2/3 w-px bg-white/40" />
-            <span className="absolute inset-x-0 top-1/3 h-px bg-white/40" />
-            <span className="absolute inset-x-0 top-2/3 h-px bg-white/40" />
-            <span className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/60" />
+            <span className={`absolute inset-y-0 left-1/3 w-px ${preserveTransparency ? "bg-navy/15" : "bg-white/40"}`} />
+            <span className={`absolute inset-y-0 left-2/3 w-px ${preserveTransparency ? "bg-navy/15" : "bg-white/40"}`} />
+            <span className={`absolute inset-x-0 top-1/3 h-px ${preserveTransparency ? "bg-navy/15" : "bg-white/40"}`} />
+            <span className={`absolute inset-x-0 top-2/3 h-px ${preserveTransparency ? "bg-navy/15" : "bg-white/40"}`} />
+            <span className={`absolute inset-0 rounded-xl ring-1 ring-inset ${preserveTransparency ? "ring-navy/20" : "ring-white/60"}`} />
           </div>
           {!image && !error ? (
             <div className="absolute inset-0 flex items-center justify-center text-muted">
@@ -306,7 +352,7 @@ export function ImageCropper({ file, aspect = 4 / 3, title = "Sesuaikan foto", h
             <input
               type="range"
               min="1"
-              max="3"
+              max={fitMode === "contain" ? "4" : "3"}
               step="0.01"
               value={zoom}
               onChange={(event) => changeZoom(Number(event.target.value))}

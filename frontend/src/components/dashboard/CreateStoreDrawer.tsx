@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import { ImagePlus, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ImageCropper } from "@/components/ui/ImageCropper";
 import { reverseGeocode, searchPlaces, type GeocodeResult } from "@/dashboard/geocode";
 import { formatCoordinates, isValidLngLat, roundCoord, toGeoPoint, type LngLat } from "@/dashboard/spatial";
 import { FACADE_COLORS, createStore, prepareStoreImage, updateStore, type StoreRecord } from "@/dashboard/stores";
@@ -24,6 +25,9 @@ interface CreateStoreDrawerProps {
 const fieldClass =
   "w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink placeholder:text-muted transition-colors focus:border-cornflower focus:outline-none";
 
+const STORE_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const STORE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
 export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store = null, onClose, onCreated }: CreateStoreDrawerProps) {
   const editing = store !== null;
   const formId = useId();
@@ -35,6 +39,8 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
 
   const [name, setName] = useState("");
   const [image, setImage] = useState<string | null>(null);
+  const [sourceImageFile, setSourceImageFile] = useState<File | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [position, setPosition] = useState<LngLat | null>(null);
   const [address, setAddress] = useState("");
@@ -52,6 +58,8 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
     if (!open) return;
     setName(store?.name ?? "");
     setImage(store?.image_url ?? null);
+    setSourceImageFile(null);
+    setCropFile(null);
     setPosition(store ? { lng: store.longitude, lat: store.latitude } : null);
     setAddress(store?.address ?? "");
     setFacadeColor(store?.facade_color ?? FACADE_COLORS[0]);
@@ -60,16 +68,21 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
     setError(null);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const timer = window.setTimeout(() => nameRef.current?.focus(), 50);
+    return () => {
+      window.clearTimeout(timer);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, store]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !cropFile && !saving) onClose();
     };
     document.addEventListener("keydown", onKey);
-    window.setTimeout(() => nameRef.current?.focus(), 50);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose, store]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, cropFile, saving, onClose]);
 
   const placePin = (next: LngLat, options: { fly?: boolean; lookup?: boolean } = {}) => {
     const rounded = { lng: roundCoord(next.lng), lat: roundCoord(next.lat) };
@@ -196,12 +209,26 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
     );
   };
 
-  const onImage = async (file: File | undefined) => {
+  const pickStoreImage = (file: File | undefined) => {
     if (!file) return;
+    if (!STORE_IMAGE_TYPES.has(file.type)) {
+      setError("Pilih berkas gambar JPG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > STORE_IMAGE_MAX_BYTES) {
+      setError("Ukuran foto maksimal 10 MB.");
+      return;
+    }
+    setError(null);
+    setSourceImageFile(file);
+    setCropFile(file);
+  };
+
+  const applyCroppedStoreImage = async (cropped: File) => {
     setImageBusy(true);
     setError(null);
     try {
-      setImage(await prepareStoreImage(file));
+      setImage(await prepareStoreImage(cropped));
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -287,18 +314,37 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="sr-only"
-              onChange={(event) => void onImage(event.target.files?.[0])}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                pickStoreImage(file);
+              }}
             />
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-muted">Opsional. Tanpa foto, peta memakai ilustrasi fasad toko</p>
+              <p className="text-xs text-muted">Opsional (16:9). Foto bisa dipotong agar pas di kartu peta</p>
               {image ? (
-                <button
-                  type="button"
-                  onClick={() => setImage(null)}
-                  className="shrink-0 text-xs font-medium text-danger underline-offset-4 hover:underline"
-                >
-                  Hapus foto
-                </button>
+                <div className="flex shrink-0 items-center gap-3">
+                  {sourceImageFile ? (
+                    <button
+                      type="button"
+                      onClick={() => setCropFile(sourceImageFile)}
+                      disabled={imageBusy || saving}
+                      className="text-xs font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50"
+                    >
+                      Potong ulang
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImage(null);
+                      setSourceImageFile(null);
+                    }}
+                    className="text-xs font-medium text-danger underline-offset-4 hover:underline"
+                  >
+                    Hapus foto
+                  </button>
+                </div>
               ) : null}
             </div>
           </section>
@@ -431,6 +477,22 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
           </div>
         </footer>
       </form>
+
+      {cropFile ? (
+        <ImageCropper
+          file={cropFile}
+          aspect={16 / 9}
+          outputMaxSide={960}
+          kicker="Potong foto toko"
+          title="Potong foto tampak depan toko"
+          hint="Geser dan zoom foto agar pas di bingkai 16:9 tampilan kartu peta dan popup toko."
+          onCancel={() => setCropFile(null)}
+          onConfirm={(cropped) => {
+            setCropFile(null);
+            void applyCroppedStoreImage(cropped);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

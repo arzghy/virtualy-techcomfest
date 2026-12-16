@@ -418,7 +418,7 @@ func TestOwnerCreatesProductWithAttachedPhoto(t *testing.T) {
 func TestCreateProductRequiresPhoto(t *testing.T) {
 	data := newFakeStore()
 	model := &scriptedModel{steps: []func([]Message) Message{
-		call("create_product", `{"name":"Kaos","category_template":"kaos_pendek","price":100000,"stock":3}`),
+		call("create_product", `{"name":"Kaos","category_template":"kaos_pendek","price":100000,"sizes":["M"],"stock":3}`),
 		say("Kirim foto produknya dulu ya."),
 	}}
 	agent := &Agent{Model: model, Data: data, Products: data}
@@ -430,6 +430,28 @@ func TestCreateProductRequiresPhoto(t *testing.T) {
 	}
 	if len(data.products[myStore]) != 2 {
 		t.Fatal("product created without a photo")
+	}
+}
+
+func TestCreateProductRequiresSizes(t *testing.T) {
+	data := newFakeStore()
+	model := &scriptedModel{steps: []func([]Message) Message{
+		call("create_product", `{"name":"Kaos","category_template":"kaos_pendek","price":100000,"stock":3}`),
+		say("Sebutkan ukurannya dulu ya."),
+	}}
+	agent := &Agent{Model: model, Data: data, Products: data}
+	photo := "https://example.supabase.co/storage/v1/object/public/product-photos/kaos.jpg"
+	if _, err := agent.Run(context.Background(), ownerID, ChatRequest{
+		Message:    "tambah kaos tanpa ukuran",
+		Attachment: &Attachment{PrimaryColor: "#123456", SecondaryColor: "#0A1B2C", TextureMode: "plain", ImageURL: photo},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := resultField(t, model.results[0], "error"); got != "MISSING_FIELDS" {
+		t.Fatalf("create without sizes = %v, want MISSING_FIELDS", got)
+	}
+	if len(data.products[myStore]) != 2 {
+		t.Fatal("product created without sizes")
 	}
 }
 
@@ -1799,8 +1821,8 @@ func TestWriteRateLimitBlocksExtraWrites(t *testing.T) {
 	model := &scriptedModel{steps: []func([]Message) Message{
 		func([]Message) Message {
 			return Message{Role: "assistant", ToolCalls: []ToolCall{
-				{ID: "c1", Name: "create_product", Args: json.RawMessage(`{"name":"Kaos Satu","category_template":"kaos_pendek","price":100000,"stock":3}`)},
-				{ID: "c2", Name: "create_product", Args: json.RawMessage(`{"name":"Kaos Dua","category_template":"kaos_pendek","price":100000,"stock":3}`)},
+				{ID: "c1", Name: "create_product", Args: json.RawMessage(`{"name":"Kaos Satu","category_template":"kaos_pendek","price":100000,"sizes":["M"],"stock":3}`)},
+				{ID: "c2", Name: "create_product", Args: json.RawMessage(`{"name":"Kaos Dua","category_template":"kaos_pendek","price":100000,"sizes":["M"],"stock":3}`)},
 			}}
 		},
 		say("Selesai."),

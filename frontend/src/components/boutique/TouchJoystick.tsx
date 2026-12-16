@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 const RADIUS = 44;
 const DEAD_ZONE = 0.12;
@@ -47,6 +47,24 @@ export function TouchJoystick({ onMove, hidden = false }: TouchJoystickProps) {
     setKnob({ x: 0, y: 0 });
     onMove(0, 0);
   }, [onMove]);
+
+  useEffect(() => {
+    if (hidden) release();
+  }, [hidden, release]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) release();
+    };
+    window.addEventListener("blur", release);
+    window.addEventListener("contextmenu", release);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("blur", release);
+      window.removeEventListener("contextmenu", release);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [release]);
 
   return (
     <div
