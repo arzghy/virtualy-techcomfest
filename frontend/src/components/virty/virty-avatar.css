@@ -56,6 +56,7 @@ button[aria-label="Tutup Virty"] > svg:first-child {
   border-radius: 50%;
   background: #ffd66b;
   box-shadow: 0 0 0 5px rgba(255, 214, 107, 0.2);
+  transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease, filter 240ms ease, transform 240ms ease;
 }
 
 .virty-flight__path {
@@ -216,6 +217,36 @@ button[aria-label="Tutup Virty"] > svg:first-child {
   border-top-color: #f4f8fb;
 }
 
+:root[data-theme="dark"] .virty-flight__sun {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: inset 9px -3px 0 0 #f4f8fb;
+  filter: drop-shadow(0 0 8px rgba(207, 239, 242, 0.55));
+  transform: rotate(-16deg);
+}
+
+:root[data-theme="dark"] .virty-flight__sun::before,
+:root[data-theme="dark"] .virty-flight__sun::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(207, 239, 242, 0.85);
+}
+
+:root[data-theme="dark"] .virty-flight__sun::before {
+  top: -4px;
+  left: -12px;
+  width: 3px;
+  height: 3px;
+}
+
+:root[data-theme="dark"] .virty-flight__sun::after {
+  bottom: 2px;
+  left: -20px;
+  width: 2px;
+  height: 2px;
+}
+
 /* Sidebar dashboard di desktop lebih lega, jadi langitnya ikut ditinggikan.
    Kartu profil tidak terpengaruh karena latarnya memakai inset penuh. */
 @media (min-width: 1024px) {
@@ -233,6 +264,10 @@ button[aria-label="Tutup Virty"] > svg:first-child {
     right: 24px;
     width: 30px;
     height: 30px;
+  }
+
+  :root[data-theme="dark"] .virty-flight__sun {
+    box-shadow: inset 10px -3.5px 0 0 #f4f8fb;
   }
 
   .virty-flight__cloud--left {
@@ -301,6 +336,10 @@ button[aria-label="Tutup Virty"] > svg:first-child {
   .virty-flight__pose--happy {
     transform: none;
   }
+
+  .virty-flight__sun {
+    transition: none;
+  }
 }
 
 html[data-motion="reduced"] .virty-flight--profile-background .virty-flight__cloud {
@@ -311,4 +350,8 @@ html[data-motion="reduced"] .virty-flight__mascot,
 html[data-motion="reduced"] .virty-flight__pose--happy {
   animation: none;
   transform: none;
+}
+
+html[data-motion="reduced"] .virty-flight__sun {
+  transition: none;
 }

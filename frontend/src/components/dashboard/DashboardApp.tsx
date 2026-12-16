@@ -818,7 +818,11 @@ export function DashboardApp({
               {locating ? "Mencari" : "Terdekat"}
             </button>
 
-            <div className="flex rounded-lg border border-line p-0.5" role="group" aria-label="Rating minimal">
+            <div
+              className="inline-flex items-center gap-0.5 rounded-[10px] border border-line bg-canvas-soft/80 p-1 dark:border-white/10 dark:bg-black/25"
+              role="group"
+              aria-label="Rating minimal"
+            >
               {RATING_FILTERS.map((item) => (
                 <button
                   key={item.value}
@@ -826,8 +830,10 @@ export function DashboardApp({
                   onClick={() => setMinRating(item.value)}
                   aria-pressed={minRating === item.value}
                   className={cn(
-                    "rounded-md px-2 py-1 text-xs tabular-nums transition-colors",
-                    minRating === item.value ? "bg-canvas-soft font-medium text-ink ring-1 ring-line" : "text-muted hover:text-ink",
+                    "rounded-[6px] px-2.5 py-1 text-xs tabular-nums transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97]",
+                    minRating === item.value
+                      ? "bg-canvas font-semibold text-ink shadow-[0_1px_2px_rgba(13,24,41,0.12)] dark:bg-white/15 dark:text-white dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_3px_rgba(0,0,0,0.28)]"
+                      : "font-medium text-muted hover:text-ink/80 dark:hover:text-white/80",
                   )}
                 >
                   {item.label}
