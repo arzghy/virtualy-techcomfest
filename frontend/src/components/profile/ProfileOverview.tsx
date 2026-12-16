@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { SalesAnalytics } from "@/components/dashboard/SalesAnalytics";
 import { MyOrders } from "@/components/payment/MyOrders";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
+import { PROFILE_TOUR_KEY, buildProfileTourSteps } from "@/components/tour/account-tour-steps";
 import { VirtyFlight } from "@/components/virty/VirtyAvatar";
 import { formatRating, isStoreApiEnabled, loadStores, storeSlug, type StoreRecord } from "@/dashboard/stores";
 import { createClient } from "@/lib/supabase/client";
@@ -146,10 +149,18 @@ export function ProfileOverview({ user }: { user: ProfileUser }) {
   const isOwner = (ownedStores?.length ?? 0) > 0;
   const role = ownedStores === null ? null : isOwner ? "Pemilik toko" : "Pembeli";
   const joined = joinedLabel(user.createdAt);
+  const tourSteps = useMemo(() => buildProfileTourSteps(isOwner), [isOwner]);
+  const tour = useSpotlightTour({
+    storageKey: PROFILE_TOUR_KEY,
+    steps: tourSteps,
+    blocked: ownedStores === null && apiEnabled,
+    syncDeps: [isOwner],
+  });
 
   return (
     <div className="space-y-8 sm:space-y-10">
       <section
+        data-tour="profile-hero"
         className="relative overflow-hidden rounded-2xl bg-primary text-white shadow-[0_16px_40px_rgba(65,105,225,0.18)]"
         aria-labelledby="profile-name"
       >
@@ -227,7 +238,7 @@ export function ProfileOverview({ user }: { user: ProfileUser }) {
       </section>
 
       <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-8">
-        <section className="min-w-0" aria-labelledby="profile-orders">
+        <section data-tour="profile-orders" className="min-w-0" aria-labelledby="profile-orders">
           <div className="flex min-h-10 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-canvas text-primary" aria-hidden="true">
@@ -253,7 +264,7 @@ export function ProfileOverview({ user }: { user: ProfileUser }) {
           </div>
         </section>
 
-        <section className="min-w-0" aria-labelledby="profile-store" aria-busy={ownedStores === null && apiEnabled}>
+        <section data-tour="profile-store" className="min-w-0" aria-labelledby="profile-store" aria-busy={ownedStores === null && apiEnabled}>
           <div className="flex min-h-10 items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-canvas text-primary" aria-hidden="true">
               <Store className="size-5" strokeWidth={1.6} />
@@ -310,10 +321,25 @@ export function ProfileOverview({ user }: { user: ProfileUser }) {
       </div>
 
       {isOwner && ownedStores ? (
-        <div className="border-t border-line pt-8 sm:pt-10">
+        <div data-tour="profile-analytics" className="border-t border-line pt-8 sm:pt-10">
           <SalesAnalytics stores={ownedStores} />
         </div>
       ) : null}
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={tourSteps.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next(false)}
+        onPrev={() => tour.prev(false)}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </div>
   );
 }

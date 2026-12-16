@@ -45,9 +45,9 @@ import { RegionCombobox } from "./RegionCombobox";
 import { ReviewDialog, Stars } from "./ReviewDialog";
 import { StoreFacade } from "./StoreFacade";
 import { StoreMap, type StoreMapHandle } from "./StoreMap";
-import { DashboardTour } from "./DashboardTour";
-import { buildDashboardTourSteps } from "./tour-steps";
-import { useDashboardTour } from "./useDashboardTour";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
+import { buildDashboardTourSteps, TOUR_STORAGE_KEY } from "./tour-steps";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
 import { VirtyFlight } from "@/components/virty/VirtyAvatar";
 import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
@@ -170,11 +170,14 @@ export function DashboardApp({
 
   const ownStores = useMemo(() => stores.filter((store) => store.owner_id === user.id), [stores, user.id]);
   const tourSteps = useMemo(() => buildDashboardTourSteps(ownStores.length > 0), [ownStores.length]);
-  const tour = useDashboardTour({
+  const tour = useSpotlightTour({
+    storageKey: TOUR_STORAGE_KEY,
     steps: tourSteps,
-    sidebarOpen,
-    setSidebarOpen,
     blocked: creating || editingStore !== null || reviewStore !== null || teleporting !== null || openReview,
+    onStepEnter: (step) => {
+      if (step.requiresSidebar && !sidebarOpen) setSidebarOpen(true);
+    },
+    syncDeps: [sidebarOpen],
   });
 
   const storeCountsByRegion = useMemo(() => {
@@ -1209,7 +1212,7 @@ export function DashboardApp({
         anchorClassName="bottom-4 right-3 lg:bottom-5 lg:right-4"
       />
 
-      <DashboardTour
+      <SpotlightTour
         open={tour.open}
         step={tour.currentStep}
         stepIndex={tour.stepIndex}

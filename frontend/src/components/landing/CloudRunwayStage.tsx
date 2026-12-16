@@ -95,7 +95,11 @@ export default function CloudRunwayStage({
         }}
       >
         {inlineSimMounted && (
-          <EmbeddedSimulation onExit={onInlineSimExit} onReady={onInlineSimReady} />
+          <EmbeddedSimulation
+            onExit={onInlineSimExit}
+            onReady={onInlineSimReady}
+            tourReady={storeInteractive}
+          />
         )}
         {!inlineSimReady && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center bg-[#0e1218] text-sm text-white/75">

@@ -16,6 +16,9 @@ import {
   verifyVoucher,
   type Order,
 } from "@/payment/orders";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
+import { VOUCHER_TOUR_KEY, VOUCHER_TOUR_STEPS } from "@/components/tour/account-tour-steps";
 import { Notice, StatusText, actionClass, primaryActionClass } from "./PaymentShell";
 
 interface DetectedBarcode {
@@ -52,6 +55,11 @@ export function VoucherDesk() {
   const [scanSupported, setScanSupported] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const tour = useSpotlightTour({
+    storageKey: VOUCHER_TOUR_KEY,
+    steps: VOUCHER_TOUR_STEPS,
+    blocked: !enabled || stores === null || stores.length === 0,
+  });
 
   useEffect(() => {
     setScanSupported(Boolean(barcodeDetector()) && Boolean(navigator.mediaDevices?.getUserMedia));
@@ -202,7 +210,7 @@ export function VoucherDesk() {
         </label>
       ) : null}
 
-      <dl className="grid grid-cols-3 gap-3">
+      <dl data-tour="voucher-stats" className="grid grid-cols-3 gap-3">
         {[
           ["Siap diambil", String(ready)],
           ["Sudah ditukar", String(redeemed)],
@@ -215,7 +223,7 @@ export function VoucherDesk() {
         ))}
       </dl>
 
-      <section className="rounded-xl border border-line bg-surface p-6">
+      <section data-tour="voucher-verify" className="rounded-xl border border-line bg-surface p-6">
         <h2 className="font-medium">Cek voucher pembeli</h2>
         <p className="mt-1 text-sm text-muted">Ketik kode dari layar pembeli atau pindai QR-nya</p>
         <form onSubmit={submit} className="mt-3 flex flex-wrap gap-2">
@@ -328,7 +336,7 @@ export function VoucherDesk() {
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-line bg-surface">
+      <section data-tour="voucher-history" className="rounded-xl border border-line bg-surface">
         <h2 className="px-6 pt-5 text-sm font-medium text-muted">Riwayat pesanan toko</h2>
         {orders.length === 0 ? (
           <p className="px-6 pb-5 pt-2 text-sm text-muted">Belum ada pesanan masuk.</p>
@@ -359,6 +367,21 @@ export function VoucherDesk() {
           </ul>
         )}
       </section>
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={VOUCHER_TOUR_STEPS.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next(false)}
+        onPrev={() => tour.prev(false)}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </div>
   );
 }

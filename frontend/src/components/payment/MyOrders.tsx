@@ -1,17 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronRight, Package, ShoppingBag } from "lucide-react";
 import { formatRupiah } from "@/store3d/catalog";
 import { ORDER_STATUS_LABEL, VOUCHER_STATUS_LABEL, formatDateTime, isPaymentEnabled, listMyOrders, type Order } from "@/payment/orders";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
+import { ORDERS_TOUR_KEY, buildOrdersTourSteps } from "@/components/tour/account-tour-steps";
 import { Notice, StatusText } from "./PaymentShell";
 
 /** Daftar "Pesanan & Voucher Saya". `limit` menampilkan pesanan terbaru saja. */
-export function MyOrders({ limit }: { limit?: number } = {}) {
+export function MyOrders({ limit, enableTour = false }: { limit?: number; enableTour?: boolean } = {}) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const enabled = isPaymentEnabled();
+  const hasOrders = (orders?.length ?? 0) > 0;
+  const tourSteps = useMemo(() => buildOrdersTourSteps(hasOrders), [hasOrders]);
+  const tour = useSpotlightTour({
+    storageKey: ORDERS_TOUR_KEY,
+    steps: tourSteps,
+    autoStart: enableTour,
+    activeAllowed: enableTour,
+    blocked: !enableTour || !enabled || orders === null || Boolean(error),
+    syncDeps: [hasOrders],
+  });
 
   useEffect(() => {
     if (!enabled) return;
@@ -49,22 +62,40 @@ export function MyOrders({ limit }: { limit?: number } = {}) {
   }
   if (orders.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-cornflower/60 bg-canvas p-5 sm:p-6">
-        <span className="grid size-11 place-items-center rounded-xl bg-panel text-primary" aria-hidden="true">
-          <ShoppingBag className="size-5" strokeWidth={1.6} />
-        </span>
-        <h2 className="mt-4 font-semibold">Belum ada pesanan</h2>
-        <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
-          Temukan produk dari toko di peta, masukkan ke keranjang, lalu selesaikan pembayaran di kasir.
-        </p>
-        <Link
-          href="/dashboard"
-          className="mt-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover sm:w-auto"
-        >
-          Jelajahi toko di peta
-          <ArrowRight className="size-4" strokeWidth={1.7} aria-hidden="true" />
-        </Link>
-      </div>
+      <>
+        <div className="rounded-2xl border border-dashed border-cornflower/60 bg-canvas p-5 sm:p-6">
+          <span className="grid size-11 place-items-center rounded-xl bg-panel text-primary" aria-hidden="true">
+            <ShoppingBag className="size-5" strokeWidth={1.6} />
+          </span>
+          <h2 className="mt-4 font-semibold">Belum ada pesanan</h2>
+          <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
+            Temukan produk dari toko di peta, masukkan ke keranjang, lalu selesaikan pembayaran di kasir.
+          </p>
+          <Link
+            href="/dashboard"
+            className="mt-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover sm:w-auto"
+          >
+            Jelajahi toko di peta
+            <ArrowRight className="size-4" strokeWidth={1.7} aria-hidden="true" />
+          </Link>
+        </div>
+        {enableTour ? (
+          <SpotlightTour
+            open={tour.open}
+            step={tour.currentStep}
+            stepIndex={tour.stepIndex}
+            totalSteps={tourSteps.length}
+            direction={tour.direction}
+            instant={tour.instant}
+            targetBox={tour.targetBox}
+            viewport={tour.viewport}
+            onNext={() => tour.next(false)}
+            onPrev={() => tour.prev(false)}
+            onGoTo={tour.goTo}
+            onSkip={tour.skip}
+          />
+        ) : null}
+      </>
     );
   }
 
@@ -75,7 +106,7 @@ export function MyOrders({ limit }: { limit?: number } = {}) {
   return (
     <div>
       {!compact ? (
-        <dl className="mb-8 grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(29,53,87,0.05)] sm:grid-cols-3">
+        <dl data-tour="orders-summary" className="mb-8 grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(29,53,87,0.05)] sm:grid-cols-3">
           <div className="p-4 sm:p-5">
             <dt className="text-xs text-muted sm:text-sm">Total pesanan</dt>
             <dd className="mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl">{orders.length.toLocaleString("id-ID")}</dd>
@@ -101,7 +132,7 @@ export function MyOrders({ limit }: { limit?: number } = {}) {
         </div>
       ) : null}
 
-      <ul className="grid gap-3 sm:gap-4">
+      <ul data-tour={!compact ? "orders-list" : undefined} className="grid gap-3 sm:gap-4">
         {visibleOrders.map((order) => {
           const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
           const label = order.voucher ? VOUCHER_STATUS_LABEL[order.voucher.status] : ORDER_STATUS_LABEL[order.status];
@@ -153,6 +184,23 @@ export function MyOrders({ limit }: { limit?: number } = {}) {
           );
         })}
       </ul>
+
+      {enableTour ? (
+        <SpotlightTour
+          open={tour.open}
+          step={tour.currentStep}
+          stepIndex={tour.stepIndex}
+          totalSteps={tourSteps.length}
+          direction={tour.direction}
+          instant={tour.instant}
+          targetBox={tour.targetBox}
+          viewport={tour.viewport}
+          onNext={() => tour.next(false)}
+          onPrev={() => tour.prev(false)}
+          onGoTo={tour.goTo}
+          onSkip={tour.skip}
+        />
+      ) : null}
     </div>
   );
 }

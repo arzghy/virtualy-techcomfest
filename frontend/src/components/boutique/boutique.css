@@ -1933,3 +1933,9 @@
   color: var(--color-primary);
   stroke-width: 2;
 }
+
+.boutique-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

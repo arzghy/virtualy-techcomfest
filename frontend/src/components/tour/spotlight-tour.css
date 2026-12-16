@@ -1,14 +1,14 @@
-/* Lapisan sorotan spotlight, cincin fokus, dan animasi popover panduan dashboard Virtualy. */
-.dashboard-tour-root {
+/* Lapisan sorotan spotlight, cincin fokus, dan animasi popover panduan interaktif Virtualy. */
+.spotlight-tour-root {
   --tour-ease: cubic-bezier(0.23, 1, 0.32, 1);
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 90;
   pointer-events: auto;
   font-family: var(--font-poppins), system-ui, sans-serif;
 }
 
-.dashboard-tour-scrim {
+.spotlight-tour-scrim {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -18,19 +18,19 @@
   transition: opacity 200ms var(--tour-ease);
 }
 
-.dashboard-tour-root[data-entered="true"] .dashboard-tour-scrim {
+.spotlight-tour-root[data-entered="true"] .spotlight-tour-scrim {
   opacity: 1;
 }
 
-.dashboard-tour-scrim__fill {
+.spotlight-tour-scrim__fill {
   fill: rgba(13, 24, 41, 0.56);
 }
 
-:root[data-theme="dark"] .dashboard-tour-scrim__fill {
+:root[data-theme="dark"] .spotlight-tour-scrim__fill {
   fill: rgba(4, 9, 18, 0.72);
 }
 
-.dashboard-tour-scrim__hole {
+.spotlight-tour-scrim__hole {
   transition:
     x 220ms var(--tour-ease),
     y 220ms var(--tour-ease),
@@ -40,7 +40,7 @@
     ry 220ms var(--tour-ease);
 }
 
-.dashboard-tour-ring {
+.spotlight-tour-ring {
   position: fixed;
   top: 0;
   left: 0;
@@ -59,18 +59,18 @@
   will-change: transform, width, height;
 }
 
-.dashboard-tour-root[data-entered="true"] .dashboard-tour-ring {
+.spotlight-tour-root[data-entered="true"] .spotlight-tour-ring {
   opacity: 1;
 }
 
-:root[data-theme="dark"] .dashboard-tour-ring {
+:root[data-theme="dark"] .spotlight-tour-ring {
   border-color: #8fcdf3;
   box-shadow:
     0 0 0 4px rgba(65, 105, 225, 0.35),
     0 14px 36px rgba(0, 0, 0, 0.45);
 }
 
-.dashboard-tour-card {
+.spotlight-tour-card {
   position: fixed;
   pointer-events: auto;
   opacity: 0;
@@ -83,12 +83,12 @@
   will-change: transform, opacity, top, left;
 }
 
-.dashboard-tour-root[data-entered="true"] .dashboard-tour-card {
+.spotlight-tour-root[data-entered="true"] .spotlight-tour-card {
   opacity: 1;
   transform: scale(1) translate3d(0, 0, 0);
 }
 
-@keyframes tour-content-swap {
+@keyframes spotlight-content-swap {
   from {
     opacity: 0.25;
     filter: blur(1.5px);
@@ -101,11 +101,11 @@
   }
 }
 
-.dashboard-tour-content[data-instant="false"] {
-  animation: tour-content-swap 180ms var(--tour-ease) both;
+.spotlight-tour-content[data-instant="false"] {
+  animation: spotlight-content-swap 180ms var(--tour-ease) both;
 }
 
-.dashboard-tour-btn {
+.spotlight-tour-btn {
   transition:
     transform 140ms var(--tour-ease),
     background-color 150ms ease,
@@ -113,40 +113,40 @@
     color 150ms ease;
 }
 
-.dashboard-tour-btn:active {
+.spotlight-tour-btn:active {
   transform: scale(0.97);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .dashboard-tour-btn--ghost:hover {
+  .spotlight-tour-btn--ghost:hover {
     background-color: var(--color-canvas-soft);
     color: var(--color-ink);
   }
 
-  .dashboard-tour-btn--secondary:hover {
+  .spotlight-tour-btn--secondary:hover {
     border-color: var(--color-cornflower);
     background-color: var(--color-canvas-soft);
   }
 
-  .dashboard-tour-btn--primary:hover {
+  .spotlight-tour-btn--primary:hover {
     background-color: var(--color-primary-hover);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-tour-scrim,
-  .dashboard-tour-ring,
-  .dashboard-tour-card,
-  .dashboard-tour-btn {
+  .spotlight-tour-scrim,
+  .spotlight-tour-ring,
+  .spotlight-tour-card,
+  .spotlight-tour-btn {
     transition-property: opacity;
     transition-duration: 150ms;
   }
 
-  .dashboard-tour-card {
+  .spotlight-tour-card {
     transform: none;
   }
 
-  .dashboard-tour-content[data-instant="false"] {
+  .spotlight-tour-content[data-instant="false"] {
     animation: none;
   }
 }
