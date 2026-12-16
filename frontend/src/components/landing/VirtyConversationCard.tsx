@@ -78,7 +78,7 @@ export default function VirtyConversationCard({ dark }: { dark: boolean }) {
           </p>
 
           <div
-            className={`flex flex-wrap gap-1 rounded-full border p-1 ${
+            className={`flex w-full flex-wrap justify-between gap-1 rounded-full border p-1 sm:w-auto sm:justify-start ${
               dark ? "border-white/10 bg-[#181c24]" : "border-[#dce7ed] bg-[#f4f8fb]"
             }`}
             role="group"
@@ -92,7 +92,7 @@ export default function VirtyConversationCard({ dark }: { dark: boolean }) {
                   type="button"
                   onClick={() => setPresetIndex(idx)}
                   aria-pressed={active}
-                  className={`relative min-h-[30px] rounded-full px-3 text-[11px] font-semibold transition-colors duration-150 active:scale-[0.97] ${
+                  className={`relative min-h-[34px] flex-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-colors duration-150 active:scale-[0.97] sm:min-h-[30px] sm:flex-none sm:px-3 ${
                     active
                       ? "text-white"
                       : dark
@@ -141,9 +141,9 @@ export default function VirtyConversationCard({ dark }: { dark: boolean }) {
             >
               <p className="text-[11.5px] font-semibold sm:text-[12px]">{activePreset.assistantIntro}</p>
 
-              <div className="mt-3.5 flex items-stretch gap-4">
+              <div className="mt-3.5 flex items-stretch gap-3 sm:gap-4">
                 <div
-                  className={`relative h-[118px] w-[92px] shrink-0 overflow-hidden rounded-[12px] border sm:h-[132px] sm:w-[104px] ${
+                  className={`relative h-[108px] w-[84px] shrink-0 overflow-hidden rounded-[12px] border sm:h-[132px] sm:w-[104px] ${
                     dark ? "border-white/10 bg-[#0d1016]" : "border-[#e3ded4] bg-white"
                   }`}
                 >

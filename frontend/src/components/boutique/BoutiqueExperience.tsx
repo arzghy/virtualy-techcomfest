@@ -113,6 +113,9 @@ type BoutiqueExperienceProps = {
   /** Toko dari peta dashboard. Tanpa toko, halaman berjalan sebagai simulasi contoh. */
   store?: BoutiqueStoreContext;
   openStudioOnReady?: boolean;
+  enforceLandscape?: boolean;
+  landscapeGuardVariant?: "standalone" | "inline" | "fullscreen";
+  onPortraitBlockedChange?: (blocked: boolean) => void;
   /** Buka panel Desain Toko 3D begitu butik siap (dari tombol "Desain 3D" di peta). */
   openDesignerOnReady?: boolean;
 };
@@ -123,6 +126,9 @@ export function BoutiqueExperience({
   onReady,
   store,
   openStudioOnReady = false,
+  enforceLandscape = !embedded,
+  landscapeGuardVariant = embedded ? "fullscreen" : "standalone",
+  onPortraitBlockedChange,
   openDesignerOnReady = false,
 }: BoutiqueExperienceProps = {}) {
   const router = useRouter();
@@ -160,6 +166,11 @@ export function BoutiqueExperience({
   const [lookLocked, setLookLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const isPortraitBlocked = enforceLandscape && portraitBlocked;
+
+  useEffect(() => {
+    onPortraitBlockedChange?.(isPortraitBlocked);
+  }, [isPortraitBlocked, onPortraitBlockedChange]);
 
   useEffect(() => {
     setCartItems(loadStoredCart(storeId));
@@ -216,8 +227,10 @@ export function BoutiqueExperience({
   }, [notice]);
 
   useEffect(() => {
-    engineRef.current?.setOverlayOpen(selected !== null || cartOpen || studioOpen || checkoutOpen);
-  }, [selected, cartOpen, studioOpen, checkoutOpen]);
+    engineRef.current?.setOverlayOpen(
+      selected !== null || cartOpen || studioOpen || checkoutOpen || isPortraitBlocked,
+    );
+  }, [selected, cartOpen, studioOpen, checkoutOpen, isPortraitBlocked]);
 
   useEffect(() => {
     engineRef.current?.setCartCount(cartItems.length);
@@ -863,8 +876,13 @@ export function BoutiqueExperience({
         aria-label="Butik Virtualy 3D dengan sudut pandang orang pertama. Mode FPS aktif secara default: gerakkan mouse untuk menoleh, W A S D untuk berjalan, klik produk untuk membuka detail, dan Esc untuk melepas kursor. Di layar sentuh, geser layar untuk menoleh dan pakai joystick kiri bawah untuk berjalan."
       />
 
-      {!embedded && portraitBlocked ? (
-        <div className="boutique-landscape-guard" role="alert">
+      {isPortraitBlocked ? (
+        <div
+          className={`boutique-landscape-guard${
+            landscapeGuardVariant === "inline" ? " boutique-landscape-guard--inline" : ""
+          }`}
+          role="alert"
+        >
           <div className="boutique-landscape-guard__body">
             <span className="boutique-landscape-guard__icon" aria-hidden="true">
               <RefreshCw className="boutique-landscape-guard__arc" />
@@ -875,17 +893,27 @@ export function BoutiqueExperience({
               <small>Butik 3D paling nyaman dijelajahi dalam posisi mendatar</small>
             </p>
           </div>
-          <Link
-            href="/dashboard"
-            onClick={() => {
-              // `storeId` bisa undefined saat toko gagal dimuat, dan overlay ini
-              // tetap tampil agar user tidak terjebak di layar kosong.
-              if (storeId) setPendingMapFocus(storeId);
-            }}
-            className="boutique-landscape-guard__back"
-          >
-            Kembali ke peta
-          </Link>
+          {landscapeGuardVariant === "standalone" ? (
+            <Link
+              href="/dashboard"
+              onClick={() => {
+                // `storeId` bisa undefined saat toko gagal dimuat, dan overlay ini
+                // tetap tampil agar user tidak terjebak di layar kosong.
+                if (storeId) setPendingMapFocus(storeId);
+              }}
+              className="boutique-landscape-guard__back"
+            >
+              Kembali ke peta
+            </Link>
+          ) : onExit ? (
+            <button
+              type="button"
+              onClick={onExit}
+              className="boutique-landscape-guard__back"
+            >
+              {landscapeGuardVariant === "inline" ? "Lanjut ke footer ↓" : "Kembali"}
+            </button>
+          ) : null}
         </div>
       ) : null}
 

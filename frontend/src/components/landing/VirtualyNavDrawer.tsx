@@ -75,7 +75,7 @@ export function VirtualyNavDrawer({
                 }
           }
           style={{ transformOrigin: "top right" }}
-          className="mt-2 flex flex-col gap-1.5 rounded-2xl border border-white/25 bg-[#101c34]/92 p-4 text-white shadow-2xl backdrop-blur-xl backdrop-saturate-150 md:hidden"
+          className="mt-2 flex max-h-[calc(100dvh-5.5rem)] flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-2xl border border-white/25 bg-[#101c34]/95 p-4 text-white shadow-2xl backdrop-blur-xl backdrop-saturate-150 md:hidden"
         >
           {user ? (
             <div className="mb-1 flex items-start gap-3 rounded-xl border border-white/15 bg-white/10 p-3">
