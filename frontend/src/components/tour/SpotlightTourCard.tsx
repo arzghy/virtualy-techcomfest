@@ -1,8 +1,8 @@
 // Kartu popover interaktif untuk panduan langkah demi langkah dengan navigasi Lanjut, Kembali, dan Lewati.
 "use client";
 
-import type { CSSProperties, RefObject } from "react";
-import { ArrowLeft, ArrowRight, Check, Sparkles, X } from "lucide-react";
+import { useLayoutEffect, useState, type CSSProperties, type RefObject } from "react";
+import { ArrowLeft, ArrowRight, Check, Compass, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { computeCardLayout } from "./tour-layout";
 import type { TourStep, TourTargetBox, ViewportSize } from "./types";
@@ -34,7 +34,23 @@ export function SpotlightTourCard({
   onGoTo: (index: number) => void;
   onSkip: () => void;
 }) {
-  const layout = computeCardLayout(targetBox, viewport, step.placement);
+  const [measuredHeight, setMeasuredHeight] = useState<number | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    const node = cardRef.current;
+    if (!node) return;
+    const sync = () => {
+      const nextHeight = Math.ceil(node.getBoundingClientRect().height);
+      if (nextHeight > 0) setMeasuredHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+    };
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [cardRef, step.id, viewport.width]);
+
+  const layout = computeCardLayout(targetBox, viewport, step.placement, measuredHeight);
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === totalSteps - 1;
   const contentStyle = {
@@ -55,12 +71,12 @@ export function SpotlightTourCard({
         width: `${layout.width}px`,
         transformOrigin: layout.transformOrigin,
       }}
-      className="spotlight-tour-card rounded-2xl border border-line bg-canvas p-4 text-ink shadow-[0_24px_56px_-12px_rgba(13,24,41,0.34)] outline-none sm:p-5"
+      className="spotlight-tour-card max-h-[calc(100dvh-28px)] overflow-y-auto rounded-2xl border border-line bg-canvas p-4 text-ink shadow-[0_24px_56px_-12px_rgba(13,24,41,0.34)] outline-none sm:p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary dark:bg-sky/15 dark:text-sky">
-            <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+            <Compass className="size-3 shrink-0" aria-hidden="true" />
             <span>{step.badge}</span>
           </span>
           <span className="text-xs font-medium text-muted tabular-nums">

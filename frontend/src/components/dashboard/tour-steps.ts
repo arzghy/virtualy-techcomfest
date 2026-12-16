@@ -38,7 +38,7 @@ export function buildDashboardTourSteps(hasOwnStore: boolean): TourStep[] {
       selector: '[data-tour="sidebar-actions"]',
       placement: "right",
       requiresSidebar: true,
-      padding: 8,
+      padding: -6,
       radius: 16,
     },
     {
@@ -51,8 +51,8 @@ export function buildDashboardTourSteps(hasOwnStore: boolean): TourStep[] {
       selector: '[data-tour="store-sheet"]',
       placement: "right",
       requiresSidebar: true,
-      padding: 4,
-      radius: 20,
+      padding: -4,
+      radius: 18,
     },
     {
       id: "map-controls",
@@ -89,7 +89,7 @@ export function buildDashboardTourSteps(hasOwnStore: boolean): TourStep[] {
       selector: '[data-tour="virty-launcher"]',
       placement: "top",
       padding: 8,
-      radius: 999,
+      radius: 24,
     },
   ];
 }

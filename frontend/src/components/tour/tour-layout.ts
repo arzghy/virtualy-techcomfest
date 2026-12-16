@@ -20,11 +20,13 @@ export function measureTourTargetBox(
   const pad = step.padding ?? 6;
   const top = Math.max(4, rect.top - pad);
   const left = Math.max(4, rect.left - pad);
+  const right = Math.min(viewport.width - 4, rect.right + pad);
+  const bottom = Math.min(viewport.height - 4, rect.bottom + pad);
   return {
     top,
     left,
-    width: Math.min(rect.width + pad * 2, Math.max(0, viewport.width - left - 4)),
-    height: Math.min(rect.height + pad * 2, Math.max(0, viewport.height - top - 4)),
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
   };
 }
 
@@ -37,10 +39,37 @@ export interface ComputedCardLayout {
 
 const GAP = 14;
 const EDGE_MARGIN = 14;
-const EST_HEIGHT = 278;
+const EST_HEIGHT = 296;
+const OVERLAP_BUFFER = 4;
 
 function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
+  return max < min ? min : Math.max(min, Math.min(max, value));
+}
+
+function rectsOverlap(
+  rect: { left: number; top: number; width: number; height: number },
+  target: TourTargetBox,
+) {
+  return !(
+    rect.left + rect.width <= target.left - OVERLAP_BUFFER ||
+    rect.left >= target.left + target.width + OVERLAP_BUFFER ||
+    rect.top + rect.height <= target.top - OVERLAP_BUFFER ||
+    rect.top >= target.top + target.height + OVERLAP_BUFFER
+  );
+}
+
+function originForAxis(
+  side: Exclude<TourPlacement, "center">,
+  box: TourTargetBox,
+  left: number,
+  width: number,
+) {
+  if (side === "right") return "left center";
+  if (side === "left") return "right center";
+  const boxCenterX = box.left + box.width / 2;
+  const horiz =
+    boxCenterX > left + width * 0.66 ? "right" : boxCenterX < left + width * 0.34 ? "left" : "center";
+  return `${side === "top" ? "bottom" : "top"} ${horiz}`;
 }
 
 function candidateForSide(
@@ -48,33 +77,56 @@ function candidateForSide(
   box: TourTargetBox,
   cardWidth: number,
   cardHeight: number,
+  viewport: ViewportSize,
 ) {
   const centerX = box.left + box.width / 2;
   const centerY = box.top + box.height / 2;
+  const maxLeft = Math.max(EDGE_MARGIN, viewport.width - cardWidth - EDGE_MARGIN);
+  const maxTop = Math.max(EDGE_MARGIN, viewport.height - cardHeight - EDGE_MARGIN);
+
   if (side === "right") {
-    return { left: box.left + box.width + GAP, top: centerY - cardHeight / 2, origin: "left center" };
+    const left = box.left + box.width + GAP;
+    const top = clamp(centerY - cardHeight / 2, EDGE_MARGIN, maxTop);
+    return { left, top, origin: originForAxis(side, box, left, cardWidth) };
   }
   if (side === "left") {
-    return { left: box.left - cardWidth - GAP, top: centerY - cardHeight / 2, origin: "right center" };
+    const left = box.left - cardWidth - GAP;
+    const top = clamp(centerY - cardHeight / 2, EDGE_MARGIN, maxTop);
+    return { left, top, origin: originForAxis(side, box, left, cardWidth) };
   }
+  const left = clamp(centerX - cardWidth / 2, EDGE_MARGIN, maxLeft);
   if (side === "bottom") {
-    return { left: centerX - cardWidth / 2, top: box.top + box.height + GAP, origin: "top center" };
+    return { left, top: box.top + box.height + GAP, origin: originForAxis(side, box, left, cardWidth) };
   }
-  return { left: centerX - cardWidth / 2, top: box.top - cardHeight - GAP, origin: "bottom center" };
+  return { left, top: box.top - cardHeight - GAP, origin: originForAxis(side, box, left, cardWidth) };
+}
+
+function overlapArea(
+  rect: { left: number; top: number; width: number; height: number },
+  target: TourTargetBox,
+) {
+  const x = Math.max(0, Math.min(rect.left + rect.width, target.left + target.width) - Math.max(rect.left, target.left));
+  const y = Math.max(0, Math.min(rect.top + rect.height, target.top + target.height) - Math.max(rect.top, target.top));
+  return x * y;
 }
 
 export function computeCardLayout(
   box: TourTargetBox | null,
   viewport: ViewportSize,
   preferred: TourPlacement,
+  measuredHeight?: number,
 ): ComputedCardLayout {
   const cardWidth = Math.min(368, Math.max(264, viewport.width - EDGE_MARGIN * 2));
-  const estHeight = viewport.width < 640 ? 256 : EST_HEIGHT;
+  const estHeight = Math.min(
+    measuredHeight && measuredHeight > 0 ? measuredHeight : viewport.width < 640 ? 276 : EST_HEIGHT,
+    Math.max(180, viewport.height - EDGE_MARGIN * 2),
+  );
+  const maxTop = Math.max(EDGE_MARGIN, viewport.height - estHeight - EDGE_MARGIN);
 
   if (!box || preferred === "center") {
     return {
       left: Math.round((viewport.width - cardWidth) / 2),
-      top: Math.round(clamp((viewport.height - estHeight) / 2, EDGE_MARGIN, viewport.height - estHeight - EDGE_MARGIN)),
+      top: Math.round(clamp((viewport.height - estHeight) / 2, EDGE_MARGIN, maxTop)),
       width: cardWidth,
       transformOrigin: "center center",
     };
@@ -82,16 +134,17 @@ export function computeCardLayout(
 
   if (viewport.width < 640) {
     const mobileWidth = viewport.width - 24;
-    const targetMidY = box.top + box.height / 2;
-    const top =
-      targetMidY < viewport.height * 0.48
-        ? clamp(viewport.height - estHeight - 16, EDGE_MARGIN, viewport.height - estHeight - 12)
-        : 64;
+    const spaceAbove = box.top - EDGE_MARGIN - GAP;
+    const spaceBelow = viewport.height - EDGE_MARGIN - (box.top + box.height + GAP);
+    const placeAbove = spaceAbove >= estHeight || (spaceAbove > spaceBelow && spaceBelow < estHeight);
+    const top = placeAbove
+      ? clamp(box.top - estHeight - GAP, EDGE_MARGIN, maxTop)
+      : clamp(box.top + box.height + GAP, EDGE_MARGIN, maxTop);
     return {
       left: 12,
       top: Math.round(top),
       width: mobileWidth,
-      transformOrigin: targetMidY < viewport.height * 0.48 ? "bottom center" : "top center",
+      transformOrigin: placeAbove ? "bottom center" : "top center",
     };
   }
 
@@ -103,10 +156,11 @@ export function computeCardLayout(
   };
 
   for (const side of orderMap[preferred]) {
-    const pos = candidateForSide(side, box, cardWidth, estHeight);
+    const pos = candidateForSide(side, box, cardWidth, estHeight, viewport);
     const fitsX = pos.left >= EDGE_MARGIN && pos.left + cardWidth <= viewport.width - EDGE_MARGIN;
     const fitsY = pos.top >= EDGE_MARGIN && pos.top + estHeight <= viewport.height - EDGE_MARGIN;
-    if (fitsX && fitsY) {
+    const rect = { left: pos.left, top: pos.top, width: cardWidth, height: estHeight };
+    if (fitsX && fitsY && !rectsOverlap(rect, box)) {
       return {
         left: Math.round(pos.left),
         top: Math.round(pos.top),
@@ -116,11 +170,24 @@ export function computeCardLayout(
     }
   }
 
-  const fallback = candidateForSide(preferred, box, cardWidth, estHeight);
+  const maxLeft = Math.max(EDGE_MARGIN, viewport.width - cardWidth - EDGE_MARGIN);
+  let best = candidateForSide(preferred, box, cardWidth, estHeight, viewport);
+  let bestArea = Number.POSITIVE_INFINITY;
+  for (const side of orderMap[preferred]) {
+    const raw = candidateForSide(side, box, cardWidth, estHeight, viewport);
+    const left = clamp(raw.left, EDGE_MARGIN, maxLeft);
+    const top = clamp(raw.top, EDGE_MARGIN, maxTop);
+    const area = overlapArea({ left, top, width: cardWidth, height: estHeight }, box);
+    if (area < bestArea) {
+      bestArea = area;
+      best = { left, top, origin: originForAxis(side, box, left, cardWidth) };
+    }
+  }
+
   return {
-    left: Math.round(clamp(fallback.left, EDGE_MARGIN, viewport.width - cardWidth - EDGE_MARGIN)),
-    top: Math.round(clamp(fallback.top, EDGE_MARGIN, viewport.height - estHeight - EDGE_MARGIN)),
+    left: Math.round(clamp(best.left, EDGE_MARGIN, maxLeft)),
+    top: Math.round(clamp(best.top, EDGE_MARGIN, maxTop)),
     width: cardWidth,
-    transformOrigin: fallback.origin,
+    transformOrigin: best.origin,
   };
 }

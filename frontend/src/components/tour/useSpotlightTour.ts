@@ -196,17 +196,20 @@ export function useSpotlightTour({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         skip();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
+        event.stopPropagation();
         next(true);
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
+        event.stopPropagation();
         prev(true);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [open, skip, next, prev]);
 
   return { open, stepIndex, currentStep, direction, instant, targetBox, viewport, restart, next, prev, goTo, skip };
