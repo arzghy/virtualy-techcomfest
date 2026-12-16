@@ -1521,18 +1521,22 @@
   align-items: center;
   justify-content: center;
   gap: 28px;
-  padding: 32px;
+  padding: clamp(20px, 5vw, 32px);
   text-align: left;
   background: var(--color-canvas);
   color: var(--color-ink);
+}
+
+.boutique-landscape-guard--inline {
+  touch-action: pan-y;
 }
 
 .boutique-landscape-guard__body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(18px, 6vw, 32px);
-  max-width: 460px;
+  gap: clamp(14px, 5vw, 32px);
+  max-width: min(460px, 100%);
 }
 
 .boutique-landscape-guard__icon {
@@ -1540,7 +1544,7 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: clamp(76px, 24vw, 104px);
+  width: clamp(64px, 19vw, 104px);
   aspect-ratio: 1;
   color: var(--color-primary);
 }
@@ -1567,7 +1571,7 @@
   gap: 4px;
   margin: 0;
   font-family: var(--font-poppins), sans-serif;
-  font-size: clamp(24px, 7vw, 34px);
+  font-size: clamp(22px, 6.2vw, 34px);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -1594,15 +1598,25 @@
   padding: 0 16px;
   border: 1px solid var(--color-line);
   border-radius: 10px;
+  background: transparent;
   color: var(--color-ink);
+  cursor: pointer;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
-  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.boutique-landscape-guard__back:hover {
+.boutique-landscape-guard__back:active {
   background: var(--color-canvas-soft);
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .boutique-landscape-guard__back:hover {
+    background: var(--color-canvas-soft);
+  }
 }
 
 :root[data-theme="dark"] .boutique-landscape-guard__icon {

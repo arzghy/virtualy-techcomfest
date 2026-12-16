@@ -188,7 +188,7 @@ export default function FittingPreviewCard({
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold shadow-sm backdrop-blur-md ${
                 dark
                   ? "border-white/15 bg-[#0d1016]/85 text-white"
-                  : "border-[#d7e6ec] bg-white/92 text-[#1d3557]"
+                  : "border-[#d7e6ec] bg-white/95 text-[#1d3557]"
               }`}
             >
               <Sparkles className="size-3.5 text-[#4169e1]" aria-hidden="true" />
@@ -210,7 +210,7 @@ export default function FittingPreviewCard({
             <div
               role="group"
               aria-label="Bandingkan foto asli dan hasil try-on AI"
-              className={`relative grid w-[178px] grid-cols-2 rounded-full border p-1 shadow-sm backdrop-blur-md ${
+              className={`relative grid w-[158px] grid-cols-2 rounded-full border p-1 shadow-sm backdrop-blur-md sm:w-[178px] ${
                 dark
                   ? "border-white/15 bg-[#0d1016]/85"
                   : "border-[#d7e6ec] bg-white/90"
@@ -260,10 +260,10 @@ export default function FittingPreviewCard({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className={`vy-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 text-[11.5px] font-semibold shadow-sm backdrop-blur-md ${
+            className={`vy-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-semibold shadow-sm backdrop-blur-md sm:px-3.5 ${
               dark
                 ? "border-white/15 bg-[#0d1016]/85 text-[#8fcdf3] hover:border-[#6fa8e8]"
-                : "border-[#d7e6ec] bg-white/92 text-[#1d3557] hover:border-[#4169e1]"
+                : "border-[#d7e6ec] bg-white/95 text-[#1d3557] hover:border-[#4169e1]"
             }`}
           >
             <Upload className="size-3.5 text-[#4169e1]" aria-hidden="true" />
@@ -276,7 +276,7 @@ export default function FittingPreviewCard({
           className={`absolute inset-x-3.5 bottom-3.5 z-20 rounded-[16px] border p-3.5 shadow-md backdrop-blur-md sm:inset-x-5 sm:bottom-5 sm:p-4 ${
             dark
               ? "border-white/10 bg-[#0d1016]/90 text-white"
-              : "border-[#d7e6ec] bg-white/94 text-[#1d3557]"
+              : "border-[#d7e6ec] bg-white/95 text-[#1d3557]"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -323,7 +323,7 @@ export default function FittingPreviewCard({
           <div
             role="group"
             aria-label="Pilih pakaian UMKM untuk dicoba pada foto"
-            className="mt-3 grid grid-cols-3 gap-2"
+            className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2"
           >
             {TRYON_GARMENTS.map((garment) => {
               const active = garment.id === selectedGarment.id;
@@ -333,11 +333,11 @@ export default function FittingPreviewCard({
                   type="button"
                   onClick={() => handleSelectGarment(garment.id)}
                   aria-pressed={active}
-                  className={`vy-btn inline-flex min-h-[38px] items-center justify-center gap-2 rounded-[11px] border px-2.5 text-[11.5px] font-semibold transition-colors ${
+                  className={`vy-btn inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[11px] border px-1.5 text-[10.5px] font-semibold transition-colors sm:gap-2 sm:px-2.5 sm:text-[11.5px] ${
                     active
                       ? "border-[#4169e1] bg-[#4169e1] text-white shadow-sm"
                       : dark
-                        ? "border-white/12 bg-[#181c24] text-white/85 hover:border-[#6fa8e8]"
+                        ? "border-white/15 bg-[#181c24] text-white/85 hover:border-[#6fa8e8]"
                         : "border-[#d7e6ec] bg-[#f8fcfd] text-[#1d3557] hover:border-[#4169e1]"
                   }`}
                 >

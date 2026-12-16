@@ -77,7 +77,7 @@ export default function VirtualyKeloHero({
         }}
       />
 
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 pb-24 pt-[136px] text-center">
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-5 pb-24 pt-28 text-center sm:px-6 sm:pb-24 sm:pt-[136px]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center opacity-25"
@@ -122,7 +122,7 @@ export default function VirtualyKeloHero({
             initial={motionReduced ? false : { opacity: 0, y: 18 }}
             animate={heroActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
             transition={{ duration: 0.56, delay: motionReduced ? 0 : 0.34, ease: easeCurve }}
-            className="mb-5 font-[family-name:var(--font-poppins)] text-4xl font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-5xl md:text-6xl lg:text-[68px]"
+            className="mb-4 font-[family-name:var(--font-poppins)] text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] text-white sm:mb-5 sm:text-5xl sm:leading-[1.05] md:text-6xl lg:text-[68px]"
             style={{ textShadow: "0 6px 24px rgba(10, 20, 38, 0.42)" }}
           >
             Brand Lokal Indonesia,
@@ -134,7 +134,7 @@ export default function VirtualyKeloHero({
             initial={motionReduced ? false : { opacity: 0, y: 14 }}
             animate={heroActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
             transition={{ duration: 0.52, delay: motionReduced ? 0 : 0.42, ease: easeCurve }}
-            className="mb-9 max-w-[46ch] text-pretty text-[15.5px] leading-[1.65] text-white/90 sm:text-[17px]"
+            className="mb-7 max-w-[46ch] text-pretty text-[14.5px] leading-[1.65] text-white/90 sm:mb-9 sm:text-[17px]"
             style={{ textShadow: "0 2px 14px rgba(10, 20, 38, 0.42)" }}
           >
             Kenali identitas, koleksi, dan karakter brand fesyen UMKM lokal dalam ruang toko virtual
@@ -147,10 +147,10 @@ export default function VirtualyKeloHero({
             transition={{ duration: 0.5, delay: motionReduced ? 0 : 0.5, ease: easeCurve }}
             className="flex flex-col items-center gap-4"
           >
-            <div className="flex flex-col items-center gap-3 sm:flex-row">
+            <div className="flex w-full max-w-[320px] flex-col items-center gap-3 sm:w-auto sm:max-w-none sm:flex-row">
               <a
                 href="#teleport-toko"
-                className="group inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full bg-white px-8 py-3.5 text-[15px] font-semibold text-[#1d3557] shadow-[0_12px_28px_-8px_rgba(13,24,41,0.34)] transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[#f4f7fb] hover:shadow-[0_16px_32px_-8px_rgba(13,24,41,0.44)] active:scale-[0.98]"
+                className="group inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-white px-8 py-3.5 text-[15px] font-semibold text-[#1d3557] shadow-[0_12px_28px_-8px_rgba(13,24,41,0.34)] transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[#f4f7fb] hover:shadow-[0_16px_32px_-8px_rgba(13,24,41,0.44)] active:scale-[0.98] sm:w-auto"
               >
                 <span>Jelajahi Toko Virtual</span>
                 <ArrowRight
@@ -161,7 +161,7 @@ export default function VirtualyKeloHero({
 
               <Link
                 href={isLoggedIn ? "/dashboard" : "/login?next=/dashboard"}
-                className="inline-flex min-h-[52px] items-center justify-center rounded-full border border-white/30 bg-[#10131a]/30 px-7 py-3.5 text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-md transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-white/55 hover:bg-white/15 active:scale-[0.98]"
+                className="inline-flex min-h-[52px] w-full items-center justify-center rounded-full border border-white/30 bg-[#10131a]/30 px-7 py-3.5 text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-md transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-white/55 hover:bg-white/15 active:scale-[0.98] sm:w-auto"
               >
                 {isLoggedIn ? "Buka Dashboard Toko" : "Saya Pemilik Toko"}
               </Link>
@@ -183,7 +183,7 @@ export default function VirtualyKeloHero({
           initial={motionReduced ? false : { opacity: 0 }}
           animate={heroActive ? { opacity: 1 } : { opacity: 0 }}
           transition={{ delay: motionReduced ? 0 : 0.66, duration: 0.55 }}
-          className="absolute bottom-10 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 text-white/70 transition-colors duration-150 hover:text-white"
+          className="absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-2 text-white/70 transition-colors duration-150 hover:text-white sm:bottom-10 [@media(min-height:600px)]:flex"
         >
           <span className="text-xs font-medium">Gulir</span>
           <span className="relative h-10 w-[1.5px] overflow-hidden rounded-full bg-white/20">

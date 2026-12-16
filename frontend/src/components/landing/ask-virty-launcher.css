@@ -122,8 +122,11 @@ html[data-motion="reduced"] .ask-virty-trigger {
   animation: none;
 }
 
-/* Layar sempit: cukup maskot Virty, tanpa sapaan dan label agar konten tidak tertutup. */
+/* Layar sempit: cukup maskot Virty berukuran ringkas, tanpa sapaan dan label agar konten tidak tertutup. */
 @media (max-width: 640px) {
+  .ask-virty-face {
+    height: 3rem;
+  }
   .ask-virty-hint,
   .ask-virty-label {
     display: none;

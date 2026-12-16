@@ -1,6 +1,7 @@
 /** Panggung sticky Cloud Teleport: awan menyibak membuka butik 3D lalu menutup singkat menuju footer. */
 "use client";
 
+import { useState } from "react";
 import { CloudBirdsFlight } from "./CloudBirdsFlight";
 import { CloudCanopyLayers } from "./CloudCanopyLayers";
 import { CloudPortalOverlay } from "./CloudPortalOverlay";
@@ -37,6 +38,7 @@ export default function CloudRunwayStage({
   onTriggerTeleport: () => void;
   onScrollToStore: () => void;
 }) {
+  const [portraitBlocked, setPortraitBlocked] = useState(false);
   const openPortal = reducedMotion ? 1 : clamp((easedProgress - 0.28) / 0.42);
   const exitEase = reducedMotion ? 0 : 1 - Math.pow(1 - exitProgress, 2.1);
   const closePortal = reducedMotion ? 0 : clamp((exitProgress - 0.08) / 0.76);
@@ -95,7 +97,13 @@ export default function CloudRunwayStage({
         }}
       >
         {inlineSimMounted && (
-          <EmbeddedSimulation onExit={onInlineSimExit} onReady={onInlineSimReady} />
+          <EmbeddedSimulation
+            onExit={onInlineSimExit}
+            onReady={onInlineSimReady}
+            enforceLandscape
+            landscapeGuardVariant="inline"
+            onPortraitBlockedChange={setPortraitBlocked}
+          />
         )}
         {!inlineSimReady && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center bg-[#0e1218] text-sm text-white/75">
@@ -168,7 +176,7 @@ export default function CloudRunwayStage({
         inviteInteractive={inviteInteractive}
         scrollCueProgress={scrollCueProgress}
         storeInteractive={storeInteractive}
-        hudOpacity={hudOpacity}
+        hudOpacity={portraitBlocked ? 0 : hudOpacity}
         onScrollToStore={onScrollToStore}
         onTriggerTeleport={onTriggerTeleport}
       />
