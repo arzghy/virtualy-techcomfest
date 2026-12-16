@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   Camera,
   CameraOff,
   Check,
+  HelpCircle,
   ImageDown,
   Shirt,
   ShoppingBasket,
@@ -16,6 +17,9 @@ import {
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
+import { TRYON_TOUR_KEY, buildTryOnTourSteps } from "@/components/tour/boutique-tour-steps";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
 import { CATEGORY_BY_ID, finalPrice, formatRupiah, type BoutiqueProduct } from "@/store3d/catalog";
 import { getStoreBySlug } from "@/dashboard/stores";
@@ -77,6 +81,12 @@ export function TryOnExperience({
   const [mode, setMode] = useState<FittingMode>("photo");
   const [storeProducts, setStoreProducts] = useState<BoutiqueProduct[] | null>(null);
   const [productError, setProductError] = useState<string | null>(null);
+  const tourSteps = useMemo(() => buildTryOnTourSteps(mode), [mode]);
+  const tour = useSpotlightTour({
+    storageKey: TRYON_TOUR_KEY,
+    steps: tourSteps,
+    syncDeps: [mode],
+  });
 
   useEffect(() => {
     let active = true;
@@ -568,7 +578,7 @@ export function TryOnExperience({
           </div>
         </div>
         <div className="tryon-header__actions">
-          <div className="tryon-mode" role="tablist" aria-label="Cara mencoba pakaian">
+          <div data-tour="tryon-mode" className="tryon-mode" role="tablist" aria-label="Cara mencoba pakaian">
             {(["photo", "camera"] as const).map((option) => (
               <button
                 key={option}
@@ -586,6 +596,15 @@ export function TryOnExperience({
             <ShoppingBasket aria-hidden="true" />
             {cartItems.length}
           </span>
+          <button
+            type="button"
+            onClick={tour.restart}
+            aria-label="Panduan ruang coba"
+            title="Panduan ruang coba"
+            className="grid size-9 place-items-center rounded-lg border border-transparent text-ink transition-colors hover:bg-canvas-soft"
+          >
+            <HelpCircle className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
+          </button>
           <ThemeToggle />
         </div>
       </header>
@@ -601,7 +620,7 @@ export function TryOnExperience({
       ) : null}
 
       <div className="tryon-layout" hidden={mode !== "camera"}>
-        <aside className="tryon-cart" aria-label="Daftar produk di keranjang">
+        <aside data-tour={mode === "camera" ? "tryon-picker" : undefined} className="tryon-cart" aria-label="Daftar produk di keranjang">
           <div className="tryon-cart__header">
             <div>
               <p>Keranjang Anda</p>
@@ -655,7 +674,7 @@ export function TryOnExperience({
           )}
         </aside>
 
-        <section className="tryon-camera" aria-label="Layar kamera ruang coba">
+        <section data-tour={mode === "camera" ? "tryon-stage" : undefined} className="tryon-camera" aria-label="Layar kamera ruang coba">
           <div className="tryon-camera__header">
             <div>
               <p>Pratinjau langsung</p>
@@ -787,6 +806,21 @@ export function TryOnExperience({
         <p className="tryon-virty-notice" role="status">{virtyNotice}</p>
       ) : null}
       <VirtyWidget getContext={virtyContext} />
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={tourSteps.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next(false)}
+        onPrev={() => tour.prev(false)}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </main>
   );
 }

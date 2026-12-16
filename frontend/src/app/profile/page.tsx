@@ -5,6 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { LandingWordmark } from "@/components/landing/LandingHeaderControls";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ProfileOverview } from "@/components/profile/ProfileOverview";
+import { TourTriggerButton } from "@/components/tour/TourTriggerButton";
+import { PROFILE_TOUR_KEY } from "@/components/tour/account-tour-steps";
 import { VirtyPageWidget } from "@/components/virty/VirtyPageWidget";
 import { createClient } from "@/lib/supabase/server";
 
@@ -46,6 +48,7 @@ export default async function ProfilePage() {
             </Link>
 
             <div className="flex items-center gap-2">
+              <TourTriggerButton tourKey={PROFILE_TOUR_KEY} label="Panduan halaman profil" />
               <ThemeToggle className="!size-9 !rounded-full border border-white/25 bg-white/15 text-white backdrop-blur-md transition-colors hover:border-white/45 hover:bg-white/25 sm:!size-10" />
               <Link
                 href="/dashboard"

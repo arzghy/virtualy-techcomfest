@@ -10,12 +10,14 @@ export default function EmbeddedSimulation({
   enforceLandscape = true,
   landscapeGuardVariant,
   onPortraitBlockedChange,
+  tourReady,
 }: {
   onExit: () => void;
   onReady?: () => void;
   enforceLandscape?: boolean;
   landscapeGuardVariant?: "inline" | "fullscreen";
   onPortraitBlockedChange?: (blocked: boolean) => void;
+  tourReady?: boolean;
 }) {
   return (
     <BoutiqueExperience
@@ -25,6 +27,7 @@ export default function EmbeddedSimulation({
       enforceLandscape={enforceLandscape}
       landscapeGuardVariant={landscapeGuardVariant}
       onPortraitBlockedChange={onPortraitBlockedChange}
+      tourReady={tourReady}
     />
   );
 }

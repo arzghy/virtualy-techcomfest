@@ -216,7 +216,7 @@ export function PhotoFittingRoom({
     <div className="mx-auto grid w-full max-w-[1080px] gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:items-start">
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => void pickPhoto(event)} tabIndex={-1} aria-hidden="true" />
 
-      <section aria-label="Foto ruang coba" className="mx-auto w-full max-w-[min(440px,calc(56dvh*0.75))] lg:max-w-[440px]">
+      <section data-tour="tryon-stage" aria-label="Foto ruang coba" className="mx-auto w-full max-w-[min(440px,calc(56dvh*0.75))] lg:max-w-[440px]">
         <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-line bg-[#eeece8] dark:bg-[#1a2433]">
           {shown ? (
             // Foto badan pembeli atau hasil AI berupa data URL lokal.
@@ -290,7 +290,7 @@ export function PhotoFittingRoom({
         ) : null}
       </section>
 
-      <section aria-label="Pilih pakaian" className="min-w-0 space-y-5">
+      <section data-tour="tryon-picker" aria-label="Pilih pakaian" className="min-w-0 space-y-5">
         <div>
           <h2 className="font-medium">Pilih pakaian</h2>
           <p className="mt-1 text-sm text-muted">1 atasan, 1 bawahan, dan 1 sepatu bisa dipakai bersamaan</p>

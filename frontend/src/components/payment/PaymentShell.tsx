@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft, ReceiptText } from "lucide-react";
 import { LandingWordmark } from "@/components/landing/LandingHeaderControls";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { TourTriggerButton } from "@/components/tour/TourTriggerButton";
 import { VirtyPageWidget } from "@/components/virty/VirtyPageWidget";
 
 /** Kerangka halaman pembayaran dengan navbar dan panel judul seperti profil. */
@@ -12,6 +13,7 @@ export function PaymentShell({
   backHref = "/dashboard",
   backLabel = "Kembali ke peta",
   virtyView,
+  tourKey,
   children,
 }: {
   title: string;
@@ -20,6 +22,7 @@ export function PaymentShell({
   backLabel?: string;
   /** Bila diisi, widget Virty tampil dengan konteks layar halaman ini. */
   virtyView?: "orders" | "voucher";
+  tourKey?: string;
   children: ReactNode;
 }) {
   const shortBackLabel = backHref === "/dashboard" ? "Peta" : backHref === "/profile" ? "Profil" : "Pesanan";
@@ -37,6 +40,7 @@ export function PaymentShell({
               <LandingWordmark dotClassName="text-[#8fcdf3]" />
             </Link>
             <div className="flex items-center gap-2">
+              {tourKey ? <TourTriggerButton tourKey={tourKey} label="Panduan halaman ini" /> : null}
               <ThemeToggle className="!size-9 !rounded-full border border-white/25 bg-white/15 text-white backdrop-blur-md transition-colors hover:border-white/45 hover:bg-white/25 sm:!size-10" />
               <Link
                 href={backHref}

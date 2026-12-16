@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Armchair,
   ArrowLeft,
   DoorOpen,
+  HelpCircle,
   Keyboard,
   MapPin,
   Minus,
@@ -57,6 +58,13 @@ import {
 import { isPaymentEnabled } from "@/payment/orders";
 import { CashierCheckout, type CheckoutLine } from "./CashierCheckout";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
+import {
+  BOUTIQUE_DEMO_TOUR_KEY,
+  BOUTIQUE_TOUR_KEY,
+  buildBoutiqueTourSteps,
+} from "@/components/tour/boutique-tour-steps";
 import { consumeQueuedVirtyAction, runVirtyAction, useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { ProductStudio } from "./ProductStudio";
 import { StoreDesigner } from "./StoreDesigner";
@@ -118,6 +126,8 @@ type BoutiqueExperienceProps = {
   onPortraitBlockedChange?: (blocked: boolean) => void;
   /** Buka panel Desain Toko 3D begitu butik siap (dari tombol "Desain 3D" di peta). */
   openDesignerOnReady?: boolean;
+  /** Aktifkan kemunculan otomatis panduan butik (di landing aktif setelah awan terbuka). */
+  tourReady?: boolean;
 };
 
 export function BoutiqueExperience({
@@ -130,6 +140,7 @@ export function BoutiqueExperience({
   landscapeGuardVariant = embedded ? "fullscreen" : "standalone",
   onPortraitBlockedChange,
   openDesignerOnReady = false,
+  tourReady,
 }: BoutiqueExperienceProps = {}) {
   const router = useRouter();
   const { resolvedTheme, reducedMotion } = useTheme();
@@ -171,6 +182,33 @@ export function BoutiqueExperience({
   useEffect(() => {
     onPortraitBlockedChange?.(isPortraitBlocked);
   }, [isPortraitBlocked, onPortraitBlockedChange]);
+
+  const allowTour = (tourReady ?? !embedded) && !isPortraitBlocked;
+  const tourSteps = useMemo(
+    () => buildBoutiqueTourSteps({ embedded, canEdit, isStore: Boolean(store) }),
+    [embedded, canEdit, store],
+  );
+  const tour = useSpotlightTour({
+    storageKey: embedded ? BOUTIQUE_DEMO_TOUR_KEY : BOUTIQUE_TOUR_KEY,
+    steps: tourSteps,
+    autoStart: allowTour,
+    activeAllowed: allowTour,
+    blocked:
+      loadingSamples ||
+      isPortraitBlocked ||
+      studioOpen ||
+      designerOpen ||
+      cartOpen ||
+      checkoutOpen ||
+      selected !== null,
+    syncDeps: [canEdit, embedded],
+  });
+
+  useEffect(() => {
+    if (tour.open && document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+  }, [tour.open]);
 
   useEffect(() => {
     setCartItems(loadStoredCart(storeId));
@@ -228,9 +266,15 @@ export function BoutiqueExperience({
 
   useEffect(() => {
     engineRef.current?.setOverlayOpen(
-      selected !== null || cartOpen || studioOpen || checkoutOpen || isPortraitBlocked,
+      selected !== null ||
+        cartOpen ||
+        studioOpen ||
+        checkoutOpen ||
+        designerOpen ||
+        tour.open ||
+        isPortraitBlocked,
     );
-  }, [selected, cartOpen, studioOpen, checkoutOpen, isPortraitBlocked]);
+  }, [selected, cartOpen, studioOpen, checkoutOpen, designerOpen, tour.open, isPortraitBlocked]);
 
   useEffect(() => {
     engineRef.current?.setCartCount(cartItems.length);
@@ -959,6 +1003,7 @@ export function BoutiqueExperience({
           <button
             className="action-button cart-toggle"
             type="button"
+            data-tour="boutique-cart"
             onClick={() => (cartOpen ? closeCart() : setCartOpen(true))}
             aria-expanded={cartOpen}
             aria-label={`Keranjang belanja, ${cartItems.length} produk`}
@@ -967,67 +1012,80 @@ export function BoutiqueExperience({
             <ShoppingBasket aria-hidden="true" />
             {cartItems.length > 0 ? <span className="cart-count">{cartItems.length}</span> : null}
           </button>
-          {store ? null : (
-          <button
-            className="action-button"
-            type="button"
-            onClick={reloadSamples}
-            disabled={loadingSamples}
-            aria-label={loadingSamples ? "Memuat koleksi contoh" : "Muat contoh"}
-            data-tooltip={loadingSamples ? "Memuat koleksi…" : "Muat contoh"}
-          >
-            <RefreshCw className={loadingSamples ? "is-spinning" : ""} aria-hidden="true" />
-          </button>
-          )}
-          {store ? null : (
-          <button
-            className="action-button action-button--danger"
-            type="button"
-            onClick={clearStore}
-            disabled={loadingSamples || productCount === 0}
-            aria-label="Kosongkan toko"
-            data-tooltip="Kosongkan rak"
-          >
-            <Trash2 aria-hidden="true" />
-          </button>
-          )}
-          {canEdit ? (
-          <button
-            className="action-button"
-            type="button"
-            onClick={() => {
-              setCartOpen(false);
-              setDesignerOpen(true);
-            }}
-            aria-expanded={designerOpen}
-            aria-label="Desain toko 3D"
-            data-tooltip="Desain toko"
-          >
-            <Palette aria-hidden="true" />
-          </button>
-          ) : null}
-          {canEdit ? (
-          <button
-            className="action-button action-button--primary"
-            type="button"
-            onClick={() => setStudioOpen(true)}
-            disabled={loadingSamples}
-            aria-label={`Tambah produk, maksimal ${MAX_PRODUCTS_PER_CATEGORY} per kategori`}
-            data-tooltip="Tambah produk"
-          >
-            <Plus aria-hidden="true" />
-          </button>
-          ) : null}
-          <button
-            className="action-button"
-            type="button"
-            onClick={() => setInputMode(nextInputMode)}
-            aria-label={`Mode kontrol: ${inputModeLabel}. Ketuk untuk mengganti.`}
-            data-tooltip={`Mode kontrol: ${inputModeLabel}`}
-          >
-            <InputModeIcon aria-hidden="true" />
-          </button>
-          <ThemeToggle />
+          <div className="boutique-action-group" data-tour="boutique-owner-tools">
+            {store ? null : (
+            <button
+              className="action-button"
+              type="button"
+              onClick={reloadSamples}
+              disabled={loadingSamples}
+              aria-label={loadingSamples ? "Memuat koleksi contoh" : "Muat contoh"}
+              data-tooltip={loadingSamples ? "Memuat koleksi…" : "Muat contoh"}
+            >
+              <RefreshCw className={loadingSamples ? "is-spinning" : ""} aria-hidden="true" />
+            </button>
+            )}
+            {store ? null : (
+            <button
+              className="action-button action-button--danger"
+              type="button"
+              onClick={clearStore}
+              disabled={loadingSamples || productCount === 0}
+              aria-label="Kosongkan toko"
+              data-tooltip="Kosongkan rak"
+            >
+              <Trash2 aria-hidden="true" />
+            </button>
+            )}
+            {canEdit ? (
+            <button
+              className="action-button"
+              type="button"
+              onClick={() => {
+                setCartOpen(false);
+                setDesignerOpen(true);
+              }}
+              aria-expanded={designerOpen}
+              aria-label="Desain toko 3D"
+              data-tooltip="Desain toko"
+            >
+              <Palette aria-hidden="true" />
+            </button>
+            ) : null}
+            {canEdit ? (
+            <button
+              className="action-button action-button--primary"
+              type="button"
+              onClick={() => setStudioOpen(true)}
+              disabled={loadingSamples}
+              aria-label={`Tambah produk, maksimal ${MAX_PRODUCTS_PER_CATEGORY} per kategori`}
+              data-tooltip="Tambah produk"
+            >
+              <Plus aria-hidden="true" />
+            </button>
+            ) : null}
+          </div>
+          <div className="boutique-action-group" data-tour="boutique-view-tools">
+            <button
+              className="action-button"
+              type="button"
+              onClick={() => setInputMode(nextInputMode)}
+              aria-label={`Mode kontrol: ${inputModeLabel}. Ketuk untuk mengganti.`}
+              data-tooltip={`Mode kontrol: ${inputModeLabel}`}
+            >
+              <InputModeIcon aria-hidden="true" />
+            </button>
+            <button
+              className="action-button"
+              type="button"
+              onClick={tour.restart}
+              aria-label="Panduan butik 3D"
+              data-tooltip="Panduan"
+            >
+              <HelpCircle aria-hidden="true" />
+            </button>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -1348,7 +1406,7 @@ export function BoutiqueExperience({
         onMove={moveWithStick}
       />
 
-      <aside className={`control-guide${showVirty ? " control-guide--with-virty" : ""}`} aria-label="Panduan kontrol butik">
+      <aside data-tour="boutique-controls" className={`control-guide${showVirty ? " control-guide--with-virty" : ""}`} aria-label="Panduan kontrol butik">
         <div className="control-guide__wasd" aria-hidden="true">
           <kbd>W</kbd>
           <div className="control-guide__row">
@@ -1409,6 +1467,21 @@ export function BoutiqueExperience({
           anchorClassName="bottom-4 right-4"
         />
       ) : null}
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={tourSteps.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next(false)}
+        onPrev={() => tour.prev(false)}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </ShellTag>
   );
 }
