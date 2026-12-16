@@ -3,6 +3,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Aperture,
   Camera,
   CameraOff,
   Check,
@@ -10,7 +11,6 @@ import {
   ImagePlus,
   Shirt,
   ShoppingBasket,
-  Sparkles,
   SwitchCamera,
   X,
 } from "lucide-react";
@@ -474,7 +474,7 @@ export const CameraFittingRoom = forwardRef<
                     }
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(65,105,225,0.3)] transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none sm:text-sm"
                   >
-                    <Sparkles className="size-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                    <Aperture className="size-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
                     <span>{hdBusy ? "Memproses…" : "Foto HD"}</span>
                   </button>
                 ) : null}
