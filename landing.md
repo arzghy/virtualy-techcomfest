@@ -1,31 +1,30 @@
-# Instruksi Pembuatan Landing Page 3D Interaktif (WebGL & Three.js) + Animasi Teleport ke Simulasi Toko Virtual 3D
+# Instruksi Pembuatan Landing Page 3D Interaktif (WebGL & Three.js) + Simulasi Toko Virtual 3D
 
-> **Cara Pakai Dokumen Ini:**  
-> Berikan file `landing.md` ini (bersama dengan file `virtual.md` di folder yang sama) kepada AI Coding Agent sebagai spesifikasi utama pembuatan Landing Page 3D. AI wajib membangun seluruh pengalaman *scrollytelling* 3D dari Hero hingga transisi teleportasi masuk ke **Simulasi Toko Virtual 3D** yang sudah terisi lengkap ke-10 jenis pakaian 3D.
-
----
-
-## Peran & Tujuan Utama untuk AI
-
-Kamu adalah **Senior Creative Technologist & WebGL/Three.js Engineer** (ahli Three.js, GLSL shaders/efek transisi, GSAP ScrollTrigger / smooth scrollytelling, Mapbox GL JS, dan UI/UX imersif).
-
-Tugasmu adalah membangun **Landing Page 3D Interaktif berbasis WebGL & Three.js** yang menyatukan cerita visual, maskot 3D, showcase fitur, dan simulasi toko virtual yang dapat langsung dijelajahi:
-1. **Hero Section 3D dengan Mouse-Parallax Camera:** Kamera 3D bergerak halus mengikuti posisi kursor user secara real-time.
-2. **Section Perkenalan Maskot Burung 3D — "Virty":** Perkenalan maskot burung yang lucu, ekspresif, dan interaktif.
-3. **Section Penjelasan 3 Fitur Inti:** **Virtual Shop**, **Spasial Map (Mapbox)**, dan **AI Calling Function** (AI yang bisa *Create, Update, Search* di keseluruhan database proyek).
-4. **Animasi Teleportasi Berbasis Scroll:** Efek transisi portal/warp sinematik saat scroll mencapai bagian akhir.
-5. **Simulasi Toko Virtual 3D Pre-Populated (Integrasi `virtual.md`):** Pengunjung langsung masuk ke ruangan Toko Virtual 3D menghadap jendela besar berpemandangan indah (sesuai `virtual.md`) dengan **seluruh 10 jenis pakaian 3D sudah otomatis ter-display** di masing-masing rak kategorinya.
+> **Status & Cara Pakai Dokumen Ini:**  
+> Dokumen `landing.md` ini (bersama `virtual.md` dan `AGENTS.md`) adalah spesifikasi Landing Page **Virtualy** yang telah diperbarui mengikuti desain dan implementasi final. Mencakup **Splash Screen Royal Blue**, **Navbar Kapsul Kaca**, **Hero 3D dengan *mouse-parallax***, **transisi awan & kawanan burung**, perkenalan maskot **Virty**, showcase fitur, **Footer Ilustratif**, peluncur **`VirtyGaze`**, dan **Simulasi Toko Virtual 3D (`/simulation`)** berisi 10 jenis pakaian 3D.
 
 ---
 
-## Arsitektur Teknis & Stack yang Direkomendasikan
+## Peran & Tujuan Utama
 
-- **3D WebGL Engine:** **Three.js** (atau React + `@react-three/fiber` + `@react-three/drei`) dengan satu `<canvas>` WebGL *full-screen fixed* untuk transisi mulus antar-section (menghindari kedipan/reload WebGL saat teleport).
-- **Scroll Choreography:** **GSAP + ScrollTrigger** (opsional dipadukan **Lenis** untuk *smooth scrolling*) untuk mengontrol keyframe posisi kamera, rotasi objek, dan pemicu teleportasi berdasarkan progres scroll (`0%` → `100%`).
-- **Spasial Map Preview:** **Mapbox GL JS** (`mapbox-gl`) dengan dukungan *3D buildings/pitch*, custom pin toko UMKM, serta *fallback* mode interaktif demo apabila token `VITE_MAPBOX_TOKEN` belum diisi di `.env`.
-- **Aset 3D (`.glb`):**
-  - 10 file template pakaian `.glb` dari `public/models/templates/` (mengacu pada spesifikasi `virtual.md`).
-  - 1 model 3D maskot burung `public/models/virty_mascot.glb` (dapat di-generate via script prosedural `.glb` atau dibangun sebagai grup mesh Three.js terstruktur dengan animasi).
+Membangun **Landing Page 3D Interaktif berbasis WebGL & Three.js** yang menyatukan cerita visual, maskot **Virty**, showcase fitur, dan simulasi toko virtual yang dapat langsung dijelajahi:
+1. **Splash Screen & Navbar Kapsul Kaca:** Layar pembuka animatif bernuansa Royal Blue (`#4169E1`) dengan logo `virtualy.` (`#FFFFFF` + titik `#8FCDF3`), musik latar butik, serta navbar kapsul kaca (*glassmorphism*) dengan kontrol audio (play/pause), pengalih tema **Pagi/Malam** (ikon matahari/bulan), dan tombol **Masuk**.
+2. **Hero Section 3D dengan *Mouse-Parallax Camera*:** Panggung butik virtual 3D (`Brand Lokal Indonesia, Lebih Dekat Dijelajahi.`) dengan kamera bergerak halus mengikuti posisi kursor.
+3. **Transisi Awan & Burung + Perkenalan Maskot "Virty":** Transisi lapisan awan dan kawanan burung saat *scroll* menuju bab cerita, perkenalan maskot burung **Virty** (dominan putih `#FFFFFF`, aksen `#4169E1` & `#8FCDF3`), serta peluncur **`VirtyGaze`** di pojok kanan bawah yang matanya melacak kursor.
+4. **Bab Showcase Fitur:** Alur 4 langkah (*Cari toko → Coba gaya → Ambil langsung*), *Etalase Pembeli & Pemilik Toko* (beserta pratinjau peta **MapLibre GL JS** & katalog), *Fitting Room Preview*, *Pickup Pass* (`VL-24K8-7M`), *Virty Conversation Card*, FAQ, hingga **Footer Ilustratif** dengan Virty bertengger di atap.
+5. **Simulasi Toko Virtual 3D (`/simulation`, Integrasi `virtual.md`):** Pengunjung dapat langsung masuk ke ruangan Toko Virtual 3D menghadap jendela panorama besar dengan **10 jenis pakaian 3D sudah otomatis ter-display** di rak kategorinya.
+
+---
+
+## Arsitektur Teknis & Stack Aktual
+
+- **3D WebGL Engine:** **Three.js** (`^0.180.0`) + **`@react-three/fiber`** + **`@react-three/drei`** dengan lazy-loading, kontrol `prefers-reduced-motion`, serta `dispose()` teratur.
+- **Animasi & Scroll Choreography:** **Framer Motion (`12.23.26`)** + `IntersectionObserver` + animasi CSS responsif (menggantikan GSAP ScrollTrigger).
+- **Tipografi & Warna:** **`Bitter`** (`--font-brand`) untuk logo/judul + **`Poppins`** (`--font-poppins`) untuk teks antarmuka; palet `#4169E1`, `#8FCDF3`, `#CFEFF2`, `#6FA8E8`, `#1D3557`, `#FFFFFF`.
+- **Spasial Map Preview:** Pratinjau lokasi & peta toko menggunakan **MapLibre GL JS (`^5.24.1`)** dan data demo lokal sehingga tidak tergantung token berbayar saat pengunjung menjelajah landing page.
+- **Aset 3D & Gambar:**
+  - 10 file template pakaian `.glb` dari `frontend/public/models/templates/` + `virty_mascot.glb`.
+  - Aset maskot `frontend/public/images/virty/` (`head.webp`, `head-gaze.webp`, `sapaan.webp`).
 
 ---
 
@@ -82,11 +81,11 @@ Saat user terus men-scroll, landing page menampilkan **3 sub-section fitur utama
 - **Penjelasan:** Pemilik UMKM cukup mengunggah foto pakaian biasa, sistem otomatis mengekstrak warna & motif kainnya ke dalam **10 template pakaian 3D (`.glb`)** dan langsung memajangnya di butik virtual 3D yang bisa dijelajahi pembeli dari browser.
 - **Visual 3D Pendukung:** Panggung 3D menampilkan rotasi pameran mini dari beberapa template pakaian `.glb` (kaos, kemeja, jaket, rok, sepatu) yang berganti warna & motif secara halus sebagai demonstrasi visual.
 
-#### Fitur 2 — Spasial Map (Terintegrasi dengan Mapbox)
-- **Penjelasan:** Menjembatani dunia virtual dan lokasi nyata UMKM menggunakan **Mapbox GL JS**. Pengunjung bisa menjelajahi peta spasial 3D untuk mencari toko UMKM fashion di sekitar mereka, melihat informasi lokasi/jarak/kategori produk, lalu langsung masuk ke Toko Virtual 3D milik toko tersebut dari pin peta.
+#### Fitur 2 — Spasial Map (Terintegrasi dengan MapLibre GL JS & PostGIS)
+- **Penjelasan:** Menjembatani dunia virtual dan lokasi nyata UMKM menggunakan **MapLibre GL JS**. Pengunjung bisa menjelajahi peta spasial 3D untuk mencari toko UMKM fashion di sekitar mereka, melihat informasi lokasi/jarak/kategori produk, lalu langsung masuk ke Toko Virtual 3D milik toko tersebut dari pin peta.
 - **Visual / Komponen Interaktif:**
-  - Tampilkan **preview kartu Peta Spasial interaktif berbasis Mapbox GL JS** (*tilted 3D building view*, beberapa *custom marker* toko fashion UMKM dengan popup nama toko, kategori unggulan, dan tombol *"Kunjungi Toko 3D"*).
-  - Sediakan konfigurasi `VITE_MAPBOX_TOKEN` di `.env.example`, dan pastikan komponen memiliki *graceful fallback* peta vektor/stylized interaktif jika token Mapbox belum dimasukkan saat pengujian lokal agar halaman tidak pernah *blank/error*.
+  - Tampilkan **preview kartu Peta Spasial interaktif** (tampilan kota 3D, *custom marker* toko fashion UMKM dengan popup nama toko, kategori unggulan, dan tautan ke simulasi).
+  - Tidak memerlukan kunci API peta berbayar untuk merender kanvas peta dasar; geocoding alamat opsional memakai `NEXT_PUBLIC_MAPBOX_TOKEN` atau Nominatim gratis.
 
 #### Fitur 3 — AI Calling Function (Asisten AI Terhubung Penuh ke Database Proyek)
 - **Penjelasan:** Ditenagai oleh **AI Function Calling / Tool Use** (diwakili oleh Virty) yang tidak sekadar mengobrol, tetapi **terhubung langsung ke keseluruhan database proyek** untuk mengeksekusi aksi nyata secara aman:
@@ -144,38 +143,28 @@ Begitu kilatan teleport mereda, kamera mendarat mulus di titik masuk **Toko Virt
 
 ---
 
-## Struktur Proyek & Urutan Eksekusi AI
+## Struktur Modul Aktual & Checklist Kriteria Selesai (*Definition of Done*)
 
-Pastikan integrasi antara `landing.md` dan `virtual.md` berjalan rapi dalam satu proyek terpadu:
+Implementasi landing page dan simulasi 3D tersebar rapi di `frontend/src/components/landing/` dan `frontend/src/store3d/`:
 
 ```text
+frontend/
 ├── public/
+│   ├── images/virty/                   # head.webp, head-gaze.webp, sapaan.webp
 │   └── models/
-│       ├── virty_mascot.glb            # Model 3D maskot burung Virty (atau procedural builder)
+│       ├── virty_mascot.glb            # Model 3D maskot burung Virty
 │       └── templates/                  # 10 template pakaian .glb sesuai virtual.md
-│           ├── 01_kaos_lengan_pendek.glb
-│           ├── ...
-│           └── 10_jaket.glb
 └── src/
-    ├── landing/
-    │   ├── LandingExperience.ts        # Pengelola stage 3D Hero, Virty, Fitur & ScrollTrigger
-    │   ├── MouseParallaxCamera.ts      # Controller kamera halus mengikuti kursor (lerp + batas sudut)
-    │   ├── VirtyMascot.ts              # Mesh/loader Virty + idle, eye-tracking kursor, & animasi terbang
-    │   ├── TeleportTransition.ts       # Portal cahaya, FOV warp, speed-lines, & flash transisi scene
-    │   ├── FeatureMapboxCard.ts        # Komponen Spasial Map berbasis Mapbox GL JS (+ fallback demo)
-    │   └── FeatureAICallingDemo.ts     # Demo visual interaktif AI Calling Function (Create/Update/Search)
-    ├── store3d/                        # Modul Toko Virtual 3D mengacu pada virtual.md
-    │   ├── BoutiqueRoom.ts             # Ruangan butik + jendela besar berpemandangan indah
-    │   ├── DisplayRacks.ts             # 10 unit rak/podium display
-    │   ├── GarmentLoader.ts            # Loader 10 .glb + cloning warna/motif
-    │   └── DemoCollectionSeeder.ts     # Auto-populate 10 jenis pakaian 3D saat masuk simulasi
-    └── App.ts                          # Orkestrasi transisi mulus Landing <-> Simulasi Toko Virtual 3D
+    ├── app/
+    │   ├── page.tsx                    # Halaman Landing Page 3D utama
+    │   └── simulation/page.tsx         # Simulasi Toko Virtual 3D pre-populated
+    ├── components/landing/             # Splash screen, Navbar kapsul kaca, Hero 3D, transisi awan & burung, VirtyGaze, showcase fitur, Footer ilustratif
+    └── store3d/                        # BoutiqueRoom, DisplayRacks, VirtyMascot, catalog & engine butik 3D
 ```
 
-### Checklist Kriteria Selesai (*Definition of Done*):
-- [ ] **Hero 3D** tampil penuh dengan WebGL/Three.js dan kamera bergerak mulus mengikuti kursor (`pointermove` + damping).
-- [ ] **Section Virty** menampilkan maskot burung 3D yang lucu, beranimasi, menatap kursor, dan memperkenalkan dirinya.
-- [ ] **Section Fitur** menjelaskan lengkap **Virtual Shop**, **Spasial Map (Mapbox GL JS)**, dan **AI Calling Function (Create, Update, Search di keseluruhan database)** lengkap dengan visual interaktif.
-- [ ] **Animasi Teleport** terpicu mulus saat scroll sampai akhir (atau klik tombol Teleport) dengan portal, FOV warp, partikel kecepatan, dan transisi cahaya tanpa reload halaman.
-- [ ] **Simulasi Toko Virtual 3D** mendarat di ruangan sesuai `virtual.md` (menghadap jendela besar berpemandangan indah) dengan **seluruh 10 jenis pakaian 3D sudah ter-display rapi di raknya**, dapat dijelajahi, diklik, dan memiliki tombol kembali ke Landing Page.
-- [ ] Performa tetap responsif (optimasi *draw calls*, *disposal* memori aman, dan tampilan adaptif untuk layar desktop maupun mobile).
+### Checklist Kriteria Selesai:
+- [x] **Splash Screen & Navbar Kaca:** Layar pembuka Royal Blue beranimasi, logo `virtualy.` dengan titik `#8FCDF3`, audio latar, tombol matahari/bulan tema, dan CTA **Masuk**.
+- [x] **Hero 3D:** Tampil penuh dengan WebGL/Three.js dan kamera bergerak mulus mengikuti kursor (`pointermove` + damping).
+- [x] **Section Virty & `VirtyGaze`:** Menampilkan maskot Virty putih-biru interaktif + peluncur chat melayang dengan mata yang mengikuti kursor.
+- [x] **Section Fitur & Footer Ilustratif:** Menjelaskan lengkap **Alur**, **Etalase Virtual Shop & Peta Spasial**, **Fitting Room 3D**, **Pickup Pass**, **Virty AI**, FAQ, dan **Footer Ilustratif** dengan Virty di atap.
+- [x] **Simulasi Toko Virtual 3D (`/simulation`):** Masuk ke ruangan sesuai `virtual.md` (menghadap jendela besar berpemandangan indah) dengan **seluruh 10 jenis pakaian 3D sudah ter-display rapi**, dapat dijelajahi (wajib *landscape* di mobile), diklik, dicoba di Ruang Coba, dan disertai panduan **Spotlight Tour**.

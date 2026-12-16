@@ -154,9 +154,9 @@ Sediakan deteksi otomatis sekaligus opsi pilihan mode bagi user saat upload:
 1. **Kontrol Jelajah Toko Virtual 3D:**
    - Drag mouse / sentuh layar untuk melihat sekeliling + scroll untuk zoom, serta dukungan tombol `W A S D` / tombol panah atau klik titik lantai/rak untuk berpindah posisi di dalam toko.
    - Bar navigasi cepat (*Quick View Pills*): tombol **"Tampilan Utama & Jendela"**, ditambah tombol pintas ke masing-masing zona/kategori rak agar mudah dijelajahi di laptop maupun HP.
-2. **Modal / Panel "+ Tambah Produk" dengan Live 3D Preview:**
-   - Input: **Nama Produk**, **Kategori (dropdown 10 jenis pakaian)**, **Harga (Rp)**, **Stok/Ukuran**, **Upload Foto Pakaian**, serta **Mode Motif** (*Otomatis / Polos / Motif Kain Berulang / Sablon Depan* + slider *Skala Motif*).
-   - Tampilkan **Preview 3D Kecil secara Live** di dalam form begitu foto selesai dipilih, sehingga user bisa melihat hasil warna & motif pada model 3D sebelum menekan tombol **"Pajang di Toko Virtual"**.
+2. **Panel "+ Tambah Produk" (`ProductStudio`) dengan Live 3D Preview:**
+   - Input wajib: **Foto Pakaian** (dipotong lewat `ImageCropper` 4:3; warna & motif diekstrak otomatis tanpa input warna manual), **Nama Produk**, **Kategori (dropdown 10 jenis pakaian)**, **Harga (Rp)**, **Diskon (%)**, **Stok**, **Ukuran** (wajib diisi, dipisahkan koma), serta **Mode Tekstur** (*Deteksi otomatis / Polos / Motif berulang / Sablon depan* + slider *Skala motif*).
+   - Tampilkan **Preview 3D Live (`GarmentPreview`)** sebelum menekan tombol **"Pajang di toko virtual"**, dilengkapi panduan **Spotlight Tour**.
 3. **Interaksi Klik Produk di Rak (3D Raycasting):**
    - Saat kursor diarahkan (*hover*) ke pakaian di rak: tampilkan efek *highlight* halus beserta label melayang berisi nama & harga.
    - Saat pakaian di rak **diklik**: buka kartu detail produk yang menampilkan tampilan dekat 3D yang bisa diputar 360°, foto asli yang di-upload user, swatch warna yang terekstrak, kategori, harga, tombol **"Tambah ke Keranjang"**, dan tombol **"Hapus dari Rak"**.
@@ -165,40 +165,27 @@ Sediakan deteksi otomatis sekaligus opsi pilihan mode bagi user saat upload:
 
 ---
 
-## 6. Struktur Proyek & Langkah Eksekusi Berurutan untuk AI
+## 6. Struktur Aktual & Status Penyelesaian (*Definition of Done*)
 
-Kerjakan secara berurutan tanpa melewati satu pun tahap:
+```text
+├── services/vision/
+│   ├── main.py                              # FastAPI POST /vision/extract-garment (OpenCV + Pillow + scikit-learn)
+│   └── scripts/generate_glb_templates.py    # Generator 10 template .glb + virty_mascot.glb
+├── frontend/
+│   ├── public/models/
+│   │   ├── virty_mascot.glb
+│   │   └── templates/                       # 01_kaos_lengan_pendek.glb ... 10_jaket.glb
+│   └── src/
+│       ├── store3d/                         # BoutiqueEngine, BoutiqueRoom, ScenicWindowView, DisplayRacks, GarmentLoader, store-theme, catalog, storage
+│       ├── utils/imageColorPattern.ts       # Ekstraksi warna dominan & tekstur motif ke material .glb
+│       └── components/boutique/
+│           ├── BoutiqueExperience.tsx       # Pengalaman toko 3D + HUD + kontrol
+│           ├── ProductStudio.tsx            # Upload foto 4:3 wajib + Live 3D preview
+│           └── StoreDesigner.tsx            # Kustomisasi tema interior butik 3D
+```
 
-1. **Inisialisasi Proyek Web 3D** (Vite + Three.js atau React + `@react-three/fiber` + `@react-three/drei`, gunakan struktur modular yang bersih):
-   ```text
-   ├── scripts/
-   │   └── generate_glb_templates.py   # (atau .mjs) Generator otomatis 10 file .glb
-   ├── public/
-   │   └── models/
-   │       └── templates/
-   │           ├── 01_kaos_lengan_pendek.glb
-   │           ├── 02_kaos_lengan_panjang.glb
-   │           ├── 03_celana_panjang.glb
-   │           ├── 04_celana_pendek.glb
-   │           ├── 05_sepatu.glb
-   │           ├── 06_rok_panjang.glb
-   │           ├── 07_rok_pendek.glb
-   │           ├── 08_kemeja_lengan_pendek.glb
-   │           ├── 09_kemeja_lengan_panjang.glb
-   │           └── 10_jaket.glb
-   └── src/
-       ├── store3d/
-       │   ├── BoutiqueRoom.ts         # Arsitektur toko, jendela panorama besar, pencahayaan
-       │   ├── ScenicWindowView.ts     # Pemandangan alam berlapis di luar jendela besar
-       │   ├── DisplayRacks.ts         # 10 unit rak/podium + manajemen slot koordinat produk
-       │   └── GarmentLoader.ts        # Loader .glb, cloning, dan aplikasi warna/motif ke mesh
-       ├── utils/
-       │   └── imageColorPattern.ts    # Isolasi background + ekstraksi warna dominan & tekstur motif
-       └── ui/
-           ├── AddProductModal.ts      # Form upload foto + Live 3D preview sebelum dipajang
-           └── ProductDetailDrawer.ts  # Popup klik produk di rak + keranjang belanja
-   ```
-2. **Jalankan Script Generator `.glb` Terlebih Dahulu:** Pastikan ke-10 file `.glb` benar-benar terbuat di `public/models/templates/`, tidak korup, memiliki `TEXCOORD_0` (UV) valid, dan memiliki material bernama `mat_fabric_primary`.
-3. **Bangun Toko Virtual 3D + Jendela Besar + Pemandangan + 10 Rak Display:** Pastikan saat toko pertama kali dibuka kamera langsung menampilkan interior toko yang hangat menghadap jendela besar berpemandangan indah dengan 10 rak kategori yang tertata rapi.
-4. **Hubungkan Alur Upload Foto → Ekstraksi Warna & Motif → Spawn 3D di Rak:** Uji coba dengan mengunggah gambar pakaian polos dan pakaian bermotif pada beberapa kategori berbeda untuk memastikan objek `.glb` tampil di slot rak yang benar dengan warna & motif yang sesuai.
-5. **Verifikasi Akhir:** Jalankan build & dev server, pastikan tidak ada *error* di console, performa lancar, dan seluruh 10 template pakaian dapat dipajang serta diklik di dalam toko virtual.
+### Checklist Kriteria Selesai:
+- [x] Ke-10 file template `.glb` dan `virty_mascot.glb` terbuat di `frontend/public/models/` dengan `TEXCOORD_0` valid dan material `mat_fabric_primary`.
+- [x] Toko Virtual 3D menampilkan ruang butik modern menghadap jendela kaca panorama berpemandangan indah serta 10 rak kategori tertata rapi (dan mendukung kustomisasi tema lewat `StoreDesigner`).
+- [x] Pipeline upload foto 4:3 → ekstraksi warna & motif → tampil di Live Preview & rak 3D terintegrasi penuh (lokal di browser maupun database backend).
+- [x] Lulus `typecheck` (`tsc --noEmit`), `next build`, dan test `services/vision`.

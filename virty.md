@@ -63,9 +63,9 @@
 
 ## Peran & Tujuan Utama untuk AI
 
-Kamu adalah **Senior AI Agent Engineer & Fullstack Developer** (ahli LLM Function Calling / Tool Use, keamanan RBAC backend, integrasi Audio/Speech-to-Text Groq Whisper + Web Speech API, dan sinkronisasi UI real-time dengan Mapbox & Three.js).
+Kamu adalah **Senior AI Agent Engineer & Fullstack Developer** (ahli LLM Function Calling / Tool Use, keamanan RBAC backend, integrasi Audio/Speech-to-Text Groq Whisper + Web Speech API, dan sinkronisasi UI real-time dengan MapLibre & Three.js).
 
-Tugasmu adalah membangun fitur **Virty AI Assistant** yang dapat diakses dari **Dashboard Peta Mapbox** maupun dari dalam **Toko Virtual 3D**:
+Tugasmu adalah membangun fitur **Virty AI Assistant** yang hadir di **Dashboard Peta Spasial (`MapLibre`)**, **Toko Virtual 3D (`/simulation/[storeName]`)**, **Ruang Coba**, **Pesanan & Voucher**, serta **Profil**:
 1. **Input Dual-Mode (Ketikan + Suara Mic):** User dapat mengetik pesan (plus opsional melampirkan foto produk) atau berbicara langsung lewat tombol mikrofon yang ditranskripsikan ke teks menggunakan **Groq Whisper (`whisper-large-v3-turbo`, free tier)** — dengan **Web Speech API browser** sebagai fallback gratis bila Groq tidak dikonfigurasi atau sedang gagal.
 2. **Pencarian Menyeluruh Database (Untuk SEMUA User):** Seluruh user yang login (pembeli, pengunjung, maupun pemilik toko) dapat meminta Virty mencari informasi apa pun di seluruh database proyek — produk, harga, diskon, ukuran, warna, stok, toko terdekat (data spasial), rating, review, hingga statistik ringkas proyek.
 3. **Manajemen Produk Otomatis (Khusus User Pembuat Toko):** User yang memiliki toko dapat menyuruh Virty lewat teks atau suara untuk **menambah (*Create*), mengedit/mengubah (*Update*), dan menghapus produk** pada **tokonya sendiri**, sekaligus **otomatis menyinkronkan tampilan 3D (`.glb`)** di Toko Virtual 3D milik toko tersebut!
@@ -232,18 +232,19 @@ Daftarkan seluruh fungsi berikut pada konfigurasi LLM Function Calling (kompatib
      }
      ```
 3. **Reaksi Otomatis UI dari `ui_actions` & `cards`:**
-   - **Kartu Toko di Chat:** Menampilkan gambar, nama, rating, serta 2 tombol aksi cepat: **"Lihat di Peta"** (`map.flyTo` ke pin toko di Mapbox) & **"Kunjungi Toko 3D"** (teleport masuk ke Toko Virtual 3D).
+   - **Kartu Toko di Chat:** Menampilkan gambar, nama, rating, serta 2 tombol aksi cepat: **"Lihat di Peta"** (`flyTo` ke pin toko di MapLibre Dashboard) & **"Kunjungi Toko 3D"** (masuk ke `/simulation/[storeName]`).
    - **Kartu Produk di Chat:** Menampilkan foto, warna swatch, harga/diskon, stok, serta tombol **"Lihat di Rak 3D"** (jika sedang di dalam toko 3D, kamera langsung fokus ke rak kategori produk tersebut).
    - **Sinkronisasi Live 3D:** Ketika Virty mengeksekusi `create_product`, `update_product`, `bulk_update_my_products`, atau `delete_product`, scene Toko Virtual 3D langsung me-refresh rak secara real-time tanpa reload halaman.
 
 ---
 
-## 5. UI Floating Virty Companion & Integrasi Lampiran Foto
+## 5. UI Floating Virty Companion (`VirtyGaze`), Panduan Panel & Lampiran Foto
 
-1. **Tombol Melayang Maskot Virty (Pojok Kanan Bawah):**
-   - Selalu tersedia di **Dashboard Peta Mapbox** maupun di dalam **Toko Virtual 3D**.
-   - Menampilkan avatar/mini 3D maskot burung **Virty** dengan indikator status (*Idle*, *Mendengarkan Mic*, *Berpikir / Memanggil Database*).
-2. **Panel Chat Virty:**
+1. **Tombol Melayang Kepala Virty (`VirtyGaze`, Pojok Kanan Bawah):**
+   - Hadir di **Dashboard**, **Toko Virtual 3D**, **Ruang Coba**, **Pesanan & Voucher**, dan **Profil** (sementara landing page memakai demo interaktif `AskVirty` dengan peluncur mata yang senada).
+   - Menampilkan SVG kepala Virty (`VirtyGaze.tsx`, `/images/virty/head-gaze.webp`) yang matanya **melacak kursor saat berada di dekat peluncur**, berkedip lembut, dan disertai pil kaca **"Tanya Virty"** dengan indikator status (*Idle*, *Mendengarkan Mic*, *Memeriksa Database*).
+2. **Panel Chat Virty & Panduan Spotlight:**
+   - **Header & Panduan:** Dilengkapi avatar kepala Virty, status aktivitas real-time, tombol hapus riwayat, serta tombol **`?`** untuk memutar ulang **Spotlight Tour** di dalam panel chat (`virty-header`, `virty-prompts`, `virty-composer`).
    - **Input Bar Lengkap:**
      - Kolom ketik pesan (`Enter` untuk kirim).
      - **Tombol Mic (Groq Whisper STT, fallback Web Speech API):** Rekam suara → indikator gelombang suara + timer → otomatis transkripsi via `POST /api/v1/virty/stt` → kirim ke Virty.
@@ -268,28 +269,35 @@ AI_PROVIDER=openai
 AI_API_KEY=your_openai_api_key_here
 AI_MODEL=gpt-4.1-mini
 
-# Mapbox (dari dashboard.md)
-VITE_MAPBOX_TOKEN=your_mapbox_public_token_here
+# Opsional geocoding alamat dashboard
+NEXT_PUBLIC_MAPBOX_TOKEN=your_optional_mapbox_token_here
 ```
 
 ```text
 ├── backend/internal/virty/        # Implementasi nyata (Golang)
-│   ├── handlers.go               # GET /api/v1/virty/status, POST /api/v1/virty/chat, POST /api/v1/virty/stt
+│   ├── handlers.go               # /status, /history (GET/DELETE), /chat, /chat/stream, /stt
 │   ├── stt_groq.go               # Proxy Groq Whisper (whisper-large-v3-turbo) + prompt istilah fashion
 │   ├── tools.go                  # Tool baca + tool tulis produk (RBAC owner_id)
 │   ├── tools_agent.go            # Tool agen: create_store, add_to_cart, try_on_product, dll.
+│   ├── memory.go                 # Riwayat percakapan virty_messages lintas perangkat
 │   └── agent.go                  # Agentic loop + ui_actions
-└── frontend/src/virty/
-    ├── VirtyWidget.tsx           # Floating avatar Virty + panel chat + kartu produk/toko interaktif
-    ├── VoiceRecorder.ts          # MediaRecorder + waveform + kirim ke /api/v1/virty/stt
-    └── WebSpeech.ts              # Fallback STT browser (Web Speech API, lang id-ID)
+└── frontend/src/
+    ├── virty/
+    │   ├── virty-api.ts          # Client API chat, streaming SSE, konfirmasi & queue aksi
+    │   ├── VoiceRecorder.ts      # MediaRecorder + waveform + kirim ke /api/v1/virty/stt
+    │   └── WebSpeech.ts          # Fallback STT browser (Web Speech API, lang id-ID)
+    └── components/virty/
+        ├── VirtyWidget.tsx       # Panel chat, kartu, konfirmasi, panduan spotlight & mikrofon
+        ├── VirtyGaze.tsx         # Peluncur kepala Virty dengan mata melacak kursor
+        ├── VirtyAvatar.tsx       # Kepala Virty chat & strip langit VirtyFlight (matahari/bulan)
+        └── virty-launcher.css    # Gaya peluncur kaca Light/Dark Mode selaras landing page
 ```
 
 Pemotong foto bersama untuk unggahan produk: `frontend/src/components/ui/ImageCropper.tsx` — bingkai 4:3, geser/zoom/putar, hasil JPEG maks 1600 px; dipakai `ProductStudio` (manual) dan `VirtyWidget` (lewat Virty).
 
 ### Checklist Kriteria Selesai (*Definition of Done*):
-- [ ] User dapat berinteraksi dengan Virty menggunakan **ketikan teks** maupun **suara/mic** yang ditranskripsikan melalui **Groq Speech-to-Text (`whisper-large-v3-turbo`)** via backend proxy aman, dengan fallback **Web Speech API** bila key kosong.
-- [ ] **Semua user** dapat meminta Virty mencari seluruh informasi proyek dari database (produk, kategori, harga/diskon, warna, ukuran, stok, toko, lokasi spasial terdekat, rating, review, dan ringkasan database).
-- [ ] **User pemilik toko** dapat menyuruh Virty (via suara atau ketikan) untuk **menambah (wajib lampiran foto + cropper 4:3), mengedit, mengubah massal, dan menghapus produk di tokonya sendiri** dengan validasi keamanan `owner_id` di sisi backend; warna & motif 3D diambil dari foto, bukan input manual.
-- [ ] User non-pemilik atau pemilik toko lain **ditolak secara aman di backend** bila mencoba mengubah data toko milik orang lain.
-- [ ] Penambahan atau perubahan produk melalui Virty **langsung memperbarui tampilan objek 3D (`.glb`)** di Toko Virtual 3D secara real-time, dan hasil pencarian toko bisa langsung diarahkan ke pin Mapbox atau teleport ke Toko Virtual 3D.
+- [x] User dapat berinteraksi dengan Virty menggunakan **ketikan teks** maupun **suara/mic** yang ditranskripsikan melalui **Groq Speech-to-Text (`whisper-large-v3-turbo`)** via backend proxy aman, dengan fallback **Web Speech API** bila key kosong.
+- [x] **Semua user** dapat meminta Virty mencari seluruh informasi proyek dari database (produk, kategori, harga/diskon, warna, ukuran, stok, toko, lokasi spasial terdekat, rating, review, dan ringkasan database).
+- [x] **User pemilik toko** dapat menyuruh Virty (via suara atau ketikan) untuk **menambah (wajib lampiran foto + cropper 4:3), mengedit, mengubah massal, dan menghapus produk di tokonya sendiri** dengan validasi keamanan `owner_id` di sisi backend; warna & motif 3D diambil dari foto, bukan input manual.
+- [x] User non-pemilik atau pemilik toko lain **ditolak secara aman di backend** bila mencoba mengubah data toko milik orang lain.
+- [x] Penambahan atau perubahan produk melalui Virty **langsung memperbarui tampilan objek 3D (`.glb`)** di Toko Virtual 3D secara real-time, hasil pencarian toko terhubung ke peta **MapLibre**, dan panel dilengkapi peluncur **`VirtyGaze`** serta **Spotlight Tour**.
