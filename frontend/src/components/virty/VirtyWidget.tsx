@@ -1,12 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ImagePlus, Loader2, MapPin, Mic, Send, Square, Store, Trash2, X } from "lucide-react";
+import { Check, HelpCircle, ImagePlus, Loader2, MapPin, Mic, Send, Square, Store, Trash2, X } from "lucide-react";
+import { useTheme } from "@/components/theme-provider";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { VIRTY_TOUR_KEY, buildVirtyTourSteps } from "@/components/tour/panel-tour-steps";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
 import { cn } from "@/lib/utils";
 import { ApiError, isApiEnabled } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
 import { ImageCropper } from "@/components/ui/ImageCropper";
+import { VirtyAvatar as VirtyHeadImage } from "./VirtyAvatar";
+import { VirtyGaze } from "./VirtyGaze";
+import "./virty-launcher.css";
 import { prepareImageFile, uploadImage } from "@/lib/upload-image";
 import { setPendingMapFocus, storeSlug } from "@/dashboard/stores";
 import { CATEGORY_BY_ID, describeColor, formatRupiah } from "@/store3d/catalog";
@@ -100,26 +107,6 @@ function loadEntries(): ChatEntry[] {
   } catch {
     return [];
   }
-}
-
-/** Maskot Virty: burung bulat putih dengan aksen royal blue dan sky blue. */
-export function VirtyAvatar({ className, listening = false }: { className?: string; listening?: boolean }) {
-  return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <path d="M27 9c2-5 8-6 10-2-3 0-5 2-6 4z" fill="#4169E1" />
-      <ellipse cx="32" cy="36" rx="22" ry="21" fill="#FFFFFF" stroke="#D8E6F4" strokeWidth="1.5" />
-      <path d="M12 38c-4 6-3 12 3 14 2-5 4-9 5-14z" fill="#8FCDF3" />
-      <path d="M52 38c4 6 3 12-3 14-2-5-4-9-5-14z" fill="#4169E1" />
-      <circle cx="24" cy="33" r="4.4" fill="#1D3557" />
-      <circle cx="40" cy="33" r="4.4" fill="#1D3557" />
-      <circle cx="25.4" cy="31.6" r="1.4" fill="#FFFFFF" />
-      <circle cx="41.4" cy="31.6" r="1.4" fill="#FFFFFF" />
-      <circle cx="19" cy="41" r="3" fill="#8FCDF3" opacity="0.7" />
-      <circle cx="45" cy="41" r="3" fill="#8FCDF3" opacity="0.7" />
-      <path d={listening ? "M29 39h6l-3 4z" : "M29 39h6l-3 3z"} fill="#F2A33A" />
-      <path d="M22 53c6 3 14 3 20 0l-2 4c-5 2-11 2-16 0z" fill="#4169E1" />
-    </svg>
-  );
 }
 
 function ProductCard({ product }: { product: VirtyProductCard }) {
@@ -275,6 +262,7 @@ export interface VirtyWidgetProps {
 /** Tombol melayang Virty beserta panel chat, mikrofon, dan lampiran foto. */
 export function VirtyWidget({ getContext, canManageProducts = false, anchorClassName = "bottom-5 right-5" }: VirtyWidgetProps) {
   const router = useRouter();
+  const { reducedMotion } = useTheme();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<VirtyStatus | null>(null);
   const [entries, setEntries] = useState<ChatEntry[]>([]);
@@ -298,6 +286,21 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const stopRef = useRef<() => void>(() => undefined);
+
+  const promptsVisible = status?.chat === true && mode === "idle" && entries.length < 2;
+  const tourSteps = useMemo(
+    () => buildVirtyTourSteps({ canManageProducts, hasPrompts: promptsVisible }),
+    [canManageProducts, promptsVisible],
+  );
+  const tour = useSpotlightTour({
+    storageKey: VIRTY_TOUR_KEY,
+    steps: tourSteps,
+    activeAllowed: open,
+    autoStart: true,
+    autoStartDelayMs: 360,
+    blocked: Boolean(cropFile) || preparingPhoto,
+    syncDeps: [open, promptsVisible, mode, Boolean(photo)],
+  });
 
   useEffect(() => {
     const local = loadEntries();
@@ -701,16 +704,32 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
         <section
           role="dialog"
           aria-label="Obrolan dengan Virty"
-          className="pointer-events-auto flex h-[min(620px,calc(100dvh-7rem))] w-[min(380px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl"
+          className="pointer-events-auto flex h-[min(600px,calc(100dvh-9rem))] w-[min(380px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl"
         >
-          <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-            <VirtyAvatar className="size-9" listening={mode === "listening"} />
+          <header data-tour="virty-header" className="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span
+              className={cn(
+                "grid size-10 shrink-0 place-items-center rounded-full border border-line bg-sky/20",
+                mode === "listening" && "ring-2 ring-danger/40",
+              )}
+            >
+              <VirtyHeadImage className="size-8" />
+            </span>
             <div className="min-w-0 flex-1">
               <p className="font-display text-base font-semibold leading-tight">Virty</p>
               <p className="text-xs text-muted" aria-live="polite">
                 {statusLine}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={tour.restart}
+              className="rounded-lg p-1.5 text-muted transition-colors hover:bg-canvas-soft hover:text-ink"
+              aria-label="Panduan panel Virty"
+              title="Panduan panel Virty"
+            >
+              <HelpCircle className="size-4" aria-hidden="true" />
+            </button>
             {entries.length > 0 ? (
               <button
                 type="button"
@@ -843,7 +862,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
           </div>
 
           {chatReady && !busy && entries.length < 2 ? (
-            <div className="flex gap-1.5 overflow-x-auto px-4 pb-2">
+            <div data-tour="virty-prompts" className="flex gap-1.5 overflow-x-auto px-4 pb-2">
               {prompts.map((prompt) => (
                 <button
                   key={prompt}
@@ -873,7 +892,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
             </div>
           ) : null}
 
-          <form onSubmit={submit} className="flex items-end gap-1.5 border-t border-line p-2.5">
+          <form data-tour="virty-composer" onSubmit={submit} className="flex items-end gap-1.5 border-t border-line p-2.5">
             {mode === "listening" && recorder ? (
               <>
                 <Waveform recorder={recorder} />
@@ -1000,18 +1019,20 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
         type="button"
         data-tour="virty-launcher"
         onClick={() => setOpen((value) => !value)}
-        className="pointer-events-auto relative grid size-14 place-items-center rounded-full border border-line bg-surface shadow-lg transition-[transform,border-color] hover:border-primary/40 active:scale-95"
-        aria-label={open ? "Tutup Virty" : "Buka Virty"}
+        className="virty-launcher-trigger pointer-events-auto focus-visible:outline-none"
+        data-float={!reducedMotion && !open}
+        aria-label={open ? "Tutup chat Virty" : "Tanya Virty"}
         aria-expanded={open}
       >
-        <VirtyAvatar className="size-10" listening={mode === "listening"} />
-        <span
-          className={cn(
-            "absolute right-1 top-1 size-3 rounded-full border-2 border-surface",
-            mode === "listening" ? "bg-danger" : mode === "idle" ? "bg-emerald-500" : "bg-primary",
-          )}
-          aria-hidden="true"
-        />
+        <VirtyGaze reduced={reducedMotion} />
+        <span className="virty-launcher-label">
+          <span
+            className="virty-launcher-dot"
+            data-state={mode === "listening" ? "listening" : mode === "idle" ? "idle" : "busy"}
+            aria-hidden="true"
+          />
+          <span>{open ? "Tutup chat" : mode === "listening" ? "Mendengarkan…" : "Tanya Virty"}</span>
+        </span>
       </button>
       </div>
 
@@ -1029,6 +1050,21 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
           }}
         />
       ) : null}
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={tourSteps.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next()}
+        onPrev={() => tour.prev()}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </>
   );
 }
