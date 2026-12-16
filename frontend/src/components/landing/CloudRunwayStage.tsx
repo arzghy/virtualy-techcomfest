@@ -103,6 +103,7 @@ export default function CloudRunwayStage({
             enforceLandscape
             landscapeGuardVariant="inline"
             onPortraitBlockedChange={setPortraitBlocked}
+            tourReady={storeInteractive}
           />
         )}
         {!inlineSimReady && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Check, Copy, Download, MapPin, Navigation, Printer, RefreshCw, Star } from "lucide-react";
@@ -17,6 +17,9 @@ import {
   syncOrderStatus,
   type Order,
 } from "@/payment/orders";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
+import { RECEIPT_TOUR_KEY, buildReceiptTourSteps } from "@/components/tour/account-tour-steps";
 import { Notice, StatusText, actionClass, primaryActionClass } from "./PaymentShell";
 
 const POLL_INTERVAL_MS = 5000;
@@ -37,6 +40,14 @@ export function OrderReceipt({ code }: { code: string }) {
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const polls = useRef(0);
+  const hasVoucher = Boolean(order?.voucher);
+  const tourSteps = useMemo(() => buildReceiptTourSteps(hasVoucher), [hasVoucher]);
+  const tour = useSpotlightTour({
+    storageKey: RECEIPT_TOUR_KEY,
+    steps: tourSteps,
+    blocked: !order || Boolean(error),
+    syncDeps: [hasVoucher],
+  });
 
   const refresh = useCallback(
     async (sync: boolean) => {
@@ -122,7 +133,7 @@ export function OrderReceipt({ code }: { code: string }) {
     <div className="space-y-5">
       {error ? <Notice tone="danger">{error}</Notice> : null}
 
-      <section className="rounded-xl border border-line bg-surface p-6">
+      <section data-tour="receipt-status" className="rounded-xl border border-line bg-surface p-6">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <StatusText tone={paid ? "good" : order.status === "pending" ? "wait" : "muted"}>
             {ORDER_STATUS_LABEL[order.status]}
@@ -168,7 +179,7 @@ export function OrderReceipt({ code }: { code: string }) {
         ) : null}
 
         {voucher ? (
-          <div className="mt-6 grid gap-6 sm:grid-cols-[200px_1fr] sm:items-center">
+          <div data-tour="receipt-voucher" className="mt-6 grid gap-6 sm:grid-cols-[200px_1fr] sm:items-center">
             <div className="mx-auto w-[200px] rounded-xl border border-line bg-white p-2">
               {qr ? (
                 // QR berupa data URL lokal, jadi next/image tidak diperlukan.
@@ -222,7 +233,7 @@ export function OrderReceipt({ code }: { code: string }) {
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-line bg-surface p-6">
+      <section data-tour="receipt-pickup" className="rounded-xl border border-line bg-surface p-6">
         <h2 className="text-sm font-medium text-muted">Ambil di toko</h2>
         <p className="mt-2 font-medium">{order.store.name}</p>
         <p className="text-sm text-muted">{order.store.address}</p>
@@ -300,6 +311,21 @@ export function OrderReceipt({ code }: { code: string }) {
           <dd className="text-right font-medium tabular-nums">{formatRupiah(order.total)}</dd>
         </dl>
       </section>
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={tourSteps.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next(false)}
+        onPrev={() => tour.prev(false)}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </div>
   );
 }

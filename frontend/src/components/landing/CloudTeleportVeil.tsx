@@ -42,6 +42,7 @@ export function CloudTeleportVeil({
             onReady={onReady}
             enforceLandscape
             landscapeGuardVariant="fullscreen"
+            tourReady={phase === "active"}
           />
         </div>
       )}
