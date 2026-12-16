@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   BarChart3,
+  CalendarRange,
   CheckCircle2,
   Minus,
   Receipt,
-  Sparkles,
   Ticket,
   TrendingDown,
   TrendingUp,
@@ -242,7 +242,7 @@ function EmptySales({
             aria-hidden="true"
           />
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/85 px-2.5 py-1 text-[11px] font-semibold text-primary ring-1 ring-primary/15 dark:bg-white/10 dark:text-sky dark:ring-white/10">
-            <Sparkles className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
+            <CalendarRange className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
             Periode {range} hari
           </span>
           <h3 className="mt-3.5 text-lg font-semibold tracking-[-0.02em] sm:text-xl">Belum ada omzet di periode ini</h3>
