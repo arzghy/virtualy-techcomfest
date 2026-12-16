@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useId, useState, type ChangeEvent } from "react";
-import { ImagePlus, RotateCcw, Trash2, X } from "lucide-react";
+import { HelpCircle, ImagePlus, RotateCcw, Trash2, X } from "lucide-react";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { DESIGNER_TOUR_KEY, DESIGNER_TOUR_STEPS } from "@/components/tour/panel-tour-steps";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
 import { ImageCropper } from "@/components/ui/ImageCropper";
 import {
   FLOOR_STYLES,
@@ -78,6 +81,16 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const tour = useSpotlightTour({
+    storageKey: DESIGNER_TOUR_KEY,
+    steps: DESIGNER_TOUR_STEPS,
+    activeAllowed: open,
+    autoStart: true,
+    autoStartDelayMs: 360,
+    blocked: busy || Boolean(cropFile),
+    syncDeps: [open],
+  });
+
   useEffect(() => {
     if (open) {
       setDraft(theme);
@@ -90,11 +103,11 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy && !cropFile) onClose();
+      if (event.key === "Escape" && !busy && !cropFile && !tour.open) onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, busy, cropFile, onClose]);
+  }, [open, busy, cropFile, tour.open, onClose]);
 
   if (!open) return null;
 
@@ -200,19 +213,31 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
           <p className="text-xs font-medium text-muted">{storeName}</p>
           <h2 className="text-lg font-semibold">Desain Toko 3D</h2>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={busy}
-          className="rounded-lg p-2 text-muted hover:bg-canvas-soft disabled:opacity-50"
-          aria-label="Tutup tanpa menyimpan"
-        >
-          <X className="size-5" aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={tour.restart}
+            disabled={busy}
+            className="rounded-lg p-2 text-muted hover:bg-canvas-soft hover:text-ink disabled:opacity-50"
+            aria-label="Panduan desain toko"
+            title="Panduan desain toko"
+          >
+            <HelpCircle className="size-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="rounded-lg p-2 text-muted hover:bg-canvas-soft disabled:opacity-50"
+            aria-label="Tutup tanpa menyimpan"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4">
-        <fieldset className="space-y-2">
+        <fieldset data-tour="designer-presets" className="space-y-2">
           <legend className="text-sm font-semibold">Gaya dasar</legend>
           <div className="grid grid-cols-2 gap-2">
             {THEME_PRESET_IDS.map((presetId) => {
@@ -239,7 +264,7 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
           </div>
         </fieldset>
 
-        <section className="space-y-3">
+        <section data-tour="designer-branding" className="space-y-3">
           <h3 className="text-sm font-semibold">Papan nama</h3>
           <div className="flex items-center gap-3">
             <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-white">
@@ -294,17 +319,19 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
           </label>
         </section>
 
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold">Warna</h3>
-          {colorField("accentColor", "Aksen & papan nama")}
-          {colorField("wallColor", "Dinding")}
-          {colorField("floorColor", "Lantai")}
-          {colorField("rackColor", "Rangka rak")}
-        </section>
+        <div data-tour="designer-palette" className="space-y-6">
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold">Warna</h3>
+            {colorField("accentColor", "Aksen & papan nama")}
+            {colorField("wallColor", "Dinding")}
+            {colorField("floorColor", "Lantai")}
+            {colorField("rackColor", "Rangka rak")}
+          </section>
 
-        {choice("Lantai", FLOOR_STYLES, FLOOR_LABELS, draft.floorStyle, (floorStyle) => update({ floorStyle }))}
-        {choice("Lampu", LIGHTING_MOODS, LIGHTING_LABELS, draft.lighting, (lighting) => update({ lighting }))}
-        {choice("Pemandangan jendela", WINDOW_VIEWS, VIEW_LABELS, draft.windowView, (windowView) => update({ windowView }))}
+          {choice("Lantai", FLOOR_STYLES, FLOOR_LABELS, draft.floorStyle, (floorStyle) => update({ floorStyle }))}
+          {choice("Lampu", LIGHTING_MOODS, LIGHTING_LABELS, draft.lighting, (lighting) => update({ lighting }))}
+          {choice("Pemandangan jendela", WINDOW_VIEWS, VIEW_LABELS, draft.windowView, (windowView) => update({ windowView }))}
+        </div>
 
         {error ? (
           <p role="alert" className="rounded-lg border border-danger px-3 py-2 text-sm text-danger">
@@ -313,7 +340,7 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
         ) : null}
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-4">
+      <div data-tour="designer-actions" className="flex items-center justify-between gap-3 border-t border-line px-5 py-4">
         <button
           type="button"
           disabled={busy}
@@ -350,6 +377,21 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
           }}
         />
       ) : null}
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={DESIGNER_TOUR_STEPS.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next()}
+        onPrev={() => tour.prev()}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </>
   );
 }

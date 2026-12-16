@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
-import { ImagePlus, LocateFixed, MapPin, Search, X } from "lucide-react";
+import { HelpCircle, ImagePlus, LocateFixed, MapPin, Search, X } from "lucide-react";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { CREATE_STORE_TOUR_KEY, buildCreateStoreTourSteps } from "@/components/tour/panel-tour-steps";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
 import { Button } from "@/components/ui/button";
 import { ImageCropper } from "@/components/ui/ImageCropper";
 import { reverseGeocode, searchPlaces, type GeocodeResult } from "@/dashboard/geocode";
@@ -53,6 +56,17 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const tourSteps = useMemo(() => buildCreateStoreTourSteps({ editing }), [editing]);
+  const tour = useSpotlightTour({
+    storageKey: CREATE_STORE_TOUR_KEY,
+    steps: tourSteps,
+    activeAllowed: open,
+    autoStart: true,
+    autoStartDelayMs: 360,
+    blocked: saving || imageBusy || Boolean(cropFile),
+    syncDeps: [open, editing],
+  });
+
   // Reset form setiap kali drawer dibuka.
   useEffect(() => {
     if (!open) return;
@@ -78,11 +92,11 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !cropFile && !saving) onClose();
+      if (event.key === "Escape" && !cropFile && !saving && !tour.open) onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, cropFile, saving, onClose]);
+  }, [open, cropFile, saving, tour.open, onClose]);
 
   const placePin = (next: LngLat, options: { fly?: boolean; lookup?: boolean } = {}) => {
     const rounded = { lng: roundCoord(next.lng), lat: roundCoord(next.lat) };
@@ -287,13 +301,26 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
               {editing ? "Perubahan langsung tampil di peta setelah disimpan" : "Toko langsung muncul di peta setelah disimpan"}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas-soft hover:text-ink" aria-label="Tutup">
-            <X className="size-[18px]" strokeWidth={1.5} />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={tour.restart}
+              disabled={saving}
+              className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas-soft hover:text-ink disabled:opacity-50"
+              aria-label="Panduan profil toko"
+              title="Panduan profil toko"
+            >
+              <HelpCircle className="size-[18px]" strokeWidth={1.5} />
+            </button>
+            <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas-soft hover:text-ink" aria-label="Tutup">
+              <X className="size-[18px]" strokeWidth={1.5} />
+            </button>
+          </div>
         </header>
 
         <div className="flex-1 space-y-8 overflow-y-auto px-6 py-6">
-          <section className="space-y-2">
+          <div data-tour="store-form-identity" className="space-y-8">
+            <section className="space-y-2">
             <label className="text-sm font-medium" htmlFor={`${formId}-image`}>Foto toko</label>
             <label
               htmlFor={`${formId}-image`}
@@ -383,8 +410,9 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
               autoComplete="off"
             />
           </section>
+          </div>
 
-          <section className="space-y-3">
+          <section data-tour="store-form-location" className="space-y-3">
             <div className="flex items-center justify-between gap-4">
               <span className="text-sm font-medium">Lokasi toko</span>
               <button
@@ -469,7 +497,7 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
           )}
         </div>
 
-        <footer className="flex items-center justify-between gap-4 border-t border-line px-6 py-4">
+        <footer data-tour="store-form-submit" className="flex items-center justify-between gap-4 border-t border-line px-6 py-4">
           <p role="alert" className="min-h-5 text-sm text-danger">{error}</p>
           <div className="flex shrink-0 gap-2">
             <Button variant="ghost" onClick={onClose} className="rounded-lg">Batal</Button>
@@ -493,6 +521,21 @@ export function CreateStoreDrawer({ open, ownerId, theme, initialPosition, store
           }}
         />
       ) : null}
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={tourSteps.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next()}
+        onPrev={() => tour.prev()}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </div>
   );
 }
