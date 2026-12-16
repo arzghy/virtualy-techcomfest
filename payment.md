@@ -24,9 +24,10 @@ Gunakan **Midtrans Sandbox** secara default selama pengembangan, dengan satu fla
 ```env
 # Midtrans Configuration
 MIDTRANS_IS_PRODUCTION=false
-MIDTRANS_MERCHANT_ID=Gxxxxxxxxx
-MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxxxxxxxxxxxxxx   # HANYA di sisi Backend!
-VITE_MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxxxx    # Aman untuk Frontend Snap.js
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxxxxxxxxxxxxxx        # HANYA di backend Go
+VOUCHER_HMAC_SECRET=ganti-dengan-rahasia-acak-minimal-32    # HANYA di backend Go
+NEXT_PUBLIC_MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxxxx # Frontend Snap.js
+NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION=false
 ```
 
 ### Endpoint & Script Midtrans (Sandbox vs Production)
@@ -46,23 +47,23 @@ VITE_MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxxxx    # Aman untuk Frontend S
 
 ## 2. Alur Lengkap Pembayaran & Auto-Update Status
 
-### Langkah 1 — Buat Pesanan & Minta Snap Token (`POST /api/orders/checkout`)
-1. Frontend (dari Meja Kasir 3D di `store.md`) mengirimkan `store_id`, daftar `{ product_id, selected_size, selected_color, quantity }`, serta catatan pembeli.
+### Langkah 1 — Buat Pesanan & Minta Snap Token (`POST /api/v1/orders/checkout`)
+1. Frontend (`CashierCheckout.tsx`) mengirimkan `store_id`, daftar `{ product_id, selected_size, selected_color, quantity }`, `recipient_name`, `recipient_phone` (WhatsApp format `62…`), dan `buyer_note` opsional.
 2. **Validasi Wajib di Backend (Anti-Manipulasi Harga):**
    - Ambil data produk langsung dari tabel `products` berdasarkan `product_id` & pastikan semuanya milik `store_id` yang sama.
    - Cek ketersediaan stok (`product.stock >= quantity`); tolak bila stok tidak mencukupi.
    - Hitung ulang seluruh harga, potongan diskon (`discount_percent`), `subtotal`, `discount_total`, dan `grand_total` **di sisi server** (jangan pernah mempercayai total harga yang dikirim dari frontend).
 3. Buat `order_code` unik (contoh: `ORD-20261208-7F3A9C`), simpan record ke tabel `orders` (`payment_status = 'pending'`) dan `order_items`.
 4. Panggil Midtrans Snap API dengan `transaction_details: { order_id: order_code, gross_amount: grand_total }`, `item_details`, dan `customer_details`.
-5. Simpan `snap_token` & `snap_redirect_url` pada tabel `orders`, lalu kirim `{ order_code, snap_token }` ke frontend.
+5. Simpan `snap_token` & `snap_redirect_url` pada tabel `orders`, lalu kirim respons order beserta `snap_token` ke frontend.
 
 ### Langkah 2 — Pembayaran Langsung di Web (Midtrans Snap Popup)
 - Frontend memanggil `window.snap.pay(snap_token, { onSuccess, onPending, onError, onClose })`:
-  - **`onSuccess`:** Tampilkan status *"Memverifikasi pembayaran..."* lalu panggil `GET /api/orders/:orderCode/sync-status` (atau tunggu push/polling singkat) hingga status resmi di database berubah menjadi `paid` dan voucher muncul.
-  - **`onPending`:** Tampilkan status *"Menunggu Pembayaran"* (misal pembeli memilih VA/QRIS) dengan instruksi cara bayar + tombol **"Cek Status Pembayaran"** dan **"Lanjutkan Bayar"**.
-  - **`onClose`:** Pesanan tetap tersimpan di halaman **"Pesanan & Voucher Saya"** dengan status `pending` sehingga bisa dilanjutkan bayar sebelum kadaluarsa.
+  - **`onSuccess`:** Memanggil `POST /api/v1/orders/{code}/sync-status` (dan polling singkat) hingga status resmi di database berubah menjadi `paid` dan struk/voucher muncul.
+  - **`onPending`:** Menampilkan status *"Menunggu konfirmasi pembayaran"* beserta sinkronisasi otomatis berkala.
+  - **`onClose`:** Pesanan tetap tersimpan di halaman **`/pesanan`** & **`/pesanan/[code]`** dengan status `pending` sehingga bisa dilanjutkan bayar sebelum kadaluarsa.
 
-### Langkah 3 — Auto-Update Status via Midtrans Webhook (`POST /api/payments/midtrans-webhook`)
+### Langkah 3 — Auto-Update Status via Midtrans Webhook (`POST /api/v1/payments/midtrans-webhook`)
 Ini adalah jalur utama pembaruan status otomatis **tanpa perlu upload bukti transfer**:
 
 1. **Verifikasi Signature SHA-512 (Wajib):**
@@ -90,7 +91,7 @@ Ini adalah jalur utama pembaruan status otomatis **tanpa perlu upload bukti tran
      4. Kirim event real-time (WebSocket / SSE / polling frontend) agar halaman web pembeli **otomatis berpindah dari layar menunggu ke tampilan Voucher & Resi Lunas** secara instan!
 4. Selalu balas HTTP `200 OK` ke Midtrans setelah webhook diproses.
 
-### Langkah 4 — Endpoint Sinkronisasi Status Aktif (`GET /api/orders/:orderCode/sync-status`)
+### Langkah 4 — Endpoint Sinkronisasi Status Aktif (`POST /api/v1/orders/{code}/sync-status`)
 - Untuk mendukung **testing lokal di `localhost`** (jika developer belum menyalakan ngrok/Cloudflare Tunnel untuk webhook) sekaligus sebagai *safety net* apabila webhook terlambat:
   - Backend memanggil langsung `GET https://api.sandbox.midtrans.com/v2/{orderCode}/status` menggunakan `MIDTRANS_SERVER_KEY`.
   - Memproses hasil status menggunakan **fungsi finalisasi idempoten yang sama persis** dengan webhook.
@@ -110,34 +111,23 @@ Begitu pembayaran berstatus `paid`, sistem menerbitkan **Digital Pickup Voucher 
   - `redeemed` — Sudah ditukarkan & barang telah diterima pembeli (tidak dapat dipakai dua kali).
   - `expired` — Melewati batas masa berlaku penukaran (default **30 hari** sejak `paid_at`).
 
-### B. Tampilan Digital Voucher / Receipt / Resi (Sisi Pembeli)
-Tampil otomatis setelah pembayaran sukses di Meja Kasir 3D **dan** tersimpan permanen di menu **"Pesanan & Voucher Saya"** pada Dashboard:
-1. **Header Status:** Badge besar **`LUNAS (PAID)`** + badge status klaim (**`Siap Ditukar di Toko`** berwarna hijau / **`Sudah Ditukar`** berwarna abu-abu dengan cap tanggal penukaran).
+### B. Tampilan Digital Voucher / Receipt / Resi (Sisi Pembeli — `/pesanan/[code]`)
+Tampil otomatis setelah pembayaran sukses di Meja Kasir 3D (`CashierCheckout`) **dan** tersimpan permanen di halaman **`/pesanan`** & **`/pesanan/[code]`**:
+1. **Header Status:** Badge besar **`LUNAS`** + status penukaran (`active` siap diambil / `redeemed` sudah ditukar / `expired`).
 2. **Area QR Code & Kode Voucher:**
-   - QR Code ukuran jelas untuk di-scan oleh pemilik toko.
-   - Teks kode voucher besar (contoh: `VRT-8K4P-92MX`) + tombol **"Salin Kode"**.
-   - Info masa berlaku penukaran (*"Tunjukkan QR/kode ini ke toko sebelum [Tanggal]"*).
-3. **Info Toko Tujuan Penukaran (Terhubung Data Spasial `dashboard.md`):**
-   - Nama Toko, foto toko, alamat lengkap.
-   - Tombol **"Lihat Lokasi di Peta Dashboard"** dan **"Buka Rute Google Maps"** (menggunakan koordinat `latitude, longitude` spasial toko).
-4. **Rincian Struk / Receipt Pembelian:**
-   - Nomor Order (`ORD-...`), tanggal & waktu bayar, metode pembayaran (misal `QRIS` / `BCA Virtual Account`).
-   - Daftar lengkap barang yang dibeli: nama barang, ukuran, warna, jumlah, harga satuan, diskon, subtotal per item, total hemat diskon, dan **Total Dibayar**.
-5. **Aksi Tambahan:**
-   - Tombol **"Unduh / Cetak Resi (PDF / PNG)"** agar bisa disimpan di galeri HP saat datang ke toko.
-   - Tombol **"Beri Rating & Review Toko"** (aktif setelah lunas / setelah voucher ditukarkan).
+   - QR Code ukuran jelas untuk dipindai oleh pemilik toko.
+   - Teks kode voucher unik (contoh: `VRT-8K4P-92MX`) + tombol salin kode.
+3. **Info Toko Tujuan Penukaran:** Nama toko, alamat lengkap, dan tautan fokus lokasi toko ke peta `/dashboard`.
+4. **Rincian Struk / Receipt Pembelian:** Nomor Order (`ORD-...`), tanggal & waktu bayar, daftar barang (nama, ukuran, warna, jumlah, harga, diskon, total).
 
-### C. Panel Verifikasi & Penukaran Voucher (Sisi Pemilik Toko di Dashboard)
-Tambahkan tab **"Verifikasi & Tukar Voucher"** khusus bagi pemilik toko di Dashboard (`dashboard.md`):
-1. **Dua Cara Verifikasi Cepat:**
-   - **Scan QR Code** langsung menggunakan kamera HP/laptop di browser (misal pakai `html5-qrcode`).
-   - **Input Kode Voucher Manual** (ketik `VRT-8K4P-92MX` → klik **"Cek Voucher"**).
-2. **Validasi Backend (`POST /api/vouchers/verify` & `POST /api/vouchers/redeem`):**
-   - Pastikan pemilik toko yang login benar-benar pemilik toko tujuan voucher (`voucher.store_id === myStore.id`).
+### C. Panel Verifikasi & Penukaran Voucher (Sisi Pemilik Toko — `/dashboard/voucher`)
+Tersedia halaman khusus pemilik toko di `/dashboard/voucher` untuk memverifikasi dan menukar voucher ambil-di-toko:
+1. **Verifikasi Cepat:** Pemilik toko dapat mengetik atau memindai kode voucher (`VRT-8K4P-92MX`) maupun meminta bantuan **Virty** (`verify_voucher` / `redeem_voucher` 2-langkah).
+2. **Validasi Backend (`POST /api/v1/vouchers/verify` & `POST /api/v1/vouchers/redeem`):**
+   - Pastikan pemilik toko yang login benar-benar pemilik toko tujuan voucher (`voucher.store_id === store.id`).
    - Pastikan `order.payment_status === 'paid'`, `voucher.redeem_status === 'active'`, dan belum kadaluarsa.
-   - Jika valid, tampilkan layar konfirmasi detail barang yang wajib diserahkan ke pembeli (foto, nama barang, **ukuran**, **warna**, **jumlah**).
-   - Pemilik toko klik **"Konfirmasi Serah Terima Barang (Tukar Voucher)"** → sistem mengunci voucher menjadi **`redeemed`**, mencatat `redeemed_at` & `redeemed_by`, sehingga voucher tidak dapat disalahgunakan lagi!
-3. **Riwayat Pesanan & Penukaran Toko:** Pemilik toko juga bisa melihat daftar seluruh transaksi masuk (Pending / Lunas Siap Diambil / Sudah Ditukar) beserta ringkasan omzet tokonya.
+   - Jika valid, tampilkan detail penerima dan daftar barang (**ukuran**, **warna**, **jumlah**) lalu konfirmasi tukar sehingga voucher terkunci permanen menjadi **`redeemed`** (sekali pakai).
+3. **Analitik & Riwayat Pesanan Toko:** Pemilik toko melihat transaksi masuk toko di `/dashboard/voucher` (`GET /api/v1/stores/{storeID}/orders`) dan analitik omzet/produk terlaris di `/profile` (`GET /api/v1/stores/{storeID}/analytics`).
 
 ---
 
@@ -180,26 +170,28 @@ CREATE TABLE payment_webhook_logs (
 - Tambahkan juga akses baca aman untuk **Virty AI** (opsional): pembeli dapat bertanya *"Virty, tampilkan voucher belanjaku yang belum ditukar"* atau pemilik toko bertanya *"Berapa pesanan yang sudah lunas hari ini di tokoku?"* (tetap divalidasi `buyer_id` / `owner_id` di backend).
 
 ```text
-├── server/ (atau api/)
-│   └── payments/
-│       ├── midtransClient.ts       # Konfigurasi Snap & Status API (Sandbox/Production)
-│       ├── checkoutRoute.ts        # POST /api/orders/checkout (validasi stok & hitung harga server-side)
-│       ├── webhookRoute.ts         # POST /api/payments/midtrans-webhook (verifikasi SHA-512 + idempoten)
-│       ├── syncStatusRoute.ts      # GET /api/orders/:orderCode/sync-status (fallback sync ke Midtrans)
-│       ├── finalizeOrderService.ts # Transaksi DB: set paid -> kurangi stok -> generate voucher & QR sig
-│       └── voucherRoute.ts         # GET /api/vouchers/my, POST /api/vouchers/verify, POST /api/vouchers/redeem
-└── src/
-    └── payment/
-        ├── MidtransSnapLoader.ts   # Dynamic loader snap.js Sandbox + trigger window.snap.pay()
-        ├── ReceiptVoucherCard.ts   # Tampilan Digital Voucher/Resi + QR Code + Cetak/Unduh + Rute Peta Toko
-        ├── MyOrdersVoucherPage.ts  # Halaman "Pesanan & Voucher Saya" di Dashboard pembeli
-        └── StoreVoucherScanner.ts  # Panel Scan QR / Input Kode Voucher untuk pemilik toko
+├── backend/internal/
+│   ├── payment/
+│   │   ├── handlers.go            # POST /api/v1/orders/checkout, webhook, sync-status, verify & redeem voucher
+│   │   ├── midtrans.go            # Klien Snap & Status API (Sandbox/Production)
+│   │   ├── pricing.go             # Validasi stok & kalkulasi diskon/total server-side
+│   │   ├── voucher.go             # Generator kode & penanda tangan HMAC-SHA256 QR
+│   │   └── postgres.go            # Transaksi DB idempoten & update stok
+│   └── analytics/                 # Laporan omzet & produk terlaris toko (/api/v1/stores/{storeID}/analytics)
+└── frontend/src/
+    ├── app/
+    │   ├── pesanan/               # /pesanan & /pesanan/[code] (daftar & detail struk/voucher QR pembeli)
+    │   ├── dashboard/voucher/     # Verifikasi & penukaran voucher + riwayat pesanan toko
+    │   └── profile/               # Profil pengguna & analitik penjualan pemilik toko
+    ├── payment/orders.ts          # Client API checkout, Midtrans Snap loader, sync & voucher
+    └── components/boutique/
+        └── CashierCheckout.tsx    # Checkout kasir 3D + Spotlight Tour + struk QR
 ```
 
 ### Checklist Kriteria Selesai (*Definition of Done*):
-- [ ] Checkout dari Meja Kasir 3D langsung membuka **Midtrans Snap (Sandbox)** di dalam web tanpa meninggalkan halaman.
-- [ ] Harga, diskon, dan ketersediaan stok divalidasi & dihitung ulang di sisi server sebelum membuat transaksi Midtrans.
-- [ ] Pembayaran yang diselesaikan di **Midtrans Payment Simulator** otomatis mengubah status order menjadi **`paid`** lewat **Webhook terverifikasi SHA-512** (serta didukung endpoint `/sync-status` untuk testing lokal tanpa tunnel).
-- [ ] Proses finalisasi bersifat **idempoten** (stok tidak berkurang ganda meskipun webhook terkirim lebih dari sekali).
-- [ ] Begitu `paid`, pembeli langsung mendapatkan **Digital Voucher / Receipt / Resi** berisi **QR Code, Kode Unik, rincian barang, status lunas, tombol unduh/cetak, dan link lokasi toko fisik**.
-- [ ] Pemilik toko dapat memverifikasi (via Scan QR atau ketik kode) dan menandai voucher sebagai **`redeemed`** di Dashboard sehingga setiap voucher hanya bisa ditukarkan **satu kali**.
+- [x] Checkout dari Meja Kasir 3D langsung membuka **Midtrans Snap (Sandbox)** di dalam web tanpa meninggalkan halaman.
+- [x] Harga, diskon, dan ketersediaan stok divalidasi & dihitung ulang di sisi server sebelum membuat transaksi Midtrans.
+- [x] Pembayaran yang diselesaikan di **Midtrans Payment Simulator** otomatis mengubah status order menjadi **`paid`** lewat **Webhook terverifikasi SHA-512** (serta endpoint `POST /api/v1/orders/{code}/sync-status`).
+- [x] Proses finalisasi bersifat **idempoten** dan stok produk berkurang atomik.
+- [x] Pembeli menerima **Digital Voucher / Resi** (`/pesanan/[code]`) berisi QR Code HMAC, kode unik, rincian barang, status lunas, & rute lokasi toko.
+- [x] Pemilik toko dapat memverifikasi dan menandai voucher sebagai **`redeemed`** di `/dashboard/voucher` atau lewat konfirmasi 2-langkah **Virty AI**.

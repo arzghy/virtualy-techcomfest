@@ -94,32 +94,35 @@ const poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
    - **Ganti Kamera Depan/Belakang** (khusus perangkat HP).
    - **"+ Masukkan ke Keranjang":** Langsung menambahkan item yang sedang dicoba (dengan ukuran pilihan) ke Keranjang 3D user!
    - **"Keluar Fitting Room":** Mematikan seluruh *MediaStream* webcam secara bersih (`stream.getTracks().forEach(t => t.stop())` agar lampu kamera langsung mati!) dan mengembalikan user ke First-Person POV di dalam toko.
-5. **Fallback Mode Tanpa Webcam (Upload Foto Sendiri):**
-   - Jika user tidak memiliki webcam atau menolak izin kamera, tawarkan tombol **"Coba dengan Upload Foto Anda"** yang menjalankan `PoseLandmarker` yang sama dalam mode `runningMode: "IMAGE"` pada foto statis user → pakaian 3D tetap bisa dipasangkan dan disimpan sebagai gambar!
+5. **Mode Tanpa Webcam — Photo Try-On & Foto HD (`/tryon/photo`):**
+   - Jika user tidak memiliki webcam atau memilih unggah foto statis, rute `/simulation/[storeName]/tryon/photo` menjalankan **Photo Try-On** berbasis `PoseLandmarker` (`runningMode: "IMAGE"`) + overlay 3D di browser, ditambah tombol opsional **Foto HD** (`/api/tryon-photo` di Next.js) bila `OPENAI_API_KEY` dipasang di server.
 
 ---
 
-## 5. Privasi, Performa & Struktur Modul
+## 5. Privasi, Performa & Struktur Modul Aktual
 
-- **Privasi 100% Client-Side:** Tampilkan keterangan singkat sebelum meminta izin kamera: *"Kamera diproses 100% langsung di perangkat Anda. Video tidak pernah direkam atau dikirim ke server."*
+- **Privasi 100% Client-Side (Live AR):** Video kamera pada `/tryon/camera` diproses langsung di perangkat pengguna dan tidak pernah direkam atau dikirim ke server. Pada mode Photo Try-On, satu frame hanya dikirim ke OpenAI bila user menekan **Foto HD**.
 - **Manajemen Memori & Performa:**
-  - Hentikan *render loop* interior toko 3D utama saat AR Mirror aktif penuh (agar GPU fokus 100% pada tracking MediaPipe + render baju AR pada 30–60 FPS), lalu lanjutkan kembali saat keluar Fitting Room.
+  - Hentikan *render loop* interior toko 3D utama saat AR Mirror aktif penuh agar GPU fokus pada tracking MediaPipe + render baju AR pada 30–60 FPS.
   - Wajib `dispose()` texture/geometry sementara dan `track.stop()` webcam pada unmount/keluar halaman.
 
 ```text
-src/
-└── fitting/
-    ├── FittingRoomBooth3D.ts     # Bilik Fitting Room 3D + cermin LED di dalam ruangan toko (store.md)
-    ├── PoseTrackerMediaPipe.ts   # Inisialisasi @mediapipe/tasks-vision PoseLandmarker (VIDEO & IMAGE mode)
-    ├── OneEuroFilter.ts          # Smoothing anti-jitter untuk koordinat landmark 3D & rotasi
-    ├── GarmentAROverlay.ts       # Renderer Three.js overlay, sembunyikan hanger, pemetaan 10 kategori & Mix-Match
-    ├── AutoLightingMatcher.ts    # Sampling kecerahan frame kamera -> penyesuaian pencahayaan baju 3D
-    └── FittingRoomMirrorUI.ts    # UI Cermin AR: switcher pakaian, fit ukuran, snapshot PNG, & fallback upload foto
+frontend/src/
+├── app/
+│   ├── api/tryon-photo/route.ts                     # Endpoint opsional Foto HD server-side (OPENAI_API_KEY)
+│   └── simulation/[storeName]/tryon/
+│       ├── page.tsx                                 # Pilih mode Kamera AR atau Upload Foto
+│       ├── camera/page.tsx                          # Live AR Camera Try-On
+│       └── photo/page.tsx                           # Photo Try-On + Foto HD opsional
+├── fitting/                                         # TryOnEngine, PoseLandmarker & One-Euro Filter
+└── components/boutique/
+    ├── TryOnExperience.tsx                          # Wrapper, keranjang, mix & match, VirtyWidget & panduan
+    ├── CameraFittingRoom.tsx                        # Antarmuka kamera AR, ganti kamera depan/belakang, Foto HD & snapshot
+    └── PhotoFittingRoom.tsx                         # Antarmuka upload foto statis & simpan hasil
 ```
 
 ### Checklist Kriteria Selesai (*Definition of Done*):
-- [ ] Terdapat **Bilik Fitting Room 3D** estetik (dengan cermin LED yang menyala saat Dark Mode) di dalam Toko Virtual 3D, dapat dimasuki dengan berjalan mendekat atau lewat tombol *"Coba di Fitting Room (AR)"* di kartu produk.
-- [ ] Menggunakan **`@mediapipe/tasks-vision` (`PoseLandmarker`) + Three.js** yang **100% gratis** dan berjalan lokal di browser tanpa API berbayar.
-- [ ] Kamera terbuka secara *mirrored* layaknya cermin, melacak tubuh secara real-time dengan *smoothing* anti-goyang, dan menempelkan model 3D pakaian (dengan **warna & motif asli produk**, tanpa hanger) sesuai kategori (atasan, bawahan, sepatu).
-- [ ] Mendukung **Mix & Match** (Atasan + Bawahan + Sepatu bersamaan), ganti pakaian cepat, pilihan fit ukuran + slider fine-tune, panduan posisi tubuh otomatis, serta **Jepret & Simpan Foto Try-On (PNG)**.
-- [ ] Tersedia tombol **"Masukkan ke Keranjang"** langsung dari Fitting Room, mode **fallback Upload Foto** bila tidak ada webcam, dan **mematikan stream webcam secara bersih** saat keluar dari Fitting Room.
+- [x] Terdapat **Bilik Fitting Room 3D** estetik (dengan cermin LED yang menyala saat Dark Mode) di dalam Toko Virtual 3D, mengarah ke `/simulation/[storeName]/tryon`.
+- [x] Mode Kamera AR memakai **`@mediapipe/tasks-vision` (`PoseLandmarker`) + Three.js** yang berjalan lokal gratis di browser tanpa mengirim video ke server.
+- [x] Kamera terbuka secara *mirrored* layaknya cermin, melacak tubuh secara real-time dengan *smoothing* *One-Euro Filter*, dan menempelkan model 3D pakaian (warna & motif asli, tanpa hanger).
+- [x] Mendukung **Mix & Match** (Atasan + Bawahan + Sepatu), ganti pakaian cepat, pilihan ukuran, jepret PNG, **"Masukkan ke Keranjang"**, rute khusus **`/tryon/photo`**, serta **Foto HD** opsional (`/api/tryon-photo`).
