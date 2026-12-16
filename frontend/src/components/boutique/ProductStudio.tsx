@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { Upload, X } from "lucide-react";
+import { HelpCircle, Upload, X } from "lucide-react";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { STUDIO_TOUR_KEY, STUDIO_TOUR_STEPS } from "@/components/tour/panel-tour-steps";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
 import { useTheme } from "@/components/theme-provider";
 import { ImageCropper } from "@/components/ui/ImageCropper";
 import { prepareImageFile, uploadImage } from "@/lib/upload-image";
@@ -76,6 +79,16 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const tour = useSpotlightTour({
+    storageKey: STUDIO_TOUR_KEY,
+    steps: STUDIO_TOUR_STEPS,
+    activeAllowed: open,
+    autoStart: true,
+    autoStartDelayMs: 360,
+    blocked: saving || extracting || Boolean(cropFile),
+    syncDeps: [open, Boolean(previewUrl), Boolean(extraction)],
+  });
+
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
@@ -90,12 +103,12 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      // Saat pemotong foto terbuka, Escape hanya menutup pemotong.
-      if (event.key === "Escape" && !saving && !cropFile) onClose();
+      // Saat pemotong foto atau panduan terbuka, Escape tidak menutup panel produk.
+      if (event.key === "Escape" && !saving && !cropFile && !tour.open) onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose, saving, cropFile]);
+  }, [open, onClose, saving, cropFile, tour.open]);
 
   useEffect(() => {
     if (!file) {
@@ -225,14 +238,26 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
             <p className="studio-kicker">Meja kerja produk</p>
             <h2 id={`${id}-title`}>Dari foto ke rak butik</h2>
           </div>
-          <button type="button" className="icon-button" onClick={onClose} disabled={saving} aria-label="Tutup">
-            <X aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              className="icon-button"
+              onClick={tour.restart}
+              disabled={saving}
+              aria-label="Panduan tambah produk"
+              title="Panduan tambah produk"
+            >
+              <HelpCircle aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-button" onClick={onClose} disabled={saving} aria-label="Tutup">
+              <X aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
         <form className="studio-form" onSubmit={submit}>
-          <div className="studio-fields">
-            <label className="upload-field field--full">
+          <div data-tour="studio-details" className="studio-fields">
+            <label data-tour="studio-upload" className="upload-field field--full">
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -350,7 +375,7 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
             </label>
           </div>
 
-          <div className="studio-preview-block">
+          <div data-tour="studio-preview" className="studio-preview-block">
             <div className="studio-preview-heading">
               <span>Pratinjau langsung</span>
               {extraction ? (
@@ -397,6 +422,21 @@ export function ProductStudio({ open, onClose, onDisplay }: ProductStudioProps) 
           }}
         />
       ) : null}
+
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={STUDIO_TOUR_STEPS.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next()}
+        onPrev={() => tour.prev()}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </>
   );
 }

@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock3, QrCode, ShoppingBag, Star, Store, X } from "lucide-react";
+import { CheckCircle2, Clock3, HelpCircle, QrCode, ShoppingBag, Star, Store, X } from "lucide-react";
+import { SpotlightTour } from "@/components/tour/SpotlightTour";
+import { CASHIER_TOUR_KEY, CASHIER_TOUR_STEPS } from "@/components/tour/panel-tour-steps";
+import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
 import { setPendingMapFocus } from "@/dashboard/stores";
 import { finalPrice, formatRupiah, type BoutiqueProduct } from "@/store3d/catalog";
 import {
@@ -110,6 +113,16 @@ export function CashierCheckout({
   const unfinished = useRef<{ order: Order; signature: string } | null>(null);
   const paidReported = useRef<string | null>(null);
 
+  const tour = useSpotlightTour({
+    storageKey: CASHIER_TOUR_KEY,
+    steps: CASHIER_TOUR_STEPS,
+    activeAllowed: open && !receipt && lines.length > 0,
+    autoStart: true,
+    autoStartDelayMs: 360,
+    blocked: busy,
+    syncDeps: [open, Boolean(receipt), lines.length],
+  });
+
   useEffect(() => {
     if (!open) return;
     setError(null);
@@ -126,11 +139,11 @@ export function CashierCheckout({
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape" && !tour.open) close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, close]);
+  }, [open, close, tour.open]);
 
   // Struk menunggu webhook Midtrans: tanya status berkala sampai lunas.
   useEffect(() => {
@@ -249,15 +262,29 @@ export function CashierCheckout({
               {receipt ? "Struk belanja" : "Checkout di kasir"}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={close}
-            disabled={busy}
-            className="rounded-lg p-2 text-muted hover:bg-canvas-soft disabled:opacity-50"
-            aria-label="Tutup kasir"
-          >
-            <X className="size-5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1">
+            {!receipt && lines.length > 0 ? (
+              <button
+                type="button"
+                onClick={tour.restart}
+                disabled={busy}
+                className="rounded-lg p-2 text-muted hover:bg-canvas-soft hover:text-ink disabled:opacity-50"
+                aria-label="Panduan kasir"
+                title="Panduan kasir"
+              >
+                <HelpCircle className="size-5" aria-hidden="true" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={close}
+              disabled={busy}
+              className="rounded-lg p-2 text-muted hover:bg-canvas-soft disabled:opacity-50"
+              aria-label="Tutup kasir"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
         {receipt ? (
@@ -265,7 +292,8 @@ export function CashierCheckout({
         ) : (
           <form id={formId} onSubmit={(event) => void pay(event)} className="flex min-h-0 flex-1 flex-col" noValidate>
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-              <ul className="divide-y divide-line rounded-xl border border-line">
+              <div data-tour="cashier-summary" className="space-y-5">
+                <ul className="divide-y divide-line rounded-xl border border-line">
                 {lines.map((line) => {
                   const unitFinal = finalPrice(line.product);
                   const discounted = unitFinal < line.product.price;
@@ -310,8 +338,9 @@ export function CashierCheckout({
                   <dd className="font-semibold tabular-nums">{formatRupiah(total)}</dd>
                 </div>
               </dl>
+              </div>
 
-              <fieldset className="space-y-3">
+              <fieldset data-tour="cashier-contact" className="space-y-3">
                 <legend className="mb-1 flex items-center gap-2 text-sm font-semibold">
                   <Store className="size-4" aria-hidden="true" /> Ambil di toko
                 </legend>
@@ -366,7 +395,7 @@ export function CashierCheckout({
               ) : null}
             </div>
 
-            <footer className="space-y-2 border-t border-line px-5 py-4">
+            <footer data-tour="cashier-pay" className="space-y-2 border-t border-line px-5 py-4">
               <button
                 type="submit"
                 disabled={busy || Boolean(blockedReason) || lines.length === 0}
@@ -382,6 +411,20 @@ export function CashierCheckout({
           </form>
         )}
       </section>
+      <SpotlightTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={CASHIER_TOUR_STEPS.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next()}
+        onPrev={() => tour.prev()}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
+      />
     </div>
   );
 }
