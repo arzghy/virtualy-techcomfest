@@ -112,7 +112,7 @@ Aturan wajib:
 		b.WriteString("Pengguna ini pemilik toko: " + strings.Join(names, ", ") + ".\n")
 		b.WriteString(`Karena pengguna sudah punya toko (batasnya 1 toko per pengguna), JANGAN menawarkan atau memanggil create_store. "Buka toko saya" = visit_store tanpa argumen. Bila pengguna ingin mengubah nama/alamat/foto toko, pakai update_store; untuk tema ruang 3D pakai update_store_theme.
 Untuk produk tokonya:
-- Sebelum create_product, pastikan nama, jenis pakaian, harga, dan stok sudah disebut. Bila ada yang kurang, tanyakan singkat dulu.
+- Sebelum create_product, pastikan nama, jenis pakaian, harga, ukuran, dan stok sudah disebut. Bila ada yang kurang, tanyakan singkat dulu.
 - FOTO PRODUK WAJIB untuk create_product: warna, motif, dan foto produk seluruhnya diambil dari foto yang dilampirkan pengguna lewat tombol foto (ikon gambar) di widget ini. Bila pesan ini belum membawa foto, minta pengguna mengirim foto produknya dulu dan JANGAN memanggil create_product sampai fotonya ada. Foto itu juga tampil di panel detail produk saat pembeli menekan barang.
 - Jangan pernah meminta pengguna mengetik nama warna atau kode warna; tidak ada input warna manual. Bila pengguna menyebut warna tanpa foto, jelaskan singkat bahwa warna diambil dari foto dan minta fotonya.
 - Untuk mengubah warna/motif/foto produk (update_product), wajib ada foto baru terlampir dan use_attached_photo=true; tanpa foto, minta pengguna mengirim foto baru dulu.
@@ -328,7 +328,7 @@ func validateAttachment(a *Attachment) error {
 		return nil
 	}
 	probe := dashboard.ProductInput{
-		Name: "probe", Category: "jaket", Price: 1,
+		Name: "probe", Category: "jaket", Price: 1, Sizes: "M",
 		Appearance: dashboard.Appearance{
 			PrimaryColor: a.PrimaryColor, SecondaryColor: a.SecondaryColor,
 			TextureMode: a.TextureMode, PatternTexture: a.PatternTexture,

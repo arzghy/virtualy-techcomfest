@@ -54,12 +54,55 @@ const PRODUCT_INTERACTION_RADIUS = 2;
 const WALK_CYCLE_DISTANCE = 1.55;
 const TURN_SPEED = 1.9; // radian per detik saat Q/E ditahan
 const FAST_TURN_SPEED = 2.6;
-const MOVEMENT_KEYS = ["w", "a", "s", "d", "q", "e", "arrowup", "arrowdown", "arrowleft", "arrowright"];
+
+type KeyAction = "forward" | "backward" | "left" | "right" | "turnLeft" | "turnRight" | "sprint";
+
+interface HeldKey {
+  token: string;
+  key: string;
+  action: KeyAction;
+}
+
+const KEY_ACTIONS: Record<string, KeyAction> = {
+  w: "forward",
+  arrowup: "forward",
+  s: "backward",
+  arrowdown: "backward",
+  a: "left",
+  arrowleft: "left",
+  d: "right",
+  arrowright: "right",
+  q: "turnLeft",
+  e: "turnRight",
+  shift: "sprint",
+};
+
+const CODE_ACTIONS: Record<string, KeyAction> = {
+  KeyW: "forward",
+  ArrowUp: "forward",
+  Numpad8: "forward",
+  KeyS: "backward",
+  ArrowDown: "backward",
+  Numpad2: "backward",
+  KeyA: "left",
+  ArrowLeft: "left",
+  Numpad4: "left",
+  KeyD: "right",
+  ArrowRight: "right",
+  Numpad6: "right",
+  KeyQ: "turnLeft",
+  KeyE: "turnRight",
+  ShiftLeft: "sprint",
+  ShiftRight: "sprint",
+};
+
+const INTERRUPT_KEYS = new Set(["alt", "altgraph", "meta", "contextmenu", "f10"]);
 
 // Grid navigasi untuk berjalan otomatis (Virty / tombol "Jalan ke ...").
-// Sel ditandai terhalang bila kotak objek yang diperbesar margin pemain menyentuhnya.
+// Margin 0,85 m memberi ruang aman untuk keranjang di tangan sekaligus menutup
+// celah sempit antar rak tengah agar rute selalu memutar lewat lorong yang lega.
 const NAV_CELL = 0.25;
-const NAV_MARGIN = PLAYER_RADIUS + 0.12;
+const NAV_MARGIN = 0.85;
 const NAV_MIN_X = -(BOUTIQUE_DIMENSIONS.width * 0.5 - 0.1 - PLAYER_RADIUS);
 const NAV_MAX_X = -NAV_MIN_X;
 const NAV_MIN_Z = -(BOUTIQUE_DIMENSIONS.depth * 0.5 - 0.1 - PLAYER_RADIUS);
@@ -94,9 +137,22 @@ export const MAIN_VIEW = {
 /** Titik berdiri saat "jalan ke pintu masuk": sedikit di depan dinding entrance. */
 const ENTRANCE_STAND = new THREE.Vector3(0, EYE_HEIGHT, 6.3);
 
+export interface BoutiqueEngineOptions {
+  embedded?: boolean;
+  initialView?: { position: THREE.Vector3; target: THREE.Vector3 };
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || Boolean(target.closest("input, textarea, select")))
+  );
+}
+
 export class BoutiqueEngine {
   private readonly container: HTMLElement;
   private readonly callbacks: EngineCallbacks;
+  private readonly embedded: boolean;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.05, 260);
@@ -122,7 +178,7 @@ export class BoutiqueEngine {
   private selectedId: string | null = null;
   private hoverMaterials: THREE.MeshStandardMaterial[] = [];
   private hoverEmissive = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; intensity: number }>();
-  private readonly pressedKeys = new Set<string>();
+  private readonly heldKeys = new Map<string, HeldKey>();
   /** Masukan analog joystick sentuh: x = geser kanan, y = maju; panjang vektor 0..1. */
   private readonly stickInput = new THREE.Vector2();
   private readonly walkVelocity = new THREE.Vector3();
@@ -131,6 +187,7 @@ export class BoutiqueEngine {
   private activePointerId: number | null = null;
   private dragDistance = 0;
   private pointerLocked = false;
+  private overlayOpen = false;
   private ignoreSelectionUntil = 0;
   private nextHoverPickAt = 0;
   private nextRangeCheckAt = 0;
@@ -147,9 +204,14 @@ export class BoutiqueEngine {
   private warmupStableFrames = 0;
   private lastTickAt = 0;
 
-  constructor(container: HTMLElement, callbacks: EngineCallbacks) {
+  constructor(
+    container: HTMLElement,
+    callbacks: EngineCallbacks,
+    options: BoutiqueEngineOptions = {},
+  ) {
     this.container = container;
     this.callbacks = callbacks;
+    this.embedded = Boolean(options.embedded);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -170,7 +232,8 @@ export class BoutiqueEngine {
     this.crosshair.hidden = true;
     container.appendChild(this.crosshair);
 
-    this.setView(MAIN_VIEW.position, MAIN_VIEW.target);
+    const initialView = options.initialView ?? MAIN_VIEW;
+    this.setView(initialView.position, initialView.target);
     this.scenic = new ScenicWindowView(this.scene);
     this.room = new BoutiqueRoom(this.scene);
     this.racks = new DisplayRacks(this.scene);
@@ -196,22 +259,32 @@ export class BoutiqueEngine {
     this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     this.motionQuery.addEventListener("change", this.onMotionPreference);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
+    document.addEventListener("focusin", this.onFocusIn);
     window.addEventListener("blur", this.clearInput);
-    container.addEventListener("keydown", this.onKeyDown);
-    container.addEventListener("keyup", this.onKeyUp);
-    container.addEventListener("blur", this.clearInput);
+    window.addEventListener("pagehide", this.clearInput);
+    window.addEventListener("contextmenu", this.onContextMenu);
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
     this.renderer.domElement.addEventListener("pointerdown", this.onPointerDown);
     this.renderer.domElement.addEventListener("pointermove", this.onPointerMove);
     this.renderer.domElement.addEventListener("pointerup", this.onPointerUp);
     this.renderer.domElement.addEventListener("pointercancel", this.onPointerCancel);
+    this.renderer.domElement.addEventListener("lostpointercapture", this.onLostPointerCapture);
     this.renderer.domElement.addEventListener("pointerleave", this.onPointerLeave);
     this.renderer.domElement.addEventListener("webglcontextlost", this.onContextLost);
     document.addEventListener("pointerlockchange", this.onPointerLockChange);
     document.addEventListener("pointerlockerror", this.onPointerLockError);
     this.startLoop();
-    // Coba langsung masuk mode FPS: berhasil bila engine dibuat dari gesture
-    // (mis. klik "Masuk simulasi"); browser menolak diam-diam kalau bukan gesture.
-    this.requestLookLock();
+    // Lepas pointer lock yatim (mis. dari canvas lama saat remount / navigasi balik)
+    // agar kursor tidak terkunci ke elemen yang sudah dibuang.
+    if (document.pointerLockElement && !document.pointerLockElement.isConnected) {
+      document.exitPointerLock();
+    }
+    if (!this.embedded) {
+      // Fokuskan viewport agar WASD/panah/Q/E langsung aktif tanpa harus klik atau lepas kursor dulu.
+      // Mode FPS masuk bersih saat pengguna mengeklik kanvas (menghindari race pointer lock saat mount/StrictMode).
+      this.container.focus({ preventScroll: true });
+    }
   }
 
   private readonly resize = (): void => {
@@ -255,40 +328,112 @@ export class BoutiqueEngine {
     this.callbacks.onError("Konteks WebGL terputus. Muat ulang halaman untuk memulihkan tampilan toko.");
   };
 
+  private readonly onFocusIn = (event: FocusEvent): void => {
+    const target = event.target;
+    if (isEditableTarget(target) || (target instanceof Node && !this.container.contains(target))) {
+      this.clearMovementKeys();
+    }
+  };
+
+  private readonly onContextMenu = (): void => {
+    // Klik kanan / tombol menu konteks dapat menelan keyup; hentikan jalan segera.
+    this.clearMovementKeys();
+    this.releaseActivePointer();
+  };
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (this.disposed || this.overlayOpen) return;
     const key = event.key.toLowerCase();
+    // Saat shortcut/tombol sistem (Alt, Win/Meta, Ctrl) ditekan, bersihkan tombol
+    // jalan agar keyup yang ditelan menu/browser tidak membuat avatar berjalan terus.
+    if (event.ctrlKey || event.metaKey || event.altKey || INTERRUPT_KEYS.has(key)) {
+      this.clearMovementKeys();
+      return;
+    }
+    if (isEditableTarget(event.target)) return;
+    if (
+      this.embedded &&
+      !this.pointerLocked &&
+      document.activeElement !== this.container &&
+      !this.container.contains(document.activeElement)
+    ) {
+      return;
+    }
     if (key === "enter" && this.cashierNearby && !event.repeat) {
       event.preventDefault();
-      this.pressedKeys.clear();
+      this.clearMovementKeys();
       this.autoWalk = null;
       this.callbacks.onCashierRequested?.();
       return;
     }
-    if (key === "shift") {
-      this.pressedKeys.add(key);
-      return;
+    if (!event.shiftKey) {
+      for (const [id, entry] of this.heldKeys) {
+        if (entry.action === "sprint") this.heldKeys.delete(id);
+      }
     }
-    if (!MOVEMENT_KEYS.includes(key)) return;
-    event.preventDefault();
-    this.pressedKeys.add(key);
-    this.autoWalk = null;
+    const action = KEY_ACTIONS[key];
+    if (!action) return;
+    if (action !== "sprint") event.preventDefault();
+    const token = event.code || `key:${key}`;
+    this.heldKeys.set(token, { token, key, action });
+    if (action !== "sprint") this.autoWalk = null;
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
     const key = event.key.toLowerCase();
-    if (key !== "shift" && !MOVEMENT_KEYS.includes(key)) return;
-    event.preventDefault();
-    this.pressedKeys.delete(key);
+    const token = event.code || `key:${key}`;
+    const codeAction = event.code ? CODE_ACTIONS[event.code] : undefined;
+    let removed = false;
+    for (const [id, entry] of this.heldKeys) {
+      if (
+        entry.token === token ||
+        entry.key === key ||
+        (codeAction !== undefined && entry.action === codeAction) ||
+        (entry.action === "sprint" && !event.shiftKey)
+      ) {
+        this.heldKeys.delete(id);
+        if (entry.action !== "sprint") removed = true;
+      }
+    }
+    if (removed) event.preventDefault();
   };
 
+  private hasKeyAction(action: KeyAction): boolean {
+    for (const entry of this.heldKeys.values()) {
+      if (entry.action === action) return true;
+    }
+    return false;
+  }
+
+  private clearMovementKeys(): void {
+    this.heldKeys.clear();
+    if (!this.autoWalk) {
+      this.walkVelocity.set(0, 0, 0);
+    }
+    this.stickInput.set(0, 0);
+  }
+
+  private releaseActivePointer(): void {
+    if (this.activePointerId !== null) {
+      try {
+        if (this.renderer.domElement.hasPointerCapture(this.activePointerId)) {
+          this.renderer.domElement.releasePointerCapture(this.activePointerId);
+        }
+      } catch {
+        // Abaikan jika browser sudah melepas capture lebih dulu.
+      }
+      this.activePointerId = null;
+    }
+    if (!this.pointerLocked) {
+      this.renderer.domElement.style.cursor = this.hoveredId ? "pointer" : "grab";
+    }
+  }
+
   private readonly clearInput = (): void => {
-    this.pressedKeys.clear();
+    this.clearMovementKeys();
     this.autoWalk = null;
     this.walkVelocity.set(0, 0, 0);
-    if (this.activePointerId !== null && this.renderer.domElement.hasPointerCapture(this.activePointerId)) {
-      this.renderer.domElement.releasePointerCapture(this.activePointerId);
-    }
-    this.activePointerId = null;
+    this.releaseActivePointer();
     this.exitLookLock();
     this.setHovered(null);
   };
@@ -315,12 +460,26 @@ export class BoutiqueEngine {
   }
 
   private requestLookLock(): void {
+    if (this.disposed || this.overlayOpen) return;
     const canvas = this.renderer.domElement;
-    if (document.pointerLockElement === canvas) return;
-    const request = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
-    void request?.catch?.(() => {
-      // Pointer lock bisa ditolak browser (butuh gesture/fokus); drag tetap jadi fallback.
-    });
+    if (!canvas.isConnected || document.pointerLockElement === canvas || typeof canvas.requestPointerLock !== "function") {
+      return;
+    }
+    try {
+      const request = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+      void request?.then?.(
+        () => {
+          if ((this.disposed || this.overlayOpen || !canvas.isConnected) && document.pointerLockElement === canvas) {
+            document.exitPointerLock();
+          }
+        },
+        () => {
+          // Pointer lock bisa ditolak browser (butuh gesture/fokus); drag tetap jadi fallback.
+        },
+      );
+    } catch {
+      // Abaikan kegagalan sinkron pointer lock; mode seret tetap berfungsi.
+    }
   }
 
   enterLookMode(): void {
@@ -333,23 +492,40 @@ export class BoutiqueEngine {
   }
 
   setOverlayOpen(open: boolean): void {
-    if (open) this.exitLookLock();
+    const wasOpen = this.overlayOpen;
+    this.overlayOpen = open;
+    if (open) {
+      this.clearMovementKeys();
+      this.releaseActivePointer();
+      this.exitLookLock();
+    } else if (wasOpen && !this.embedded && !this.disposed) {
+      this.container.focus({ preventScroll: true });
+    }
   }
 
   private exitLookLock(): void {
-    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
+    const locked = document.pointerLockElement;
+    if (locked === this.renderer.domElement || (locked && !locked.isConnected)) {
+      document.exitPointerLock();
+    }
   }
 
   private readonly onPointerLockChange = (): void => {
+    if (document.pointerLockElement && !document.pointerLockElement.isConnected) {
+      document.exitPointerLock();
+      return;
+    }
+    const wasLocked = this.pointerLocked;
     const locked = document.pointerLockElement === this.renderer.domElement;
     this.pointerLocked = locked;
     this.callbacks.onLookModeChange?.(locked);
     this.crosshair.hidden = !locked;
     if (locked) {
-      if (this.activePointerId !== null && this.renderer.domElement.hasPointerCapture(this.activePointerId)) {
-        this.renderer.domElement.releasePointerCapture(this.activePointerId);
+      if (this.disposed || this.overlayOpen) {
+        this.exitLookLock();
+        return;
       }
-      this.activePointerId = null;
+      this.releaseActivePointer();
       this.ignoreSelectionUntil = performance.now() + 220;
       this.pointer.set(0, 0);
       // Fokus balik ke viewport; kalau tidak, keyboard masih "nyangkut" di tombol
@@ -359,6 +535,7 @@ export class BoutiqueEngine {
       const id = this.pickProduct();
       if (id !== this.hoveredId) this.setHovered(id);
     } else {
+      if (wasLocked) this.clearMovementKeys();
       this.renderer.domElement.style.cursor = "grab";
       this.setHovered(null);
     }
@@ -372,7 +549,21 @@ export class BoutiqueEngine {
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || this.activePointerId !== null) return;
+    if (event.button !== 0 || this.overlayOpen) return;
+    if (document.pointerLockElement && !document.pointerLockElement.isConnected) {
+      document.exitPointerLock();
+    }
+    this.pointerLocked = document.pointerLockElement === this.renderer.domElement;
+    if (this.activePointerId !== null) {
+      let stillCaptured = false;
+      try {
+        stillCaptured = this.renderer.domElement.hasPointerCapture(this.activePointerId);
+      } catch {
+        stillCaptured = false;
+      }
+      if (stillCaptured) return;
+      this.activePointerId = null;
+    }
     this.autoWalk = null;
     this.container.focus({ preventScroll: true });
     if (this.pointerLocked) return;
@@ -380,12 +571,16 @@ export class BoutiqueEngine {
     this.lastPointer.copy(this.pointerDown);
     this.dragDistance = 0;
     this.activePointerId = event.pointerId;
-    this.renderer.domElement.setPointerCapture(event.pointerId);
+    try {
+      this.renderer.domElement.setPointerCapture(event.pointerId);
+    } catch {
+      // Abaikan bila capture ditolak; pointer move/up tetap diproses.
+    }
     this.updatePointer(event);
     const overProduct = this.pickProduct() !== null;
     this.setHovered(null);
     this.renderer.domElement.style.cursor = "grabbing";
-    if (!overProduct) this.requestLookLock();
+    if (event.pointerType === "mouse" && !overProduct) this.requestLookLock();
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
@@ -453,6 +648,14 @@ export class BoutiqueEngine {
 
   private readonly onPointerCancel = (): void => {
     this.clearInput();
+  };
+
+  private readonly onLostPointerCapture = (event: PointerEvent): void => {
+    if (this.activePointerId !== event.pointerId) return;
+    this.activePointerId = null;
+    if (!this.pointerLocked) {
+      this.renderer.domElement.style.cursor = this.hoveredId ? "pointer" : "grab";
+    }
   };
 
   private readonly onPointerLeave = (): void => {
@@ -533,10 +736,16 @@ export class BoutiqueEngine {
       this.applyWalkBob();
       return;
     }
+    if (
+      this.heldKeys.size > 0 &&
+      (this.overlayOpen || document.hidden || !document.hasFocus() || isEditableTarget(document.activeElement))
+    ) {
+      this.clearMovementKeys();
+    }
     // Q menoleh ke kiri, E ke kanan; arahnya sama dengan menggeser mouse.
-    const turnInput = Number(this.pressedKeys.has("q")) - Number(this.pressedKeys.has("e"));
+    const turnInput = Number(this.hasKeyAction("turnLeft")) - Number(this.hasKeyAction("turnRight"));
     if (turnInput !== 0) {
-      const turnSpeed = this.pressedKeys.has("shift") ? FAST_TURN_SPEED : TURN_SPEED;
+      const turnSpeed = this.hasKeyAction("sprint") ? FAST_TURN_SPEED : TURN_SPEED;
       const nextYaw = this.yaw + turnInput * turnSpeed * delta;
       if (!this.basketCollides(this.camera.position.x, this.camera.position.z, nextYaw)) {
         this.yaw = nextYaw;
@@ -544,12 +753,12 @@ export class BoutiqueEngine {
       }
     }
     const forwardInput =
-      Number(this.pressedKeys.has("w") || this.pressedKeys.has("arrowup")) -
-      Number(this.pressedKeys.has("s") || this.pressedKeys.has("arrowdown")) +
+      Number(this.hasKeyAction("forward")) -
+      Number(this.hasKeyAction("backward")) +
       this.stickInput.y;
     const sideInput =
-      Number(this.pressedKeys.has("d") || this.pressedKeys.has("arrowright")) -
-      Number(this.pressedKeys.has("a") || this.pressedKeys.has("arrowleft")) +
+      Number(this.hasKeyAction("right")) -
+      Number(this.hasKeyAction("left")) +
       this.stickInput.x;
     const forwardX = -Math.sin(this.yaw);
     const forwardZ = -Math.cos(this.yaw);
@@ -558,7 +767,7 @@ export class BoutiqueEngine {
     let desiredX = forwardInput * forwardX + sideInput * rightX;
     let desiredZ = forwardInput * forwardZ + sideInput * rightZ;
     const inputLength = Math.hypot(desiredX, desiredZ);
-    const speed = this.pressedKeys.has("shift") ? FAST_WALK_SPEED : WALK_SPEED;
+    const speed = this.hasKeyAction("sprint") ? FAST_WALK_SPEED : WALK_SPEED;
     if (inputLength > 0) {
       // Keyboard selalu bernilai penuh; joystick yang didorong sebagian berjalan lebih pelan.
       const strength = Math.min(1, inputLength);
@@ -583,31 +792,36 @@ export class BoutiqueEngine {
     this.applyWalkBob();
   }
 
-  /** Ayunan kepala halus selaras ritme langkah, agar berjalan tidak terasa melayang. */
+  /** Kamera tetap stabil saat berjalan; ayunan langkah hanya diterapkan pada tangan & keranjang. */
   private applyWalkBob(): void {
-    const bob = this.reducedMotion ? 0 : Math.sin(this.walkPhase * 2) * 0.028 * this.walkMotion;
-    const roll = this.reducedMotion ? 0 : Math.sin(this.walkPhase) * 0.008 * this.walkMotion;
-    this.camera.position.y = EYE_HEIGHT + bob;
-    this.camera.rotation.z = roll;
+    this.camera.position.y = EYE_HEIGHT;
+    this.camera.rotation.z = 0;
   }
 
-  private moveWithCollisions(deltaX: number, deltaZ: number, stopVelocity: boolean): void {
+  private moveWithCollisions(
+    deltaX: number,
+    deltaZ: number,
+    stopVelocity: boolean,
+    ignoreBasket = false,
+  ): void {
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(deltaX), Math.abs(deltaZ)) / 0.12));
     const stepX = deltaX / steps;
     const stepZ = deltaZ / steps;
     const xLimit = BOUTIQUE_DIMENSIONS.width * 0.5 - 0.1 - PLAYER_RADIUS;
     const zLimit = BOUTIQUE_DIMENSIONS.depth * 0.5 - 0.1 - PLAYER_RADIUS;
+    const blocked = (x: number, z: number): boolean =>
+      ignoreBasket ? this.bodyBlocked(x, z) : this.collides(x, z);
 
     for (let index = 0; index < steps; index += 1) {
       const nextX = THREE.MathUtils.clamp(this.camera.position.x + stepX, -xLimit, xLimit);
-      if (!this.collides(nextX, this.camera.position.z)) {
+      if (!blocked(nextX, this.camera.position.z)) {
         this.camera.position.x = nextX;
       } else if (stopVelocity) {
         this.walkVelocity.x = 0;
       }
 
       const nextZ = THREE.MathUtils.clamp(this.camera.position.z + stepZ, -zLimit, zLimit);
-      if (!this.collides(this.camera.position.x, nextZ)) {
+      if (!blocked(this.camera.position.x, nextZ)) {
         this.camera.position.z = nextZ;
       } else if (stopVelocity) {
         this.walkVelocity.z = 0;
@@ -901,7 +1115,7 @@ export class BoutiqueEngine {
    * Sesampainya, pemain menoleh ke arah objek. onArrive dipanggil setelah tiba.
    */
   private walkToStand(stand: THREE.Vector3, lookAt: THREE.Vector3, onArrive?: () => void): void {
-    this.pressedKeys.clear();
+    this.clearMovementKeys();
     this.walkVelocity.set(0, 0, 0);
     if (this.reducedMotion) {
       this.setView(stand, lookAt);
@@ -921,9 +1135,10 @@ export class BoutiqueEngine {
       onArrive?.();
       return;
     }
+    const smoothed = this.smoothPath(raw);
     this.autoWalk = {
-      path: this.smoothPath(raw),
-      index: 0,
+      path: smoothed,
+      index: smoothed.length > 1 ? 1 : 0,
       goal: to,
       lookAt: lookAt.clone(),
       onArrive,
@@ -933,6 +1148,23 @@ export class BoutiqueEngine {
     };
   }
 
+  private navPointBlocked(x: number, z: number): boolean {
+    return this.obstacles.some(
+      (box) =>
+        x > box.min.x - NAV_MARGIN &&
+        x < box.max.x + NAV_MARGIN &&
+        z > box.min.z - NAV_MARGIN &&
+        z < box.max.z + NAV_MARGIN,
+    );
+  }
+
+  private navCellCenter(index: number): THREE.Vector2 {
+    return new THREE.Vector2(
+      NAV_MIN_X + ((index % NAV_COLS) + 0.5) * NAV_CELL,
+      NAV_MIN_Z + (Math.floor(index / NAV_COLS) + 0.5) * NAV_CELL,
+    );
+  }
+
   private ensureNavGrid(): void {
     if (this.navBlocked) return;
     const blocked = new Uint8Array(NAV_COLS * NAV_ROWS);
@@ -940,14 +1172,7 @@ export class BoutiqueEngine {
       for (let col = 0; col < NAV_COLS; col += 1) {
         const x = NAV_MIN_X + (col + 0.5) * NAV_CELL;
         const z = NAV_MIN_Z + (row + 0.5) * NAV_CELL;
-        const hit = this.obstacles.some(
-          (box) =>
-            x > box.min.x - NAV_MARGIN &&
-            x < box.max.x + NAV_MARGIN &&
-            z > box.min.z - NAV_MARGIN &&
-            z < box.max.z + NAV_MARGIN,
-        );
-        if (hit) blocked[row * NAV_COLS + col] = 1;
+        if (this.navPointBlocked(x, z)) blocked[row * NAV_COLS + col] = 1;
       }
     }
     this.navBlocked = blocked;
@@ -958,18 +1183,35 @@ export class BoutiqueEngine {
     const col = THREE.MathUtils.clamp(Math.floor((x - NAV_MIN_X) / NAV_CELL), 0, NAV_COLS - 1);
     const row = THREE.MathUtils.clamp(Math.floor((z - NAV_MIN_Z) / NAV_CELL), 0, NAV_ROWS - 1);
     if (!blocked[row * NAV_COLS + col]) return row * NAV_COLS + col;
-    for (let radius = 1; radius <= 12; radius += 1) {
+    const origin = new THREE.Vector2(x, z);
+    let fallback = -1;
+    let fallbackDistSq = Infinity;
+    for (let radius = 1; radius <= 16; radius += 1) {
+      let bestVisible = -1;
+      let bestVisibleDistSq = Infinity;
       for (let dr = -radius; dr <= radius; dr += 1) {
         for (let dc = -radius; dc <= radius; dc += 1) {
           if (Math.max(Math.abs(dr), Math.abs(dc)) !== radius) continue;
           const r = row + dr;
           const c = col + dc;
           if (r < 0 || r >= NAV_ROWS || c < 0 || c >= NAV_COLS) continue;
-          if (!blocked[r * NAV_COLS + c]) return r * NAV_COLS + c;
+          const index = r * NAV_COLS + c;
+          if (blocked[index]) continue;
+          const center = this.navCellCenter(index);
+          const distSq = origin.distanceToSquared(center);
+          if (distSq < fallbackDistSq) {
+            fallback = index;
+            fallbackDistSq = distSq;
+          }
+          if (distSq < bestVisibleDistSq && this.bodyLineClear(origin, center)) {
+            bestVisible = index;
+            bestVisibleDistSq = distSq;
+          }
         }
       }
+      if (bestVisible >= 0) return bestVisible;
     }
-    return -1;
+    return fallback;
   }
 
   /** A* 8 arah pada grid navigasi; sudut tidak boleh dipotong menembus objek. */
@@ -979,12 +1221,11 @@ export class BoutiqueEngine {
     const start = this.nearestFreeCell(from.x, from.y);
     const goal = this.nearestFreeCell(to.x, to.y);
     if (start < 0 || goal < 0) return null;
-    const cellCenter = (index: number): THREE.Vector2 =>
-      new THREE.Vector2(
-        NAV_MIN_X + ((index % NAV_COLS) + 0.5) * NAV_CELL,
-        NAV_MIN_Z + (Math.floor(index / NAV_COLS) + 0.5) * NAV_CELL,
-      );
-    if (start === goal) return [from.clone(), to.clone()];
+    if (start === goal) {
+      return this.bodyLineClear(from, to)
+        ? [from.clone(), to.clone()]
+        : [from.clone(), this.navCellCenter(start), to.clone()];
+    }
 
     const total = NAV_COLS * NAV_ROWS;
     const gScore = new Float64Array(total).fill(Infinity);
@@ -1043,12 +1284,22 @@ export class BoutiqueEngine {
         const path: THREE.Vector2[] = [];
         let node = goal;
         while (node !== -1) {
-          path.push(cellCenter(node));
+          path.push(this.navCellCenter(node));
           node = cameFrom[node];
         }
         path.reverse();
-        path[0] = from.clone();
-        path[path.length - 1] = to.clone();
+        // Jika posisi awal dekat rak (di dalam margin navigasi), simpan sel bebas pertama
+        // sebagai langkah keluar ke lorong sebelum berbelok menuju tujuan.
+        if (this.navPointBlocked(from.x, from.y) && from.distanceTo(path[0]) > 0.15) {
+          path.unshift(from.clone());
+        } else {
+          path[0] = from.clone();
+        }
+        if (this.navPointBlocked(to.x, to.y) && to.distanceTo(path[path.length - 1]) > 0.15) {
+          path.push(to.clone());
+        } else {
+          path[path.length - 1] = to.clone();
+        }
         return path;
       }
       if (closed[current]) continue;
@@ -1084,11 +1335,23 @@ export class BoutiqueEngine {
     );
   }
 
-  private lineClear(a: THREE.Vector2, b: THREE.Vector2): boolean {
+  private bodyLineClear(a: THREE.Vector2, b: THREE.Vector2): boolean {
     const steps = Math.max(1, Math.ceil(a.distanceTo(b) / 0.1));
     for (let i = 1; i <= steps; i += 1) {
       const t = i / steps;
       if (this.bodyBlocked(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false;
+    }
+    return true;
+  }
+
+  private lineClear(a: THREE.Vector2, b: THREE.Vector2): boolean {
+    const steps = Math.max(1, Math.ceil(a.distanceTo(b) / 0.1));
+    const yaw = Math.atan2(-(b.x - a.x), -(b.y - a.y));
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.y + (b.y - a.y) * t;
+      if (this.navPointBlocked(x, z) || this.basketCollides(x, z, yaw)) return false;
     }
     return true;
   }
@@ -1137,12 +1400,13 @@ export class BoutiqueEngine {
     const dx = target.x - this.camera.position.x;
     const dz = target.y - this.camera.position.z;
     const distance = Math.hypot(dx, dz);
-    if (distance <= 0.12) {
+    const arriveDist = walk.index < walk.path.length - 1 ? 0.22 : 0.12;
+    if (distance <= arriveDist) {
       walk.index += 1;
       if (walk.index >= walk.path.length) walk.turning = true;
       return;
     }
-    // Hadapkan badan ke arah langkah, lalu berjalan dengan collision seperti biasa.
+    // Hadapkan badan ke arah langkah, lalu berjalan mengikuti rute aman yang sudah menghindari rak.
     const desiredYaw = Math.atan2(-dx, -dz);
     const yawDelta = Math.atan2(Math.sin(desiredYaw - this.yaw), Math.cos(desiredYaw - this.yaw));
     this.yaw += yawDelta * Math.min(1, delta * 7);
@@ -1151,7 +1415,7 @@ export class BoutiqueEngine {
     const step = Math.min(WALK_SPEED * delta, distance);
     const previousX = this.camera.position.x;
     const previousZ = this.camera.position.z;
-    this.moveWithCollisions((dx / distance) * step, (dz / distance) * step, false);
+    this.moveWithCollisions((dx / distance) * step, (dz / distance) * step, false, true);
     const moved = Math.hypot(this.camera.position.x - previousX, this.camera.position.z - previousZ);
     this.walkPhase = (this.walkPhase + moved * ((Math.PI * 2) / WALK_CYCLE_DISTANCE)) % (Math.PI * 2);
     this.walkMotion = THREE.MathUtils.damp(this.walkMotion, this.reducedMotion ? 0 : 1, 12, delta);
@@ -1166,8 +1430,9 @@ export class BoutiqueEngine {
           this.autoWalk = null;
           return;
         }
-        walk.path = this.smoothPath(raw);
-        walk.index = 0;
+        const smoothed = this.smoothPath(raw);
+        walk.path = smoothed;
+        walk.index = smoothed.length > 1 ? 1 : 0;
       }
     } else {
       walk.stuckFor = 0;
@@ -1282,14 +1547,17 @@ export class BoutiqueEngine {
     this.themeObserver.disconnect();
     this.motionQuery.removeEventListener("change", this.onMotionPreference);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    document.removeEventListener("focusin", this.onFocusIn);
     window.removeEventListener("blur", this.clearInput);
-    this.container.removeEventListener("keydown", this.onKeyDown);
-    this.container.removeEventListener("keyup", this.onKeyUp);
-    this.container.removeEventListener("blur", this.clearInput);
+    window.removeEventListener("pagehide", this.clearInput);
+    window.removeEventListener("contextmenu", this.onContextMenu);
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
     this.renderer.domElement.removeEventListener("pointerdown", this.onPointerDown);
     this.renderer.domElement.removeEventListener("pointermove", this.onPointerMove);
     this.renderer.domElement.removeEventListener("pointerup", this.onPointerUp);
     this.renderer.domElement.removeEventListener("pointercancel", this.onPointerCancel);
+    this.renderer.domElement.removeEventListener("lostpointercapture", this.onLostPointerCapture);
     this.renderer.domElement.removeEventListener("pointerleave", this.onPointerLeave);
     this.renderer.domElement.removeEventListener("webglcontextlost", this.onContextLost);
     document.removeEventListener("pointerlockchange", this.onPointerLockChange);

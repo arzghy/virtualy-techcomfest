@@ -1,32 +1,36 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Check, ImageDown, ImagePlus, Loader2, RotateCcw } from "lucide-react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
+import { Check, Crop, ImageDown, ImagePlus, Loader2, RotateCcw, ShoppingBasket, X } from "lucide-react";
+import { ImageCropper } from "@/components/ui/ImageCropper";
 import { CATEGORY_BY_ID, finalPrice, formatRupiah, parseSizes, type BoutiqueProduct } from "@/store3d/catalog";
 import { SLOT_LABEL, TRY_ON_SLOTS, slotForCategory, type TryOnSlot } from "@/fitting/TryOnEngine";
+import { garmentReference } from "./tryon-utils";
 
 type Outfit = Record<TryOnSlot, string | null>;
 type Sizes = Record<string, string>;
 
+export interface PhotoFittingRoomHandle {
+  download: () => void;
+}
+
 const EMPTY_OUTFIT: Outfit = { top: null, bottom: null, shoes: null };
 const PHOTO_MAX_SIDE = 1280;
-
-/** Foto produk asli bila ada; selain itu kotak warna utama produk. */
-function referenceImage(product: BoutiqueProduct): string | null {
-  if (product.imageUrl?.startsWith("https://")) return product.imageUrl;
-  if (product.appearance.patternTexture?.startsWith("data:image/")) return product.appearance.patternTexture;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  context.fillStyle = product.appearance.primaryColor;
-  context.fillRect(0, 0, 256, 256);
-  return canvas.toDataURL("image/png");
-}
+const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 /** Perkecil foto badan agar unggahan ringan, lalu jadikan data URL JPEG. */
 async function readPersonPhoto(file: File): Promise<string> {
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error("Pilih foto JPG, PNG, atau WebP.");
+  if (!PHOTO_TYPES.has(file.type)) throw new Error("Pilih foto JPG, PNG, atau WebP.");
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -47,37 +51,41 @@ function ProductThumb({ product }: { product: BoutiqueProduct }) {
   if (product.imageUrl?.startsWith("https://")) {
     // Foto produk dari storage penjual; ukurannya kecil, next/image tidak diperlukan.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={product.imageUrl} alt="" className="size-full object-contain" loading="lazy" />;
+    return <img src={product.imageUrl} alt="" className="size-full object-cover" loading="lazy" />;
   }
   return (
-    <span className="grid size-full place-items-center">
-      <span className="size-14 rounded-full border border-line" style={{ backgroundColor: product.appearance.primaryColor }} />
+    <span className="grid size-full place-items-center bg-canvas-soft">
+      <span
+        className="size-11 rounded-full border border-line shadow-sm"
+        style={{
+          background: `linear-gradient(135deg, ${product.appearance.primaryColor} 0 60%, ${product.appearance.secondaryColor} 60% 100%)`,
+        }}
+      />
     </span>
   );
 }
 
 /**
- * Ruang coba berbasis foto: pembeli mengunggah satu foto seluruh badan,
- * memilih pakaian dari karusel, lalu AI mengganti pakaian di foto tersebut.
+ * Ruang coba berbasis foto: pembeli memotong & mengunggah satu foto seluruh badan,
+ * memadupadankan koleksi atasan, bawahan, serta sepatu, lalu memasukkannya ke keranjang.
  */
-export function PhotoFittingRoom({
-  products,
-  productError,
-  configured,
-  storeName,
-  onAddToCart,
-}: {
-  products: BoutiqueProduct[] | null;
-  productError: string | null;
-  configured: boolean | null;
-  storeName: string;
-  /** Mengembalikan pesan galat bila keranjang gagal disimpan. */
-  onAddToCart: (items: BoutiqueProduct[]) => string | null;
-}) {
+export const PhotoFittingRoom = forwardRef<
+  PhotoFittingRoomHandle,
+  {
+    products: BoutiqueProduct[] | null;
+    productError: string | null;
+    configured: boolean | null;
+    storeName: string;
+    /** Mengembalikan pesan galat bila keranjang gagal disimpan. */
+    onAddToCart: (items: BoutiqueProduct[]) => string | null;
+  }
+>(function PhotoFittingRoom({ products, productError, configured, storeName, onAddToCart }, ref) {
   const fileRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
   const consentRef = useRef(false);
   const [photo, setPhoto] = useState<{ id: number; url: string } | null>(null);
+  const [sourcePhotoFile, setSourcePhotoFile] = useState<File | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [outfit, setOutfit] = useState<Outfit>(EMPTY_OUTFIT);
   const [results, setResults] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -97,7 +105,7 @@ export function PhotoFittingRoom({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const available = (products ?? []).filter((product) => product.stock > 0);
+  const available = useMemo(() => (products ?? []).filter((product) => product.stock > 0), [products]);
   const worn = TRY_ON_SLOTS.flatMap((slot) => {
     const product = available.find((item) => item.id === outfit[slot]);
     return product ? [{ slot, product }] : [];
@@ -129,7 +137,7 @@ export function PhotoFittingRoom({
               description:
                 `${SLOT_LABEL[slotForCategory(product.category)]}, ${CATEGORY_BY_ID[product.category].label}, ` +
                 `warna ${product.colorName || product.appearance.primaryColor}`,
-              image: referenceImage(product),
+              image: garmentReference(product),
             })),
           }),
         });
@@ -149,10 +157,7 @@ export function PhotoFittingRoom({
     [photo, available, results],
   );
 
-  const choose = (product: BoutiqueProduct) => {
-    if (busy) return;
-    const slot = slotForCategory(product.category);
-    const next = { ...outfit, [slot]: outfit[slot] === product.id ? null : product.id };
+  const applyOutfit = (next: Outfit) => {
     const needsAi = photo && TRY_ON_SLOTS.some((key) => next[key]) && !results[outfitKey(photo.id, next)];
     if (needsAi && !consentRef.current) {
       const ok = window.confirm(
@@ -167,12 +172,37 @@ export function PhotoFittingRoom({
     void generate(next, previous);
   };
 
-  const pickPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+  const choose = (product: BoutiqueProduct) => {
+    if (busy) return;
+    const slot = slotForCategory(product.category);
+    applyOutfit({ ...outfit, [slot]: outfit[slot] === product.id ? null : product.id });
+  };
+
+  const clearSlot = (slot: TryOnSlot) => {
+    if (busy || !outfit[slot]) return;
+    applyOutfit({ ...outfit, [slot]: null });
+  };
+
+  const pickPhoto = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    if (!PHOTO_TYPES.has(file.type)) {
+      setError("Pilih foto JPG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > PHOTO_MAX_BYTES) {
+      setError("Ukuran foto maksimal 10 MB.");
+      return;
+    }
+    setError(null);
+    setSourcePhotoFile(file);
+    setCropFile(file);
+  };
+
+  const applyCroppedPhoto = async (cropped: File) => {
     try {
-      const url = await readPersonPhoto(file);
+      const url = await readPersonPhoto(cropped);
       requestRef.current += 1;
       setBusy(false);
       setError(null);
@@ -202,192 +232,325 @@ export function PhotoFittingRoom({
     else setNotice(`${items.length} pakaian masuk keranjang`);
   };
 
-  const download = () => {
+  const download = useCallback(() => {
     if (!shown) return;
     const link = document.createElement("a");
     link.href = shown;
     link.download = `ruang-coba-${storeName}-${Date.now()}.${shown.startsWith("data:image/png") ? "png" : "jpg"}`;
     link.click();
-  };
+  }, [shown, storeName]);
+
+  useImperativeHandle(ref, () => ({ download }), [download]);
 
   const stageEmpty = !photo;
 
   return (
-    <div className="mx-auto grid w-full max-w-[1080px] gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:items-start">
-      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => void pickPhoto(event)} tabIndex={-1} aria-hidden="true" />
+    <>
+      <div className="mx-auto grid w-full max-w-[1360px] gap-6 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-start xl:gap-8">
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          onChange={pickPhoto}
+          tabIndex={-1}
+          aria-hidden="true"
+        />
 
-      <section data-tour="tryon-stage" aria-label="Foto ruang coba" className="mx-auto w-full max-w-[min(440px,calc(56dvh*0.75))] lg:max-w-[440px]">
-        <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-line bg-[#eeece8] dark:bg-[#1a2433]">
-          {shown ? (
-            // Foto badan pembeli atau hasil AI berupa data URL lokal.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={shown} alt={worn.length > 0 ? "Anda memakai pakaian pilihan" : "Foto Anda"} className="size-full object-cover" />
-          ) : photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo.url} alt="Foto Anda" className="size-full object-cover opacity-60" />
-          ) : (
-            <div className="flex size-full flex-col items-center justify-center gap-4 px-8 text-center">
-              <svg viewBox="0 0 80 160" className="h-40 text-ink" fillOpacity={0.12} aria-hidden="true">
-                <circle cx="40" cy="18" r="13" fill="currentColor" />
-                <path d="M22 40h36l10 52-8 2-8-38v100h-9V100h-6v56h-9V56l-8 38-8-2z" fill="currentColor" />
-              </svg>
-              <div>
-                <p className="font-medium">Unggah foto seluruh badan</p>
-                <p className="mt-1 text-sm text-muted">Berdiri tegak menghadap kamera, latar polos, cahaya terang</p>
+        {/* Panggung potret 3:4 */}
+        <section
+          data-tour="tryon-stage"
+          aria-label="Foto ruang coba"
+          className="mx-auto w-full max-w-[430px] rounded-2xl border border-line bg-surface p-3 shadow-[0_14px_38px_rgba(29,53,87,0.06)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.28)] sm:p-4"
+        >
+          <div className="relative aspect-[3/4] overflow-hidden rounded-xl border border-line bg-[radial-gradient(circle_at_50%_18%,rgba(207,239,242,0.58),#f8fcfd_72%)] dark:bg-[radial-gradient(circle_at_50%_18%,rgba(65,105,225,0.2),#111f33_74%)]">
+            {shown ? (
+              // Foto badan pembeli atau hasil AI berupa data URL lokal.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={shown} alt={worn.length > 0 ? "Anda memakai pakaian pilihan" : "Foto Anda"} className="size-full object-cover" />
+            ) : photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo.url} alt="Foto Anda" className="size-full object-cover opacity-55" />
+            ) : (
+              <div className="relative flex size-full flex-col items-center justify-center gap-5 px-6 text-center">
+                {/* Penanda sudut bingkai potret */}
+                <span className="pointer-events-none absolute left-4 top-4 size-5 rounded-tl-md border-l-2 border-t-2 border-primary/40" aria-hidden="true" />
+                <span className="pointer-events-none absolute right-4 top-4 size-5 rounded-tr-md border-r-2 border-t-2 border-primary/40" aria-hidden="true" />
+                <span className="pointer-events-none absolute bottom-4 left-4 size-5 rounded-bl-md border-b-2 border-l-2 border-primary/40" aria-hidden="true" />
+                <span className="pointer-events-none absolute bottom-4 right-4 size-5 rounded-br-md border-b-2 border-r-2 border-primary/40" aria-hidden="true" />
+
+                <svg viewBox="0 0 80 160" className="h-36 text-primary/25 dark:text-sky/30 sm:h-40" aria-hidden="true">
+                  <circle cx="40" cy="18" r="13" fill="currentColor" />
+                  <path d="M22 40h36l10 52-8 2-8-38v100h-9V100h-6v56h-9V56l-8 38-8-2z" fill="currentColor" />
+                </svg>
+                <div className="max-w-xs space-y-1.5">
+                  <h2 className="font-brand text-lg font-bold tracking-tight text-ink">Unggah foto seluruh badan</h2>
+                  <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                    Berdiri tegak menghadap kamera dengan cahaya merata, lalu sesuaikan ke bingkai potret 3:4.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(65,105,225,0.3)] transition-colors hover:bg-primary-hover active:scale-[0.98]"
+                >
+                  <ImagePlus className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                  Pilih foto
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={configured === false}
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-canvas transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
-              >
-                <ImagePlus className="size-4" strokeWidth={1.6} aria-hidden="true" /> Pilih foto
-              </button>
-            </div>
-          )}
+            )}
 
-          {busy ? (
-            <div className="absolute inset-0 grid place-items-center bg-black/25 backdrop-blur-[2px]" role="status">
-              <span className="inline-flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-sm shadow-sm">
-                <Loader2 className="size-4 animate-spin" strokeWidth={1.6} aria-hidden="true" /> Memasang pakaian, 10 sampai 30 detik
-              </span>
-            </div>
-          ) : null}
+            {busy ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-navy/45 px-4 text-center backdrop-blur-[3px]" role="status">
+                <span className="grid size-12 place-items-center rounded-2xl border border-white/20 bg-navy/85 text-sky shadow-lg">
+                  <Loader2 className="size-6 animate-spin" strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <p className="rounded-full border border-white/15 bg-navy/85 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm">
+                  Memasang pakaian ke foto…
+                </p>
+              </div>
+            ) : null}
+          </div>
 
+          {/* Bilah aksi studio di bawah bingkai potret (rapi dan responsif) */}
           {!stageEmpty ? (
-            <div className="absolute right-3 top-3 flex gap-2">
+            <div className={`mt-3 grid gap-2 ${sourcePhotoFile ? "grid-cols-3" : "grid-cols-2"}`}>
+              {sourcePhotoFile ? (
+                <button
+                  type="button"
+                  onClick={() => setCropFile(sourcePhotoFile)}
+                  disabled={busy}
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas-soft px-2.5 text-xs font-semibold text-ink transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50 sm:text-sm"
+                >
+                  <Crop className="size-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                  <span>Potong</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 disabled={busy}
-                className="inline-flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-ink shadow-sm transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
-                aria-label="Ganti foto"
-                title="Ganti foto"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas-soft px-2.5 text-xs font-semibold text-ink transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50 sm:text-sm"
               >
-                <RotateCcw className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                <RotateCcw className="size-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                <span>Ganti</span>
               </button>
               <button
                 type="button"
                 onClick={download}
                 disabled={!shown}
-                className="inline-flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-ink shadow-sm transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
-                aria-label="Simpan foto"
-                title="Simpan foto"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas-soft px-2.5 text-xs font-semibold text-ink transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50 sm:text-sm"
               >
-                <ImageDown className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                <ImageDown className="size-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                <span>Simpan</span>
               </button>
             </div>
           ) : null}
-        </div>
 
-        {error ? (
-          <p role="alert" className="mt-3 text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
-        {configured === false ? (
-          <p className="mt-3 text-sm text-muted">Mode foto aktif setelah OPENAI_API_KEY dipasang di server. Mode kamera tetap bisa dipakai.</p>
-        ) : null}
-      </section>
+          {error ? (
+            <p role="alert" className="mt-3 rounded-xl border border-danger/40 bg-canvas-soft px-3.5 py-2.5 text-xs leading-relaxed text-danger sm:text-sm">
+              {error}
+            </p>
+          ) : null}
+          {configured === false ? (
+            <p className="mt-3 rounded-xl border border-line bg-canvas-soft px-3.5 py-2.5 text-xs leading-relaxed text-muted">
+              Mode foto AI aktif setelah OPENAI_API_KEY dipasang di server. Anda tetap dapat memakai mode cermin kamera.
+            </p>
+          ) : null}
+        </section>
 
-      <section data-tour="tryon-picker" aria-label="Pilih pakaian" className="min-w-0 space-y-5">
-        <div>
-          <h2 className="font-medium">Pilih pakaian</h2>
-          <p className="mt-1 text-sm text-muted">1 atasan, 1 bawahan, dan 1 sepatu bisa dipakai bersamaan</p>
-        </div>
+        {/* Panel padu padan koleksi */}
+        <section
+          data-tour="tryon-picker"
+          aria-label="Pilih pakaian"
+          className="min-w-0 space-y-5 rounded-2xl border border-line bg-surface p-4 shadow-[0_14px_38px_rgba(29,53,87,0.05)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.24)] sm:p-6"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="font-brand text-xl font-bold tracking-tight text-ink">Padu padan koleksi</h2>
+              <p className="mt-1 text-xs text-muted sm:text-sm">Pasang 1 atasan, 1 bawahan, dan 1 sepatu bersamaan.</p>
+            </div>
+            {available.length > 0 ? (
+              <span className="rounded-full bg-ice/70 px-3 py-1 text-xs font-semibold text-navy dark:bg-primary/20 dark:text-sky tabular-nums">
+                {available.length} tersedia
+              </span>
+            ) : null}
+          </div>
 
-        {products === null ? (
-          productError ? (
-            <p className="text-sm text-danger">{productError}</p>
-          ) : (
-            <p className="text-sm text-muted">Memuat produk toko</p>
-          )
-        ) : available.length === 0 ? (
-          <p className="text-sm text-muted">Toko ini belum punya produk yang tersedia</p>
-        ) : (
-          <ul className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
-            {available.map((product) => {
-              const slot = slotForCategory(product.category);
-              const selected = outfit[slot] === product.id;
+          {/* Ringkasan 3 slot aktif */}
+          <div className="grid grid-cols-3 gap-2">
+            {TRY_ON_SLOTS.map((slot) => {
+              const active = available.find((item) => item.id === outfit[slot]);
               return (
-                <li key={product.id} className="w-32 shrink-0 snap-start lg:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => choose(product)}
-                    disabled={busy || !photo}
-                    aria-pressed={selected}
-                    className={`group block w-full rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed ${
-                      !photo ? "opacity-60" : ""
-                    }`}
-                  >
-                    <span
-                      className={`relative block aspect-square overflow-hidden rounded-xl border bg-white p-2 transition-colors ${
-                        selected ? "border-ink ring-1 ring-ink" : "border-line group-hover:border-muted"
-                      }`}
+                <div
+                  key={slot}
+                  className={`flex min-w-0 items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 transition-colors ${
+                    active
+                      ? "border-primary/60 bg-ice/40 dark:bg-primary/15"
+                      : "border-dashed border-line bg-canvas-soft"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <span className="block text-[11px] font-medium text-muted">{SLOT_LABEL[slot]}</span>
+                    <span className={`block truncate text-xs font-semibold ${active ? "text-ink" : "text-muted/70"}`}>
+                      {active ? active.name : "Kosong"}
+                    </span>
+                  </div>
+                  {active ? (
+                    <button
+                      type="button"
+                      onClick={() => clearSlot(slot)}
+                      disabled={busy}
+                      className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
+                      aria-label={`Lepas ${SLOT_LABEL[slot]} ${active.name}`}
                     >
-                      <ProductThumb product={product} />
-                      {selected ? (
-                        <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-ink text-canvas">
-                          <Check className="size-3" strokeWidth={2} aria-hidden="true" />
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="mt-2 block truncate text-sm">{product.name}</span>
-                    <span className="block text-xs text-muted tabular-nums">
-                      {SLOT_LABEL[slot]} · {formatRupiah(finalPrice(product))}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {worn.length > 0 ? (
-          <div className="space-y-3 border-t border-line pt-4">
-            {worn.map(({ slot, product }) => {
-              const options = parseSizes(product.sizes);
-              return (
-                <div key={slot} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                  <span className="w-20 shrink-0 text-muted">{SLOT_LABEL[slot]}</span>
-                  <span className="min-w-0 flex-1 truncate">{product.name}</span>
-                  {options.length > 1 ? (
-                    <span className="flex flex-wrap gap-1" role="group" aria-label={`Ukuran ${product.name}`}>
-                      {options.map((size) => (
-                        <button
-                          key={size}
-                          type="button"
-                          onClick={() => setSizes((current) => ({ ...current, [product.id]: size }))}
-                          aria-pressed={sizes[product.id] === size}
-                          className={`min-h-8 min-w-8 rounded-md border px-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
-                            sizes[product.id] === size ? "border-ink bg-ink text-canvas" : "border-line hover:border-muted"
-                          }`}
-                        >
-                          {size}
-                        </button>
-                      ))}
-                    </span>
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
                   ) : null}
                 </div>
               );
             })}
           </div>
-        ) : null}
 
-        <button
-          type="button"
-          onClick={addToCart}
-          disabled={worn.length === 0 || needsSize.length > 0}
-          className="flex min-h-12 w-full items-center justify-center rounded-xl bg-ink px-4 text-sm font-medium text-canvas transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
-        >
-          {needsSize.length > 0 ? "Pilih ukuran dulu" : "Masukkan ke keranjang"}
-        </button>
-        {notice ? (
-          <p role="status" className="text-sm text-muted">
-            {notice}
-          </p>
-        ) : null}
-      </section>
-    </div>
+          {products === null ? (
+            productError ? (
+              <p className="rounded-xl border border-danger/40 bg-canvas-soft px-4 py-3 text-sm text-danger">{productError}</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-busy="true">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div key={index} className="space-y-2 rounded-xl border border-line bg-canvas-soft p-2.5">
+                    <div className="aspect-[4/3] animate-pulse rounded-lg bg-line/60" />
+                    <div className="h-3.5 w-3/4 animate-pulse rounded bg-line/60" />
+                    <div className="h-3 w-1/2 animate-pulse rounded bg-line/50" />
+                  </div>
+                ))}
+              </div>
+            )
+          ) : available.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-line bg-canvas-soft px-4 py-10 text-center">
+              <p className="text-sm font-medium text-ink">Toko ini belum punya produk tersedia</p>
+              <p className="mt-1 text-xs text-muted">Coba cek lagi setelah pemilik toko menambah stok pakaian.</p>
+            </div>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:max-h-[420px] lg:overflow-y-auto lg:pr-1">
+              {available.map((product) => {
+                const slot = slotForCategory(product.category);
+                const selected = outfit[slot] === product.id;
+                const priceAfter = finalPrice(product);
+                return (
+                  <li key={product.id}>
+                    <button
+                      type="button"
+                      onClick={() => choose(product)}
+                      disabled={busy}
+                      aria-pressed={selected}
+                      className={`group flex w-full flex-col rounded-xl border p-2 text-left transition-[border-color,background-color,box-shadow] focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-wait ${
+                        selected
+                          ? "border-primary bg-ice/35 shadow-[0_0_0_1px_var(--color-primary)] dark:bg-primary/15"
+                          : "border-line bg-canvas hover:border-cornflower hover:bg-canvas-soft"
+                      }`}
+                    >
+                      <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-lg border border-line/70 bg-canvas-soft">
+                        <ProductThumb product={product} />
+                        {selected ? (
+                          <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-primary text-white shadow-sm">
+                            <Check className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
+                          </span>
+                        ) : null}
+                        <span className="absolute bottom-1.5 left-1.5 rounded-md border border-white/25 bg-navy/75 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                          {SLOT_LABEL[slot]}
+                        </span>
+                      </span>
+                      <span className="mt-2 truncate text-xs font-semibold text-ink sm:text-sm">{product.name}</span>
+                      <span className="mt-0.5 flex items-baseline gap-1.5 text-xs tabular-nums">
+                        <span className="font-semibold text-primary">{formatRupiah(priceAfter)}</span>
+                        {(product.discountPercent ?? 0) > 0 ? (
+                          <s className="text-[11px] text-muted">{formatRupiah(product.price)}</s>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {worn.length > 0 ? (
+            <div className="space-y-3 border-t border-line pt-4">
+              {worn.map(({ slot, product }) => {
+                const options = parseSizes(product.sizes);
+                return (
+                  <div key={slot} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="rounded-md bg-canvas-soft px-2 py-0.5 text-xs font-medium text-muted">
+                        {SLOT_LABEL[slot]}
+                      </span>
+                      <span className="truncate font-medium text-ink">{product.name}</span>
+                    </div>
+                    {options.length > 1 ? (
+                      <span className="flex flex-wrap gap-1.5" role="group" aria-label={`Ukuran ${product.name}`}>
+                        {options.map((size) => {
+                          const picked = sizes[product.id] === size;
+                          return (
+                            <button
+                              key={size}
+                              type="button"
+                              onClick={() => setSizes((current) => ({ ...current, [product.id]: size }))}
+                              aria-pressed={picked}
+                              className={`min-h-8 min-w-9 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+                                picked
+                                  ? "border-primary bg-primary text-white"
+                                  : "border-line bg-canvas text-ink hover:border-cornflower"
+                              }`}
+                            >
+                              {size}
+                            </button>
+                          );
+                        })}
+                      </span>
+                    ) : options.length === 1 ? (
+                      <span className="text-xs font-medium text-muted">Ukuran {options[0]}</span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          <div className="space-y-2 border-t border-line pt-4">
+            <button
+              type="button"
+              onClick={addToCart}
+              disabled={worn.length === 0 || needsSize.length > 0}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(65,105,225,0.28)] transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+            >
+              <ShoppingBasket className="size-4" strokeWidth={1.8} aria-hidden="true" />
+              {needsSize.length > 0 ? "Pilih ukuran dulu" : "Masukkan ke keranjang"}
+            </button>
+            {notice ? (
+              <p role="status" className="text-center text-xs font-medium text-primary sm:text-sm">
+                {notice}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      </div>
+
+      {cropFile ? (
+        <ImageCropper
+          file={cropFile}
+          aspect={3 / 4}
+          outputMaxSide={PHOTO_MAX_SIDE}
+          kicker="Potong foto ruang coba"
+          title="Potong foto seluruh badan"
+          hint="Posisikan tubuh tegak di dalam bingkai potret 3:4 agar pas dengan tampilan ruang coba."
+          onCancel={() => setCropFile(null)}
+          onConfirm={(cropped) => {
+            setCropFile(null);
+            void applyCroppedPhoto(cropped);
+          }}
+        />
+      ) : null}
+    </>
   );
-}
+});

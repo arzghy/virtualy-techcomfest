@@ -132,6 +132,7 @@ func TestProductInputNormalize(t *testing.T) {
 		{name: "zero price", mutate: func(in *ProductInput) { in.Price = 0 }, wantField: "price"},
 		{name: "negative stock", mutate: func(in *ProductInput) { in.Stock = -1 }, wantField: "stock"},
 		{name: "missing name", mutate: func(in *ProductInput) { in.Name = "" }, wantField: "name"},
+		{name: "missing sizes", mutate: func(in *ProductInput) { in.Sizes = " , " }, wantField: "sizes"},
 		{name: "size label too long", mutate: func(in *ProductInput) { in.Sizes = strings.Repeat("X", 21) }, wantField: "sizes"},
 		{name: "bad primary color", mutate: func(in *ProductInput) { in.Appearance.PrimaryColor = "blue" }, wantField: "appearance.primaryColor"},
 		{name: "bad secondary color", mutate: func(in *ProductInput) { in.Appearance.SecondaryColor = "#12345" }, wantField: "appearance.secondaryColor"},

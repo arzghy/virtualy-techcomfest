@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ChangeEvent } from "react";
 import { ImagePlus, RotateCcw, Trash2, X } from "lucide-react";
+import { ImageCropper } from "@/components/ui/ImageCropper";
 import {
   FLOOR_STYLES,
   LIGHTING_MOODS,
@@ -31,7 +32,7 @@ const VIEW_LABELS: Record<WindowView, string> = {
   kota: "Gedung kota",
 };
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
-const LOGO_MAX_BYTES = 2_000_000;
+const LOGO_MAX_BYTES = 10_000_000;
 const LOGO_MAX_SIDE = 320;
 
 /** Perkecil logo agar muat di database dan localStorage (±50 KB). */
@@ -72,12 +73,16 @@ interface StoreDesignerProps {
 export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onReset, onClose }: StoreDesignerProps) {
   const id = useId();
   const [draft, setDraft] = useState(theme);
+  const [sourceLogoFile, setSourceLogoFile] = useState<File | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setDraft(theme);
+      setSourceLogoFile(null);
+      setCropFile(null);
       setError(null);
     }
   }, [open, theme]);
@@ -85,11 +90,11 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
+      if (event.key === "Escape" && !busy && !cropFile) onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, busy, onClose]);
+  }, [open, busy, cropFile, onClose]);
 
   if (!open) return null;
 
@@ -103,7 +108,7 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
     update(themeFromPreset(preset, { logoUrl: draft.logoUrl, tagline: draft.tagline }));
   };
 
-  const onLogo = async (event: ChangeEvent<HTMLInputElement>) => {
+  const onLogo = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -113,11 +118,17 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
       return;
     }
     if (file.size > LOGO_MAX_BYTES) {
-      setError("Ukuran logo maksimal 2 MB.");
+      setError("Ukuran logo maksimal 10 MB.");
       return;
     }
+    setSourceLogoFile(file);
+    setCropFile(file);
+  };
+
+  const applyCroppedLogo = async (cropped: File) => {
+    setError(null);
     try {
-      update({ logoUrl: await compressLogo(file) });
+      update({ logoUrl: await compressLogo(cropped) });
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
@@ -179,10 +190,11 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
   );
 
   return (
-    <aside
-      className="absolute inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-line bg-surface text-ink shadow-xl"
-      aria-label="Desain toko 3D"
-    >
+    <>
+      <aside
+        className="absolute inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-line bg-surface text-ink shadow-xl"
+        aria-label="Desain toko 3D"
+      >
       <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div>
           <p className="text-xs font-medium text-muted">{storeName}</p>
@@ -243,10 +255,23 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
                 {draft.logoUrl ? "Ganti logo" : "Unggah logo"}
                 <input type="file" accept={LOGO_TYPES.join(",")} className="sr-only" onChange={onLogo} />
               </label>
+              {draft.logoUrl && sourceLogoFile ? (
+                <button
+                  type="button"
+                  onClick={() => setCropFile(sourceLogoFile)}
+                  disabled={busy}
+                  className="rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-canvas-soft disabled:opacity-50"
+                >
+                  Potong ulang
+                </button>
+              ) : null}
               {draft.logoUrl ? (
                 <button
                   type="button"
-                  onClick={() => update({ logoUrl: null })}
+                  onClick={() => {
+                    update({ logoUrl: null });
+                    setSourceLogoFile(null);
+                  }}
                   className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-sm text-danger hover:bg-canvas-soft"
                 >
                   <Trash2 className="size-4" aria-hidden="true" /> Hapus
@@ -254,7 +279,7 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
               ) : null}
             </div>
           </div>
-          <p className="text-xs text-muted">PNG, JPG, atau WebP. Pakai logo milik toko Anda sendiri.</p>
+          <p className="text-xs text-muted">PNG, JPG, atau WebP (1:1). Bisa dipotong agar pas di kotak papan nama 3D.</p>
           <label className="block space-y-1 text-sm" htmlFor={`${id}-tagline`}>
             <span>Tagline</span>
             <input
@@ -307,5 +332,24 @@ export function StoreDesigner({ open, storeName, theme, onPreview, onSave, onRes
         </button>
       </div>
     </aside>
+
+      {cropFile ? (
+        <ImageCropper
+          file={cropFile}
+          aspect={1}
+          fitMode="contain"
+          preserveTransparency
+          outputMaxSide={640}
+          kicker="Potong logo toko"
+          title="Sesuaikan logo papan nama"
+          hint="Atur posisi dan zoom agar logo pas di bingkai kotak 1:1 papan nama toko 3D."
+          onCancel={() => setCropFile(null)}
+          onConfirm={(cropped) => {
+            setCropFile(null);
+            void applyCroppedLogo(cropped);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

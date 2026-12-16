@@ -422,7 +422,12 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
             break;
           case "TRY_ON":
             if (action.storeName) {
-              router.push(`/simulation/${storeSlug(action.storeName)}/tryon${action.productId ? `?wear=${action.productId}` : ""}`);
+              const slug = storeSlug(action.storeName);
+              router.push(
+                action.productId
+                  ? `/simulation/${slug}/tryon/camera?wear=${encodeURIComponent(action.productId)}`
+                  : `/simulation/${slug}/tryon/photo`,
+              );
             }
             break;
           case "FOCUS_PRODUCT":
@@ -899,7 +904,17 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
                       onChange={(event) => {
                         const file = event.target.files?.[0];
                         event.target.value = "";
-                        if (file) setCropFile(file);
+                        if (!file) return;
+                        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                          setNotice("Format foto harus JPEG, PNG, atau WebP.");
+                          return;
+                        }
+                        if (file.size > 10 * 1024 * 1024) {
+                          setNotice("Ukuran foto maksimal 10 MiB.");
+                          return;
+                        }
+                        setNotice(null);
+                        setCropFile(file);
                       }}
                     />
                     <button
@@ -1004,6 +1019,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
         <ImageCropper
           file={cropFile}
           aspect={4 / 3}
+          kicker="Potong foto produk"
           title="Potong foto produk"
           hint="Geser dan zoom foto agar produk pas di bingkai 4:3. Setelah dipakai, Virty membaca warna & motif dari area ini dan foto tampil di panel detail produk."
           onCancel={() => setCropFile(null)}

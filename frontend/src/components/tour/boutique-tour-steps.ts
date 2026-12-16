@@ -101,10 +101,10 @@ export function buildTryOnTourSteps(mode: "photo" | "camera"): TourStep[] {
     {
       id: "tryon-mode",
       badge: "Mode Coba",
-      title: "Pilih antara Mode Foto atau Kamera",
+      title: "Pilih halaman Foto atau Kamera",
       description:
-        "Tab Foto memasang pakaian pilihan ke foto pribadi Anda secara realistis. Tab Kamera memproyeksikan cermin langsung dari kamera perangkat Anda.",
-      tip: "Ganti tab kapan saja tanpa kehilangan daftar barang di keranjang Anda.",
+        "Halaman Foto memasang pakaian pilihan ke foto pribadi Anda secara realistis. Halaman Kamera membuka cermin langsung dari kamera perangkat Anda.",
+      tip: "Ganti halaman kapan saja tanpa kehilangan daftar barang di keranjang Anda.",
       selector: '[data-tour="tryon-mode"]',
       placement: "bottom",
       padding: 6,
@@ -113,11 +113,11 @@ export function buildTryOnTourSteps(mode: "photo" | "camera"): TourStep[] {
     {
       id: "tryon-stage",
       badge: mode === "photo" ? "Pratinjau Foto" : "Cermin Kamera",
-      title: mode === "photo" ? "Unggah foto seluruh badan Anda" : "Nyalakan kamera cermin",
+      title: mode === "photo" ? "Unggah & potong foto seluruh badan Anda" : "Nyalakan kamera cermin",
       description:
         mode === "photo"
-          ? "Pilih foto berdiri tegak menghadap kamera dengan cahaya terang. Setelah hasil jadi, pakai ikon di pojok kanan atas foto untuk mengganti foto atau menyimpan gambar."
-          : "Klik Nyalakan kamera dan posisikan diri di tengah bingkai, lalu pakai tombol Foto HD atau Simpan foto di bagian bawah layar.",
+          ? "Pilih foto berdiri tegak menghadap kamera dengan cahaya terang, lalu potong ke bingkai 3:4. Gunakan tombol di bawah foto untuk memotong ulang, mengganti, atau menyimpan hasil."
+          : "Klik Nyalakan kamera di dalam cermin, lalu gunakan bilah kontrol di bawah cermin untuk Foto HD, Simpan foto, atau Ganti kamera.",
       tip: "Pratinjau kamera diproses langsung di perangkat Anda—video tidak pernah direkam.",
       selector: '[data-tour="tryon-stage"]',
       placement: "right",

@@ -260,6 +260,9 @@ func (in *ProductInput) Normalize() error {
 	if err != nil {
 		return err
 	}
+	if len(sizes) == 0 {
+		return invalid("sizes", "Ukuran produk wajib diisi (minimal 1 ukuran, mis. M, L).")
+	}
 	in.Sizes = strings.Join(sizes, ", ")
 	if math.IsNaN(in.DiscountPercent) || in.DiscountPercent < 0 || in.DiscountPercent > 99 {
 		return invalid("discountPercent", "Diskon harus 0 sampai 99 persen.")

@@ -30,7 +30,8 @@ import {
   saveLocalStoreTheme,
   type StoreTheme,
 } from "@/store3d/store-theme";
-import { BoutiqueEngine } from "@/store3d/BoutiqueEngine";
+import { BoutiqueEngine, MAIN_VIEW } from "@/store3d/BoutiqueEngine";
+import { FITTING_ROOM_EXIT_VIEW } from "@/store3d/BoutiqueRoom";
 import { MAX_PRODUCTS_PER_CATEGORY } from "@/store3d/DisplayRacks";
 import {
   CATEGORY_BY_ID,
@@ -43,6 +44,7 @@ import {
 } from "@/store3d/catalog";
 import {
   clearStoredSimulation,
+  consumeFittingRoomReturn,
   isStoreCleared,
   loadStoredCart,
   saveStoredCart,
@@ -146,9 +148,12 @@ export function BoutiqueExperience({
   const { resolvedTheme, reducedMotion } = useTheme();
   const { hasExternalInput, mode: inputMode, setMode: setInputMode } = useExternalInput();
   const storeId = store?.id;
+  const currentSlug = store ? storeSlug(store.name) : "butik-danau";
   const canEdit = !store || store.isOwner;
   const viewportRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<BoutiqueEngine | null>(null);
+  const initialSpawnRef = useRef<{ slug: string; fromFittingRoom: boolean } | null>(null);
+  const overlayOpenRef = useRef(false);
   const cartReturnsToLook = useRef(false);
   const cardReturnsToLook = useRef(false);
   const lookLockedRef = useRef(false);
@@ -264,17 +269,19 @@ export function BoutiqueExperience({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  const isOverlayOpen =
+    selected !== null ||
+    cartOpen ||
+    studioOpen ||
+    checkoutOpen ||
+    designerOpen ||
+    tour.open ||
+    isPortraitBlocked;
+  overlayOpenRef.current = isOverlayOpen;
+
   useEffect(() => {
-    engineRef.current?.setOverlayOpen(
-      selected !== null ||
-        cartOpen ||
-        studioOpen ||
-        checkoutOpen ||
-        designerOpen ||
-        tour.open ||
-        isPortraitBlocked,
-    );
-  }, [selected, cartOpen, studioOpen, checkoutOpen, designerOpen, tour.open, isPortraitBlocked]);
+    engineRef.current?.setOverlayOpen(isOverlayOpen);
+  }, [isOverlayOpen]);
 
   useEffect(() => {
     engineRef.current?.setCartCount(cartItems.length);
@@ -301,37 +308,51 @@ export function BoutiqueExperience({
     let engine: BoutiqueEngine | null = null;
     const initialize = async () => {
       try {
-        engine = new BoutiqueEngine(viewport, {
-          onProductSelected: (product) => {
-            if (!active) return;
-            if (product) {
-              if (lookLockedRef.current) cardReturnsToLook.current = true;
-              setSelected(product);
-              return;
-            }
-            setSelected(null);
-            if (!cardReturnsToLook.current) return;
-            cardReturnsToLook.current = false;
-            if (cartOpenRef.current || studioOpenRef.current) return;
-            engineRef.current?.enterLookMode();
+        if (initialSpawnRef.current?.slug !== currentSlug) {
+          initialSpawnRef.current = {
+            slug: currentSlug,
+            fromFittingRoom: consumeFittingRoomReturn(currentSlug),
+          };
+        }
+        const initialView = initialSpawnRef.current.fromFittingRoom
+          ? FITTING_ROOM_EXIT_VIEW
+          : MAIN_VIEW;
+        engine = new BoutiqueEngine(
+          viewport,
+          {
+            onProductSelected: (product) => {
+              if (!active) return;
+              if (product) {
+                if (lookLockedRef.current) cardReturnsToLook.current = true;
+                setSelected(product);
+                return;
+              }
+              setSelected(null);
+              if (!cardReturnsToLook.current) return;
+              cardReturnsToLook.current = false;
+              if (cartOpenRef.current || studioOpenRef.current) return;
+              engineRef.current?.enterLookMode();
+            },
+            onFittingRoomNearby: (nearby) => {
+              if (active) setFittingRoomNearby(nearby);
+            },
+            onCashierNearby: (nearby) => {
+              if (active) setCashierNearby(nearby);
+            },
+            onCashierRequested: () => {
+              if (active) openCheckoutRef.current();
+            },
+            onLookModeChange: (locked) => {
+              if (active) setLookLocked(locked);
+            },
+            onError: (message) => {
+              if (active) setError(message);
+            },
           },
-          onFittingRoomNearby: (nearby) => {
-            if (active) setFittingRoomNearby(nearby);
-          },
-          onCashierNearby: (nearby) => {
-            if (active) setCashierNearby(nearby);
-          },
-          onCashierRequested: () => {
-            if (active) openCheckoutRef.current();
-          },
-          onLookModeChange: (locked) => {
-            if (active) setLookLocked(locked);
-          },
-          onError: (message) => {
-            if (active) setError(message);
-          },
-        });
+          { embedded, initialView },
+        );
         engineRef.current = engine;
+        engine.setOverlayOpen(overlayOpenRef.current);
         setLoadingSamples(true);
 
         let stored: BoutiqueProduct[] = [];
@@ -382,7 +403,7 @@ export function BoutiqueExperience({
       engine?.dispose();
       if (engineRef.current === engine) engineRef.current = null;
     };
-  }, [storeId]);
+  }, [storeId, currentSlug, embedded]);
 
   useEffect(() => {
     if (openStudioOnReady && canEdit && !loadingSamples) setStudioOpen(true);
@@ -624,8 +645,9 @@ export function BoutiqueExperience({
       setError(saved.message);
       return;
     }
-    router.push(`/simulation/${store ? storeSlug(store.name) : "butik-danau"}/tryon`);
-  }, [cartItems, router, store, storeId]);
+    const query = store ? `?toko=${encodeURIComponent(store.id)}` : "";
+    router.push(`/simulation/${currentSlug}/tryon/photo${query}`);
+  }, [cartItems, currentSlug, router, store, storeId]);
 
   const cartLines = groupCart(cartItems);
   const cartTotal = cartLines.reduce((sum, line) => sum + finalPrice(line.product) * line.quantity, 0);
@@ -787,7 +809,12 @@ export function BoutiqueExperience({
           setError(saved.message);
           return;
         }
-        router.push(`/simulation/${slug}/tryon${action.productId ? `?wear=${action.productId}` : ""}`);
+        const params = new URLSearchParams();
+        if (store) params.set("toko", store.id);
+        if (action.productId) params.set("wear", action.productId);
+        const query = params.toString();
+        const targetMode = action.productId ? "camera" : "photo";
+        router.push(`/simulation/${slug}/tryon/${targetMode}${query ? `?${query}` : ""}`);
       };
       if (action.productId && !cartItems.some((item) => item.id === action.productId)) {
         const productId = action.productId;
@@ -1402,7 +1429,7 @@ export function BoutiqueExperience({
       ) : null}
 
       <TouchJoystick
-        hidden={Boolean(selected) || cartOpen || studioOpen || checkoutOpen || loadingSamples}
+        hidden={Boolean(selected) || cartOpen || studioOpen || checkoutOpen || designerOpen || tour.open || isPortraitBlocked || loadingSamples}
         onMove={moveWithStick}
       />
 
