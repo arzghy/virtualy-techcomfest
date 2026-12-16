@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronUp,
   DoorOpen,
+  HelpCircle,
   LocateFixed,
   MapPin,
   Palette,
@@ -44,6 +45,9 @@ import { RegionCombobox } from "./RegionCombobox";
 import { ReviewDialog, Stars } from "./ReviewDialog";
 import { StoreFacade } from "./StoreFacade";
 import { StoreMap, type StoreMapHandle } from "./StoreMap";
+import { DashboardTour } from "./DashboardTour";
+import { buildDashboardTourSteps } from "./tour-steps";
+import { useDashboardTour } from "./useDashboardTour";
 import { VirtyWidget } from "@/components/virty/VirtyWidget";
 import { VirtyFlight } from "@/components/virty/VirtyAvatar";
 import { useVirtyActions, type VirtyContext } from "@/virty/virty-api";
@@ -165,6 +169,13 @@ export function DashboardApp({
   }, [stores, metaVersion]);
 
   const ownStores = useMemo(() => stores.filter((store) => store.owner_id === user.id), [stores, user.id]);
+  const tourSteps = useMemo(() => buildDashboardTourSteps(ownStores.length > 0), [ownStores.length]);
+  const tour = useDashboardTour({
+    steps: tourSteps,
+    sidebarOpen,
+    setSidebarOpen,
+    blocked: creating || editingStore !== null || reviewStore !== null || teleporting !== null || openReview,
+  });
 
   const storeCountsByRegion = useMemo(() => {
     const counts = new Map<string, number>();
@@ -685,7 +696,7 @@ export function DashboardApp({
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
       <header className="dashboard-rail z-30 flex h-14 shrink-0 items-center justify-between border-b border-line bg-canvas px-4 lg:hidden">
         <Logo wordmark className="text-xl" />
-        <div className="flex items-center gap-1.5">
+        <div data-tour="account-menu-mobile" className="flex items-center gap-1.5">
           <Button
             variant="ghost"
             size="icon"
@@ -701,6 +712,15 @@ export function DashboardApp({
               <ChevronUp className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
             )}
           </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Panduan dashboard"
+            title="Panduan dashboard"
+            onClick={tour.restart}
+          >
+            <HelpCircle className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
+          </Button>
           <ThemeToggle />
           <AccountMenu
             name={user.name}
@@ -708,6 +728,7 @@ export function DashboardApp({
             initials={initials}
             signingOut={signingOut}
             onSignOut={() => void signOut()}
+            onStartTour={tour.restart}
           />
         </div>
       </header>
@@ -740,6 +761,15 @@ export function DashboardApp({
           <div className="dashboard-rail hidden h-16 shrink-0 items-center justify-between px-5 lg:flex">
             <Logo wordmark className="text-xl" />
             <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Panduan dashboard"
+                title="Panduan dashboard"
+                onClick={tour.restart}
+              >
+                <HelpCircle className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
+              </Button>
               <ThemeToggle />
               <Button
                 ref={collapseDesktopRef}
@@ -761,7 +791,7 @@ export function DashboardApp({
 
         <VirtyFlight className="shrink-0" />
 
-        <div className="shrink-0 space-y-2 px-5 pb-4 pt-4">
+        <div data-tour="sidebar-actions" className="shrink-0 space-y-2 px-5 pb-4 pt-4">
           <Button className="w-full rounded-xl" onClick={primaryAction}>
             {ownStores.length === 0 ? (
               <><Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />Buat toko</>
@@ -805,6 +835,7 @@ export function DashboardApp({
         </div>
 
         <section
+          data-tour="store-sheet"
           aria-label="Toko di peta"
           className="dashboard-store-sheet flex min-h-0 flex-1 flex-col"
         >
@@ -979,13 +1010,14 @@ export function DashboardApp({
       </aside>
 
         {/* Avatar akun di kanan atas peta (desktop); di mobile sudah ada di header. */}
-        <div className="absolute right-4 top-4 z-30 hidden lg:block">
+        <div data-tour="account-menu-desktop" className="absolute right-4 top-4 z-30 hidden lg:block">
           <AccountMenu
             name={user.name}
             email={user.email}
             initials={initials}
             signingOut={signingOut}
             onSignOut={() => void signOut()}
+            onStartTour={tour.restart}
             variant="floating"
           />
         </div>
@@ -1015,7 +1047,11 @@ export function DashboardApp({
             </button>
           ) : null}
 
-          <div ref={searchWrapRef} className="pointer-events-auto relative min-w-[210px] flex-1 lg:max-w-[340px]">
+          <div
+            data-tour="map-search"
+            className="pointer-events-none flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap lg:max-w-[560px] lg:gap-2.5"
+          >
+            <div ref={searchWrapRef} className="pointer-events-auto relative min-w-[210px] flex-1 lg:max-w-[340px]">
             <form
               onSubmit={handleMapSearchSubmit}
               className="flex h-11 items-center rounded-full border border-line bg-surface pl-4 pr-1.5 shadow-[0_6px_22px_rgba(29,53,87,0.16)] transition-colors focus-within:border-cornflower"
@@ -1101,6 +1137,7 @@ export function DashboardApp({
             align="right"
             className="pointer-events-auto w-auto max-w-full shrink-0"
           />
+          </div>
         </div>
 
         {notice ? (
@@ -1170,6 +1207,21 @@ export function DashboardApp({
         getContext={virtyContext}
         canManageProducts={ownStores.length > 0}
         anchorClassName="bottom-4 right-3 lg:bottom-5 lg:right-4"
+      />
+
+      <DashboardTour
+        open={tour.open}
+        step={tour.currentStep}
+        stepIndex={tour.stepIndex}
+        totalSteps={tourSteps.length}
+        direction={tour.direction}
+        instant={tour.instant}
+        targetBox={tour.targetBox}
+        viewport={tour.viewport}
+        onNext={() => tour.next(false)}
+        onPrev={() => tour.prev(false)}
+        onGoTo={tour.goTo}
+        onSkip={tour.skip}
       />
     </div>
   );

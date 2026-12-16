@@ -1,0 +1,152 @@
+/* Lapisan sorotan spotlight, cincin fokus, dan animasi popover panduan dashboard Virtualy. */
+.dashboard-tour-root {
+  --tour-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: auto;
+  font-family: var(--font-poppins), system-ui, sans-serif;
+}
+
+.dashboard-tour-scrim {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 200ms var(--tour-ease);
+}
+
+.dashboard-tour-root[data-entered="true"] .dashboard-tour-scrim {
+  opacity: 1;
+}
+
+.dashboard-tour-scrim__fill {
+  fill: rgba(13, 24, 41, 0.56);
+}
+
+:root[data-theme="dark"] .dashboard-tour-scrim__fill {
+  fill: rgba(4, 9, 18, 0.72);
+}
+
+.dashboard-tour-scrim__hole {
+  transition:
+    x 220ms var(--tour-ease),
+    y 220ms var(--tour-ease),
+    width 220ms var(--tour-ease),
+    height 220ms var(--tour-ease),
+    rx 220ms var(--tour-ease),
+    ry 220ms var(--tour-ease);
+}
+
+.dashboard-tour-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border: 2px solid #4169e1;
+  box-shadow:
+    0 0 0 4px rgba(143, 205, 243, 0.32),
+    0 12px 32px rgba(13, 24, 41, 0.24);
+  opacity: 0;
+  transition:
+    transform 220ms var(--tour-ease),
+    width 220ms var(--tour-ease),
+    height 220ms var(--tour-ease),
+    border-radius 220ms var(--tour-ease),
+    opacity 180ms var(--tour-ease);
+  will-change: transform, width, height;
+}
+
+.dashboard-tour-root[data-entered="true"] .dashboard-tour-ring {
+  opacity: 1;
+}
+
+:root[data-theme="dark"] .dashboard-tour-ring {
+  border-color: #8fcdf3;
+  box-shadow:
+    0 0 0 4px rgba(65, 105, 225, 0.35),
+    0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.dashboard-tour-card {
+  position: fixed;
+  pointer-events: auto;
+  opacity: 0;
+  transform: scale(0.96) translate3d(0, 4px, 0);
+  transition:
+    top 220ms var(--tour-ease),
+    left 220ms var(--tour-ease),
+    transform 200ms var(--tour-ease),
+    opacity 180ms var(--tour-ease);
+  will-change: transform, opacity, top, left;
+}
+
+.dashboard-tour-root[data-entered="true"] .dashboard-tour-card {
+  opacity: 1;
+  transform: scale(1) translate3d(0, 0, 0);
+}
+
+@keyframes tour-content-swap {
+  from {
+    opacity: 0.25;
+    filter: blur(1.5px);
+    transform: translate3d(var(--tour-shift, 6px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.dashboard-tour-content[data-instant="false"] {
+  animation: tour-content-swap 180ms var(--tour-ease) both;
+}
+
+.dashboard-tour-btn {
+  transition:
+    transform 140ms var(--tour-ease),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.dashboard-tour-btn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dashboard-tour-btn--ghost:hover {
+    background-color: var(--color-canvas-soft);
+    color: var(--color-ink);
+  }
+
+  .dashboard-tour-btn--secondary:hover {
+    border-color: var(--color-cornflower);
+    background-color: var(--color-canvas-soft);
+  }
+
+  .dashboard-tour-btn--primary:hover {
+    background-color: var(--color-primary-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-tour-scrim,
+  .dashboard-tour-ring,
+  .dashboard-tour-card,
+  .dashboard-tour-btn {
+    transition-property: opacity;
+    transition-duration: 150ms;
+  }
+
+  .dashboard-tour-card {
+    transform: none;
+  }
+
+  .dashboard-tour-content[data-instant="false"] {
+    animation: none;
+  }
+}

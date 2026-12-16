@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LogOut, Receipt, ScanLine, User } from "lucide-react";
+import { HelpCircle, LogOut, Receipt, ScanLine, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface AccountMenuProps {
@@ -11,6 +11,7 @@ interface AccountMenuProps {
   initials: string;
   signingOut: boolean;
   onSignOut: () => void;
+  onStartTour?: () => void;
   /** "rail" = di dalam strip biru; "floating" = melayang di atas peta. */
   variant?: "rail" | "floating";
 }
@@ -22,6 +23,7 @@ export function AccountMenu({
   initials,
   signingOut,
   onSignOut,
+  onStartTour,
   variant = "rail",
 }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
@@ -105,6 +107,20 @@ export function AccountMenu({
               <ScanLine className="size-4" strokeWidth={1.6} aria-hidden="true" />
               Tukar voucher
             </Link>
+            {onStartTour ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onStartTour();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-canvas-soft"
+              >
+                <HelpCircle className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                Panduan dashboard
+              </button>
+            ) : null}
             <button
               type="button"
               role="menuitem"
