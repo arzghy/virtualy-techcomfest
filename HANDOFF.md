@@ -1,6 +1,10 @@
-# Handoff Virtualy: Fase 0 dan Fase 1
+# Handoff Virtualy — Catatan Riwayat Fase 0–1 (Arsip)
 
-Diperbarui 8 Desember 2026, 09.57 WIB. Sumber: output perintah yang dijalankan pengguna di PowerShell lokal dan verifikasi browser di `http://127.0.0.1:4000`. Executor terminal agen masih gagal (`Command failed to run: Access is denied..`), sehingga setiap perintah dijalankan manual oleh pengguna.
+> **Status Terkini (Desember 2026):** Dokumen di bawah merupakan **catatan historis** dari tanggal 8 Desember 2026 saat proyek menyelesaikan Fase 0 dan Fase 1. Seluruh Fase 0 hingga Fase 8 (Peta MapLibre 3D, Desain Toko 3D, Fitting Room AR & Photo Try-On, Pembayaran Midtrans + Voucher QR, Analitik Penjualan, Virty AI + VirtyGaze, Landing Page 3D final, dan Spotlight Onboarding Tour) **kini sudah terimplementasi**. Untuk dokumentasi sistem dan arsitektur terbaru, rujuk **`README.md`**, **`PRD.md`**, dan **`AGENTS.md`**.
+
+---
+
+Diperbarui 8 Desember 2026, 09.57 WIB (Arsip Fase 0–1). Sumber asli: output perintah yang dijalankan pengguna di PowerShell lokal dan verifikasi browser pada tahap awal pengembangan.
 
 ## 1. Status satu paragraf
 

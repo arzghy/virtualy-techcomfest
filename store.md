@@ -105,18 +105,17 @@ Toko Virtual 3D wajib tersinkronisasi dengan tema web (**Light Mode / Dark Mode*
        - Total Hemat Diskon & **Grand Total Pembayaran**.
        - Input singkat info penerima / catatan pesanan (nama, nomor WA/HP, alamat pengiriman atau opsi *Ambil di Toko*).
 2. **Integrasi Pembayaran Otomatis — Midtrans Snap (Sandbox / Production):**
-   - User menekan tombol **"Bayar Sekarang"**.
-   - Frontend memanggil `POST /api/orders/checkout` dengan daftar item keranjang & `store_id`.
-   - Backend memvalidasi ketersediaan stok di database, menghitung total harga & diskon secara aman di sisi server (tidak percaya harga dari frontend!), membuat record `orders` dengan status `pending`, lalu memanggil **Midtrans Snap API** (`https://app.sandbox.midtrans.com/snap/v1/transactions` untuk mode Sandbox) untuk mendapatkan `snap_token`.
+   - User menekan tombol **"Bayar sekarang"**.
+   - Frontend (`CashierCheckout.tsx`) memanggil `POST /api/v1/orders/checkout` dengan daftar item keranjang, `store_id`, nama penerima, nomor WhatsApp (`62...`), dan catatan opsional.
+   - Backend memvalidasi ketersediaan stok di database, menghitung total harga & diskon secara aman di sisi server, membuat record `orders` dengan status `pending`, lalu memanggil **Midtrans Snap API** untuk mendapatkan `snap_token`.
    - Frontend memunculkan popup **Midtrans Snap** (`window.snap.pay(snap_token)`) sehingga user bisa membayar via QRIS, Virtual Account, GoPay/ShopeePay, dll.
-3. **Auto-Update Status Lunas via Webhook (Tanpa Upload Bukti Bayar):**
-   - Sediakan endpoint `POST /api/payments/midtrans-webhook` yang memverifikasi **SHA-512 `signature_key`** dari Midtrans.
-   - Ketika status transaksi `settlement` / `capture`:
-     - Update status order di database otomatis menjadi **`paid`**.
-     - **Otomatis kurangi `products.stock`** di database sesuai jumlah yang dibeli (dan refresh tampilan rak 3D bila ada produk yang stoknya menjadi `0`).
-4. **Selebrasi Setelah Pembayaran Berhasil:**
-   - Keranjang belanja 3D di meja kasir berubah menjadi **Kantong Belanja Butik (*3D Paper Shopping Bag*)** + animasi perayaan singkat dari Virty di kasir!
-   - Tampilkan **Struk Digital Pembelian** (nomor order, status `LUNAS`, daftar barang, total bayar) + tombol opsional **"Beri Rating & Review untuk Toko Ini"** (langsung menyimpan ke `store_reviews` & meng-update rating toko di Peta Mapbox `dashboard.md`!).
+3. **Auto-Update Status Lunas via Webhook & Sinkronisasi:**
+   - Backend menyediakan `POST /api/v1/payments/midtrans-webhook` (verifikasi **SHA-512 `signature_key`**) dan `POST /api/v1/orders/{code}/sync-status`.
+   - Ketika status transaksi lunas: status order otomatis menjadi **`paid`**, stok berkurang atomik, dan **Voucher QR HMAC** otomatis diterbitkan.
+4. **Selebrasi, Desain Toko 3D & Panduan Interaktif:**
+   - Setelah lunas, pembeli melihat **Struk & Voucher QR** yang juga tersimpan di `/pesanan` & `/pesanan/[code]`, serta dapat memberi rating/ulasan toko pada peta **MapLibre**.
+   - Pemilik toko dapat membuka **Desain Toko 3D (`StoreDesigner`)** langsung dari toko (kustomisasi preset interior, papan nama & logo 1:1, tagline, warna dinding/lantai/aksen/rak, gaya lantai, suasana lampu, dan pemandangan jendela — tersimpan ke `stores.theme`).
+   - Tersedia **Spotlight Onboarding Tour** di halaman toko 3D maupun di dalam modal **Kasir**, **Desain Toko**, dan **Tambah Produk**.
 
 ---
 
@@ -156,25 +155,22 @@ CREATE TABLE order_items (
 
 ---
 
-## 6. Struktur Modul & Checklist Kriteria Selesai (*Definition of Done*)
+## 6. Struktur Modul Aktual & Checklist Kriteria Selesai (*Definition of Done*)
 
 ```text
-├── server/ (atau api/)
-│   └── payments/
-│       ├── checkoutRoute.ts        # POST /api/orders/checkout -> validasi stok & buat Midtrans Snap token
-│       └── midtransWebhook.ts      # POST /api/payments/midtrans-webhook -> verifikasi signature, auto-paid & kurangi stok
-└── src/
-    └── store3d/
-        ├── FirstPersonController.ts # POV orang pertama (WASD/touch, look, head-bob, collision)
-        ├── ShoppingBasket3D.ts      # Model keranjang 3D melekat di kamera, animasi terbang item, tumpukan 3D & badge jumlah
-        ├── DayNightLighting.ts      # Sistem Light Mode (Pagi) & Dark Mode (Malam: spotlight, LED strip, bintang, bloom)
-        ├── CashierCounter3D.ts      # Meja kasir 3D, Virty kasir, beacon penunjuk arah, animasi taruh keranjang & paper bag
-        └── CheckoutModal.ts         # Ringkasan keranjang kasir, integrasi Midtrans Snap, struk digital & prompt review
+├── backend/internal/payment/       # Midtrans Snap, webhook SHA-512, sync, voucher HMAC & redeem
+├── frontend/src/
+│   ├── store3d/                    # BoutiqueEngine, DayNightLighting, DisplayRacks, store-theme, storage
+│   └── components/boutique/
+│       ├── BoutiqueExperience.tsx  # First-Person POV, pathfinding A*, keranjang 3D & HUD
+│       ├── CashierCheckout.tsx     # Checkout kasir, Midtrans Snap, struk & Spotlight Tour
+│       ├── StoreDesigner.tsx       # Kustomisasi desain toko 3D + Spotlight Tour
+│       └── ProductStudio.tsx       # Tambah produk (foto 4:3 wajib) + Spotlight Tour
 ```
 
 ### Checklist Kriteria Selesai:
-- [ ] Saat masuk ke Toko Virtual 3D, kamera menggunakan **First-Person POV** (`Y = 1.65 m`) dengan navigasi halus, *collision*, dan **keranjang belanja 3D** yang terbawa di tangan user.
-- [ ] Menambah produk ke keranjang memicu **animasi objek terbang masuk ke keranjang** dan memvisualisasikan **tumpukan item 3D** (berwarna/bermotif sesuai produk) serta **angka jumlah item** pada keranjang secara akurat (termasuk saat item dikurangi/dihapus).
-- [ ] **Light Mode (Pagi Hari)** menampilkan pemandangan pagi cerah di jendela besar & cahaya matahari masuk menyinari interior, sementara lampu toko redup/mati secara alami.
-- [ ] **Dark Mode (Malam Hari)** menampilkan langit malam berbintang/bulan + pantulan lampu danau di jendela besar, serta **menyalakan seluruh lampu interior toko secara realistis** (*track spotlights*, LED strip rak, lampu kasir, efek *bloom* lembut, & refleksi kaca).
-- [ ] Terdapat **Meja Kasir 3D** yang dapat dihampiri user untuk meletakkan keranjang dan melakukan pembayaran otomatis menggunakan **Midtrans Snap (Sandbox)**, di mana status berubah otomatis menjadi `paid` via webhook, stok produk berkurang, muncul struk digital, dan user dapat langsung memberi rating/review toko.
+- [x] Kamera toko 3D memakai **First-Person POV** (`Y = 1.65 m`) dengan navigasi halus, pathfinding A\*, *collision*, overlay orientasi *landscape* mobile, dan **keranjang belanja 3D**.
+- [x] Menambah produk ke keranjang memicu **animasi masuk ke keranjang**, tumpukan 3D, dan badge jumlah item yang selalu sinkron.
+- [x] **Light Mode (Pagi)** dan **Dark Mode (Malam)** mengubah atmosfer jendela, lampu sorot rak, LED, dan refleksi secara realistis.
+- [x] Pemilik toko dapat mengustomisasi interior butik lewat **Desain Toko 3D (`StoreDesigner`)** dan menambah produk lewat **Tambah Produk (`ProductStudio`)**.
+- [x] **Meja Kasir 3D** terhubung dengan `CashierCheckout`, **Midtrans Snap Sandbox**, webhook SHA-512, sinkronisasi status, dan penerbitan voucher QR ke `/pesanan`.
