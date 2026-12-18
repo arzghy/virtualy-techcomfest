@@ -34,6 +34,10 @@
 
 ## Latar belakang
 
+> **Techcomfest 2027, Web Application Competition**
+> Sub-Tema 2: **Economy & Digital Empowerment (UMKM/Ekonomi Kreatif)**, *Driving Local Economic Growth through Web Innovation*.
+> Fokus: digitalisasi UMKM untuk memperluas akses pasar, meningkatkan efisiensi operasional, dan mendorong pertumbuhan ekonomi lokal yang inklusif (SDG 8).
+
 UMKM fesyen Indonesia punya produk yang bagus, tetapi sulit ditemukan pembeli di luar lingkungan sekitarnya. Foto katalog biasa tidak menunjukkan suasana toko, pembeli ragu soal ukuran dan warna, dan banyak toko kecil belum punya kanal penjualan daring yang rapi.
 
 **Virtualy** adalah platform *Online-to-Offline* (O2O) yang menjembatani hal itu:
