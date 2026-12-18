@@ -45,7 +45,7 @@
 ## 4. Ringkasan Spesifikasi Fitur (Konsolidasi 7 Spesifikasi & `blueprint.md`)
 
 ### A. Identitas Visual, Maskot & Arsitektur (`blueprint.md`)
-- **Palette:** `#CFEFF2` (Ice Mist), `#8FCDF3` (Sky Blue), `#6FA8E8` (Cornflower), **`#4169E1` (Royal Blue — Primary)**, `#1D3557` (Deep Navy), `#FFFFFF` (Pure White). Mendukung penuh **Light Mode** & **Dark Mode**.
+- **Palette:** `#CFEFF2` (Ice Mist), `#8FCDF3` (Sky Blue), `#6FA8E8` (Cornflower), **`#4169E1` (Royal Blue, Primary)**, `#1D3557` (Deep Navy), `#FFFFFF` (Pure White). Mendukung penuh **Light Mode** & **Dark Mode**.
 - **Tipografi:** **`Bitter`** (`--font-brand` untuk logo & judul) dan **`Poppins`** (`--font-poppins` untuk antarmuka/body).
 - **Maskot Virty:** Burung kecil bulat yang lucu dengan tubuh dominan **Putih (`#FFFFFF`)** dan aksen **`#4169E1`** serta **`#8FCDF3`**.
 - **Tech Stack:** **Next.js 15** (Frontend + Three.js + Framer Motion + MapLibre GL JS + MediaPipe WebGL + Spotlight Onboarding Tour), **Golang `net/http` + `pgx/v5`** (Core API, Auth JWT/JWKS, PostGIS, Desain Toko, Analitik, Signed Upload Cloudinary, Midtrans, Groq Whisper STT Proxy, Virty AI Function Calling + RBAC), **Python FastAPI** (Generator `.glb` & `POST /vision/extract-garment` berbasis OpenCV/Pillow/scikit-learn), dan **Supabase (Managed PostgreSQL + PostGIS + Supabase Storage + Supabase Auth)**.
@@ -57,7 +57,7 @@
 | **1. Landing Page 3D** (`landing.md`) | • Splash Screen Royal Blue + Navbar kapsul kaca (logo `virtualy.` dengan titik `#8FCDF3`, kontrol audio, ikon matahari/bulan, tombol Masuk).<br>• Hero WebGL/Three.js dengan kamera bergerak halus mengikuti kursor (*mouse-parallax*).<br>• Transisi **awan & kawanan burung** saat *scroll* menuju bab cerita fitur, perkenalan **Virty**, etalase pembeli/pemilik, pratinjau Fitting & Pickup Pass, hingga **Footer Ilustratif** (Virty di atap).<br>• Peluncur **VirtyGaze** dengan mata melacak kursor + pil `"Tanya Virty"` serta tautan ke **Simulasi Butik 3D (`/simulation`)** berisi **10 jenis pakaian**. |
 | **2. Template 3D & Auto-Texture** (`virtual.md`) | • 10 template pakaian `.glb` (*kaos lengan pendek/panjang, celana panjang/pendek, sepatu, rok panjang/pendek, kemeja lengan pendek/panjang, jaket*) dengan UV rapi & material slot terpisah (`mat_fabric_primary`, `mat_hardware`, `mat_sole`).<br>• Arsitektur ruang butik menghadap **jendela kaca panorama besar berpemandangan alam indah** + layout 10 unit rak/podium tanpa menghalangi jendela.<br>• Ekstraksi otomatis warna dominan & motif kain dari foto upload ke model `.glb` via Canvas lokal (`imageColorPattern.ts`) / FastAPI OpenCV. |
 | **3. Dashboard Spasial 3D** (`dashboard.md`) | • Tampilan utama peta **MapLibre GL JS** (*3D buildings*, pencarian nama/alamat, filter **Kab/Kota Indonesia**, tombol **Lokasi Saya**, **Terdekat**, dan *segmented filter* **Rating**).<br>• Sidebar dengan strip langit **VirtyFlight** (matahari di Light Mode, bulan sabit + bintang di Dark Mode).<br>• Drawer **Buat/Ubah Profil Toko** (`ImageCropper` 16:9, warna fasad pin peta, lokasi PostGIS Point, maks. 1 toko aktif/akun).<br>• Popup Pin Toko + tombol **Kunjungi Toko** → masuk `/simulation/[storeName]`.<br>• **Spotlight Onboarding Tour** (memandu peta, filter, daftar toko, akun, Virty AI) beserta tur khusus di modal/drawer. |
-| **4. Pengalaman Toko 3D** (`store.md`) | • **First-Person POV** (`Y=1.65m`) + pathfinding A\* & collision membawa **Keranjang Belanja 3D** berisi tumpukan item.<br>• Sinkronisasi realistis **Light Mode (Pagi)** vs **Dark Mode (Malam: langit bintang/bulan, track spotlight, LED rak, lampu kasir, bloom)**.<br>• **Desain Toko 3D** (`StoreDesigner`): preset interior, logo papan nama (`ImageCropper` 1:1), tagline, palet warna, lantai, lampu, dan pemandangan jendela.<br>• **Tambah Produk** (`ProductStudio`): foto wajib + `ImageCropper` 4:3, warna/motif otomatis dari foto, ukuran wajib, kategori 1–10, harga, diskon, stok + Pratinjau 3D.<br>• **Meja Kasir 3D** dengan Virty kasir → buka drawer checkout (`CashierCheckout`) & bayar. |
+| **4. Pengalaman Toko 3D** (`store.md`) | • **First-Person POV** (`Y=1.65m`) + pathfinding A\* & collision membawa **Keranjang Belanja 3D** berisi tumpukan item.<br>• Sinkronisasi realistis **Light Mode (Pagi)** vs **Dark Mode (Malam: langit bintang/bulan, track spotlight, LED rak, lampu kasir, bloom)**.<br>• **Desain Toko 3D** (`StoreDesigner`): preset interior, logo papan nama (`ImageCropper` 1:1), tagline, palet warna, lantai, lampu, dan pemandangan jendela.<br>• **Tambah Produk** (`ProductStudio`): foto wajib + `ImageCropper` 4:3, warna/motif otomatis dari foto, ukuran wajib, kategori 1-10, harga, diskon, stok + Pratinjau 3D.<br>• **Meja Kasir 3D** dengan Virty kasir → buka drawer checkout (`CashierCheckout`) & bayar. |
 | **5. Fitting Room AR & Foto** (`fitting.md`) | • **Bilik Fitting Room 3D** di dalam toko dengan cermin LED (`TryOnExperience` pada `/simulation/[storeName]/tryon`).<br>• **Live AR Kamera gratis di browser** (`/tryon/camera`: `@mediapipe/tasks-vision` `PoseLandmarker` GPU + Three.js overlay + *One-Euro Filter*, Mix & Match Atasan + Bawahan + Sepatu, simpan foto PNG).<br>• **Mode Upload Foto (`/tryon/photo`)** + fitur opsional **Foto HD** (`/api/tryon-photo` via OpenAI) bila diaktifkan di server. |
 | **6. Pembayaran Midtrans, Voucher & Analitik** (`payment.md`) | • Checkout langsung lewat **Midtrans Snap (Sandbox)** dengan data penerima ambil di toko, validasi stok, dan kalkulasi harga penuh di backend Go.<br>• Auto-update status (`pending` → `paid`) via **Webhook SHA-512** (idempoten) + `/api/v1/orders/{code}/sync-status` & pengurangan stok atomik.<br>• Terbit otomatis **Digital Voucher / Resi (QR Code HMAC + Kode Unik)** di `/pesanan` & `/pesanan/[code]`.<br>• Halaman **Verifikasi & Tukar Voucher (`/dashboard/voucher`)** untuk pemilik toko (`redeem` sekali pakai) serta **Analitik Penjualan** di `/profile`. |
 | **7. Virty AI Assistant** (`virty.md`) | • Peluncur **VirtyGaze** dengan mata melacak kursor di seluruh halaman utama (`/dashboard`, `/simulation`, `/tryon`, `/pesanan`, `/dashboard/voucher`, `/profile`).<br>• Input **ketikan**, **lampiran foto produk**, & **suara/mic** (**Groq Whisper `whisper-large-v3-turbo`** via Go proxy atau fallback **Web Speech API** browser), serta memori riwayat lintas perangkat (`virty_messages`).<br>• **AI Function Calling** terautentikasi (`owner_id` ketat untuk aksi ubah/hapus toko & produk), *streaming* SSE, *ui_actions*, dan **Spotlight Tour** di dalam panel chat Virty. |
@@ -66,7 +66,7 @@
 
 ## 5. Alur Pengguna Utama (*End-to-End User Flows*)
 
-### Alur 1 — Pengunjung Pertama Kali (*Discovery → Simulation → Onboarding*)
+### Alur 1: Pengunjung Pertama Kali (*Discovery → Simulation → Onboarding*)
 ```text
 Buka `/` (Landing Page Virtualy + Splash Screen Royal Blue)
   └─► Gerakkan kursor (Hero 3D parallax) ─► Scroll lewati awan & burung + kenalan dengan Virty
@@ -76,20 +76,20 @@ Buka `/` (Landing Page Virtualy + Splash Screen Royal Blue)
                           └─► Klik Register / Login ─► Masuk `/dashboard`
 ```
 
-### Alur 2 — Pemilik Toko UMKM (*Create Spatial Store → Populate 3D → Redeem Voucher*)
+### Alur 2: Pemilik Toko UMKM (*Create Spatial Store → Populate 3D → Redeem Voucher*)
 ```text
 Login ─► `/dashboard` (Peta Spasial MapLibre)
   └─► Klik "+ Buat toko" (Potong gambar 16:9, nama, pilih titik lokasi di peta ─► PostGIS Point)
         └─► Pin toko langsung muncul di peta (Toko 3D awalnya kosong; maks. 1 toko aktif/akun)
               └─► Tambah Produk (lewat Form Studio + potong foto 4:3 ATAU chat/suara ke Virty AI + foto)
                     └─► Canvas/Vision ekstrak warna & motif otomatis ─► Tersimpan di DB
-                          └─► Otomatis terpajang di rak 3D sesuai kategori (1–10) & Desain Toko 3D
+                          └─► Otomatis terpajang di rak 3D sesuai kategori (1-10) & Desain Toko 3D
                                 └─► Saat pembeli datang ke toko fisik:
                                       Buka `/dashboard/voucher` ─► Input / Verifikasi Kode
                                             └─► Cocokkan barang ─► Klik "Konfirmasi Tukar" (`redeemed`)
 ```
 
-### Alur 3 — Pembeli (*Spatial Map → 3D Store → AR Try-On → Midtrans Pay → Claim at Store*)
+### Alur 3: Pembeli (*Spatial Map → 3D Store → AR Try-On → Midtrans Pay → Claim at Store*)
 ```text
 Login ─► `/dashboard` (Cari toko di Peta MapLibre, filter Kab/Kota/Rating/Terdekat, atau tanya Virty)
   └─► Klik Pin Toko ─► Lihat Popup (Gambar, Lokasi, Rating, Review) ─► Klik "Kunjungi Toko"

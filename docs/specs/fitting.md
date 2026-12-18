@@ -7,11 +7,11 @@
 
 ## 1. Pilihan Teknologi Best Practice & 100% Gratis
 
-Agar fitur *Virtual Try-On* berjalan **real-time (30–60 FPS)**, **gratis tanpa biaya API/server GPU**, dan **aman privasinya** (video kamera tidak pernah dikirim ke server mana pun), gunakan stack berikut:
+Agar fitur *Virtual Try-On* berjalan **real-time (30-60 FPS)**, **gratis tanpa biaya API/server GPU**, dan **aman privasinya** (video kamera tidak pernah dikirim ke server mana pun), gunakan stack berikut:
 
 | Komponen | Library / Teknologi (100% Gratis) | Alasan Best Practice |
 |---|---|---|
-| **Body Pose & Landmark Tracking** | **`@mediapipe/tasks-vision`** (`PoseLandmarker` — Google, lisensi Apache 2.0) | Standar industri gratis terbaik untuk web; berjalan lokal via WebAssembly + akselerasi WebGL GPU, melacak **33 titik tubuh 3D** secara real-time (bahu, siku, pergelangan, pinggul, lutut, mata kaki, ujung kaki) sekaligus mendukung *segmentation mask*. |
+| **Body Pose & Landmark Tracking** | **`@mediapipe/tasks-vision`** (`PoseLandmarker`: Google, lisensi Apache 2.0) | Standar industri gratis terbaik untuk web; berjalan lokal via WebAssembly + akselerasi WebGL GPU, melacak **33 titik tubuh 3D** secara real-time (bahu, siku, pergelangan, pinggul, lutut, mata kaki, ujung kaki) sekaligus mendukung *segmentation mask*. |
 | **AR 3D Clothing Overlay** | **Three.js** (sudah digunakan di proyek ini) | Langsung memakai **10 template `.glb` yang sama dari `virtual.md`** (beserta warna & motif hasil ekstraksi foto produk toko), tanpa perlu membangun aset ulang. |
 | **Stabilisasi Gerakan (*Anti-Jitter*)** | **One-Euro Filter / EMA Smoothing** (pure TypeScript) | Menghaluskan fluktuasi koordinat landmark antar-frame agar pakaian menempel mulus di tubuh seperti filter TikTok/Instagram (tidak bergetar). |
 | **Akses Kamera & Snapshot** | Browser Native **`navigator.mediaDevices.getUserMedia`** + HTML5 Canvas | Zero dependency, langsung mendukung kamera depan/belakang (desktop & mobile) serta simpan foto hasil try-on ke PNG. |
@@ -63,9 +63,9 @@ const poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
 
 ### B. Pemetaan 33 Landmark MediaPipe untuk Setiap Kategori Pakaian
 
-| Kelompok & Kategori (1–10) | Indeks Landmark MediaPipe | Cara Perhitungan Posisi, Skala & Rotasi |
+| Kelompok & Kategori (1-10) | Indeks Landmark MediaPipe | Cara Perhitungan Posisi, Skala & Rotasi |
 |---|---|---|
-| **Atasan:** Kaos Lengan Pendek/Panjang, Kemeja Lengan Pendek/Panjang, Jaket | Bahu Kiri (`11`), Bahu Kanan (`12`), Siku (`13`, `14`), Pergelangan (`15`, `16`), Pinggul (`23`, `24`) | **Posisi:** Titik tengah antara bahu (`11,12`) & pinggul (`23,24`).<br>**Lebar:** Jarak bahu `dist(11,12) × faktor_fit` (`~1.35–1.55`).<br>**Tinggi:** Jarak rata-rata bahu ke pinggul `× 1.15`.<br>**Rotasi Z (miring):** `atan2(y12 - y11, x12 - x11)`.<br>**Rotasi Y (serong 3D):** dihitung dari selisih kedalaman `z12 - z11` bahu agar baju ikut berputar saat user sedikit menyamping!<br>**Artikulasi Lengan (Opsional/Direkomendasikan):** Pisahkan sub-mesh/bone lengan kiri & kanan mengikuti sudut vektor `11→13→15` dan `12→14→16`. |
+| **Atasan:** Kaos Lengan Pendek/Panjang, Kemeja Lengan Pendek/Panjang, Jaket | Bahu Kiri (`11`), Bahu Kanan (`12`), Siku (`13`, `14`), Pergelangan (`15`, `16`), Pinggul (`23`, `24`) | **Posisi:** Titik tengah antara bahu (`11,12`) & pinggul (`23,24`).<br>**Lebar:** Jarak bahu `dist(11,12) × faktor_fit` (`~1.35-1.55`).<br>**Tinggi:** Jarak rata-rata bahu ke pinggul `× 1.15`.<br>**Rotasi Z (miring):** `atan2(y12 - y11, x12 - x11)`.<br>**Rotasi Y (serong 3D):** dihitung dari selisih kedalaman `z12 - z11` bahu agar baju ikut berputar saat user sedikit menyamping!<br>**Artikulasi Lengan (Opsional/Direkomendasikan):** Pisahkan sub-mesh/bone lengan kiri & kanan mengikuti sudut vektor `11→13→15` dan `12→14→16`. |
 | **Bawahan:** Celana Panjang/Pendek, Rok Panjang/Pendek | Pinggul (`23`, `24`), Lutut (`25`, `26`), Pergelangan Kaki (`27`, `28`) | **Posisi:** Titik tengah pinggul (`23,24`) turun ke arah lutut/mata kaki.<br>**Lebar:** `dist(23,24) × faktor_fit`.<br>**Panjang:** `dist(pinggul, lutut)` untuk celana/rok pendek, atau `dist(pinggul, mata kaki)` untuk celana/rok panjang.<br>**Rotasi Z & Y:** Mengikuti kemiringan garis pinggul (`23,24`). |
 | **Alas Kaki:** Sepatu (Kiri & Kanan) | Pergelangan Kaki (`27`, `28`), Tumit (`29`, `30`), Ujung Kaki (`31`, `32`) | Pisahkan mesh sepatu kiri & kanan: masing-masing menempel di titik tengah `tumit ↔ ujung kaki` dengan skala mengikuti `dist(29,31)` & `dist(30,32)` serta sudut arah kaki. |
 
@@ -76,14 +76,14 @@ const poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
 4. **Panduan Jarak Otomatis (*Smart Pose Coaching*):**
    - Cek skor `visibility` landmark yang dibutuhkan oleh kategori yang sedang dicoba:
      - Coba **Atasan:** Jika bahu (`11,12`) belum terlihat → tampilkan hint lembut: *"Posisikan bahu & dada di tengah cermin."*
-     - Coba **Bawahan / Sepatu:** Jika pinggul/lutut/kaki (`23..32`) belum masuk frame → tampilkan hint: *"Mundur 1–2 langkah atau arahkan kamera sedikit ke bawah agar bagian kaki terlihat."*
+     - Coba **Bawahan / Sepatu:** Jika pinggul/lutut/kaki (`23..32`) belum masuk frame → tampilkan hint: *"Mundur 1-2 langkah atau arahkan kamera sedikit ke bawah agar bagian kaki terlihat."*
 
 ---
 
 ## 4. Fitur Antarmuka (UI) Cermin Fitting Room AR
 
 1. **Mode Mix & Match (Pakai Beberapa Item Sekaligus!):**
-   - User dapat mengaktifkan hingga **3 slot aktif bersamaan** di tubuhnya: **1 Atasan** + **1 Bawahan** + **1 Sepatu** — sehingga bisa langsung mencoba padu-padan outfit (misal *Kemeja + Celana Panjang + Sepatu*) dalam satu tampilan kamera!
+   - User dapat mengaktifkan hingga **3 slot aktif bersamaan** di tubuhnya: **1 Atasan** + **1 Bawahan** + **1 Sepatu**: sehingga bisa langsung mencoba padu-padan outfit (misal *Kemeja + Celana Panjang + Sepatu*) dalam satu tampilan kamera!
 2. **Sidebar / Carousel Ganti Pakaian Cepat:**
    - Tab **"Dari Keranjang Saya"** dan tab **"Semua Produk Toko Ini"** (terkelompok Atasan / Bawahan / Sepatu) agar user bebas ganti-ganti pakaian dalam 1 klik tanpa menutup kamera.
 3. **Kontrol Penyesuaian Fit & Ukuran:**
@@ -94,7 +94,7 @@ const poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
    - **Ganti Kamera Depan/Belakang** (khusus perangkat HP).
    - **"+ Masukkan ke Keranjang":** Langsung menambahkan item yang sedang dicoba (dengan ukuran pilihan) ke Keranjang 3D user!
    - **"Keluar Fitting Room":** Mematikan seluruh *MediaStream* webcam secara bersih (`stream.getTracks().forEach(t => t.stop())` agar lampu kamera langsung mati!) dan mengembalikan user ke First-Person POV di dalam toko.
-5. **Mode Tanpa Webcam — Photo Try-On & Foto HD (`/tryon/photo`):**
+5. **Mode Tanpa Webcam, Photo Try-On & Foto HD (`/tryon/photo`):**
    - Jika user tidak memiliki webcam atau memilih unggah foto statis, rute `/simulation/[storeName]/tryon/photo` menjalankan **Photo Try-On** berbasis `PoseLandmarker` (`runningMode: "IMAGE"`) + overlay 3D di browser, ditambah tombol opsional **Foto HD** (`/api/tryon-photo` di Next.js) bila `OPENAI_API_KEY` dipasang di server.
 
 ---
@@ -103,7 +103,7 @@ const poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
 
 - **Privasi 100% Client-Side (Live AR):** Video kamera pada `/tryon/camera` diproses langsung di perangkat pengguna dan tidak pernah direkam atau dikirim ke server. Pada mode Photo Try-On, satu frame hanya dikirim ke OpenAI bila user menekan **Foto HD**.
 - **Manajemen Memori & Performa:**
-  - Hentikan *render loop* interior toko 3D utama saat AR Mirror aktif penuh agar GPU fokus pada tracking MediaPipe + render baju AR pada 30–60 FPS.
+  - Hentikan *render loop* interior toko 3D utama saat AR Mirror aktif penuh agar GPU fokus pada tracking MediaPipe + render baju AR pada 30-60 FPS.
   - Wajib `dispose()` texture/geometry sementara dan `track.stop()` webcam pada unmount/keluar halaman.
 
 ```text

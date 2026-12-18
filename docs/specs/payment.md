@@ -45,7 +45,7 @@ NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION=false
 
 ## 2. Alur Lengkap Pembayaran & Auto-Update Status
 
-### Langkah 1 — Buat Pesanan & Minta Snap Token (`POST /api/v1/orders/checkout`)
+### Langkah 1: Buat Pesanan & Minta Snap Token (`POST /api/v1/orders/checkout`)
 1. Frontend (`CashierCheckout.tsx`) mengirimkan `store_id`, daftar `{ product_id, selected_size, selected_color, quantity }`, `recipient_name`, `recipient_phone` (WhatsApp format `62…`), dan `buyer_note` opsional.
 2. **Validasi Wajib di Backend (Anti-Manipulasi Harga):**
    - Ambil data produk langsung dari tabel `products` berdasarkan `product_id` & pastikan semuanya milik `store_id` yang sama.
@@ -55,13 +55,13 @@ NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION=false
 4. Panggil Midtrans Snap API dengan `transaction_details: { order_id: order_code, gross_amount: grand_total }`, `item_details`, dan `customer_details`.
 5. Simpan `snap_token` & `snap_redirect_url` pada tabel `orders`, lalu kirim respons order beserta `snap_token` ke frontend.
 
-### Langkah 2 — Pembayaran Langsung di Web (Midtrans Snap Popup)
+### Langkah 2: Pembayaran Langsung di Web (Midtrans Snap Popup)
 - Frontend memanggil `window.snap.pay(snap_token, { onSuccess, onPending, onError, onClose })`:
   - **`onSuccess`:** Memanggil `POST /api/v1/orders/{code}/sync-status` (dan polling singkat) hingga status resmi di database berubah menjadi `paid` dan struk/voucher muncul.
   - **`onPending`:** Menampilkan status *"Menunggu konfirmasi pembayaran"* beserta sinkronisasi otomatis berkala.
   - **`onClose`:** Pesanan tetap tersimpan di halaman **`/pesanan`** & **`/pesanan/[code]`** dengan status `pending` sehingga bisa dilanjutkan bayar sebelum kadaluarsa.
 
-### Langkah 3 — Auto-Update Status via Midtrans Webhook (`POST /api/v1/payments/midtrans-webhook`)
+### Langkah 3: Auto-Update Status via Midtrans Webhook (`POST /api/v1/payments/midtrans-webhook`)
 Ini adalah jalur utama pembaruan status otomatis **tanpa perlu upload bukti transfer**:
 
 1. **Verifikasi Signature SHA-512 (Wajib):**
@@ -89,7 +89,7 @@ Ini adalah jalur utama pembaruan status otomatis **tanpa perlu upload bukti tran
      4. Kirim event real-time (WebSocket / SSE / polling frontend) agar halaman web pembeli **otomatis berpindah dari layar menunggu ke tampilan Voucher & Resi Lunas** secara instan!
 4. Selalu balas HTTP `200 OK` ke Midtrans setelah webhook diproses.
 
-### Langkah 4 — Endpoint Sinkronisasi Status Aktif (`POST /api/v1/orders/{code}/sync-status`)
+### Langkah 4: Endpoint Sinkronisasi Status Aktif (`POST /api/v1/orders/{code}/sync-status`)
 - Untuk mendukung **testing lokal di `localhost`** (jika developer belum menyalakan ngrok/Cloudflare Tunnel untuk webhook) sekaligus sebagai *safety net* apabila webhook terlambat:
   - Backend memanggil langsung `GET https://api.sandbox.midtrans.com/v2/{orderCode}/status` menggunakan `MIDTRANS_SERVER_KEY`.
   - Memproses hasil status menggunakan **fungsi finalisasi idempoten yang sama persis** dengan webhook.
@@ -105,11 +105,11 @@ Begitu pembayaran berstatus `paid`, sistem menerbitkan **Digital Pickup Voucher 
 - **Kode Resi / Voucher Unik (`voucher_code`):** Format mudah dibaca & diketik manual oleh kasir toko, contoh: `VRT-8K4P-92MX` (alfanumerik kapital tanpa karakter membingungkan seperti `O/0` atau `I/1`).
 - **QR Code Penukaran:** Mengkodekan string JSON/token terverifikasi (misal `{ voucher_code, order_code, store_id, sig }`) menggunakan *HMAC-SHA256* agar QR tidak dapat dipalsukan.
 - **Status Penukaran (`redeem_status`):**
-  - `active` — Lunas & siap ditukarkan ke toko fisik.
-  - `redeemed` — Sudah ditukarkan & barang telah diterima pembeli (tidak dapat dipakai dua kali).
-  - `expired` — Melewati batas masa berlaku penukaran (default **30 hari** sejak `paid_at`).
+  - `active`: Lunas & siap ditukarkan ke toko fisik.
+  - `redeemed`: Sudah ditukarkan & barang telah diterima pembeli (tidak dapat dipakai dua kali).
+  - `expired`: Melewati batas masa berlaku penukaran (default **30 hari** sejak `paid_at`).
 
-### B. Tampilan Digital Voucher / Receipt / Resi (Sisi Pembeli — `/pesanan/[code]`)
+### B. Tampilan Digital Voucher / Receipt / Resi (Sisi Pembeli: `/pesanan/[code]`)
 Tampil otomatis setelah pembayaran sukses di Meja Kasir 3D (`CashierCheckout`) **dan** tersimpan permanen di halaman **`/pesanan`** & **`/pesanan/[code]`**:
 1. **Header Status:** Badge besar **`LUNAS`** + status penukaran (`active` siap diambil / `redeemed` sudah ditukar / `expired`).
 2. **Area QR Code & Kode Voucher:**
@@ -118,7 +118,7 @@ Tampil otomatis setelah pembayaran sukses di Meja Kasir 3D (`CashierCheckout`) *
 3. **Info Toko Tujuan Penukaran:** Nama toko, alamat lengkap, dan tautan fokus lokasi toko ke peta `/dashboard`.
 4. **Rincian Struk / Receipt Pembelian:** Nomor Order (`ORD-...`), tanggal & waktu bayar, daftar barang (nama, ukuran, warna, jumlah, harga, diskon, total).
 
-### C. Panel Verifikasi & Penukaran Voucher (Sisi Pemilik Toko — `/dashboard/voucher`)
+### C. Panel Verifikasi & Penukaran Voucher (Sisi Pemilik Toko: `/dashboard/voucher`)
 Tersedia halaman khusus pemilik toko di `/dashboard/voucher` untuk memverifikasi dan menukar voucher ambil-di-toko:
 1. **Verifikasi Cepat:** Pemilik toko dapat mengetik atau memindai kode voucher (`VRT-8K4P-92MX`) maupun meminta bantuan **Virty** (`verify_voucher` / `redeem_voucher` 2-langkah).
 2. **Validasi Backend (`POST /api/v1/vouchers/verify` & `POST /api/v1/vouchers/redeem`):**

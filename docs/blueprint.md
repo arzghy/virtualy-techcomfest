@@ -57,7 +57,7 @@ Di seluruh bagian proyek (Landing Page 3D, Floating Widget Chat, Kasir 3D):
 | Layer | Teknologi Resmi | Tanggung Jawab Utama |
 |---|---|---|
 | **Frontend Web & 3D/AR** | **Next.js `15.5.29` (App Router, TypeScript, Tailwind CSS v3.4)** + Three.js (`@react-three/fiber`, `@react-three/drei`), **Framer Motion (`12.23.26`)**, **MapLibre GL JS (`^5.24.1`)**, `@floating-ui/react`, `@mediapipe/tasks-vision`, `@supabase/ssr`, `qrcode`, `lucide-react` | Landing Page 3D, Dashboard MapLibre, Toko Virtual 3D & Desain Toko 3D (First-Person POV, Keranjang 3D, Pagi/Malam, Kasir), **Live AR Camera & Photo Fitting Room** (berjalan lokal di browser agar tanpa lag + Foto HD opsional), UI Chat & Mic Virty + Peluncur `VirtyGaze`, Spotlight Onboarding Tour, Midtrans Snap UI & Voucher QR |
-| **Backend Utama (Core API)** | **Golang (`Go 1.22+`)** — standard library **`net/http`** + **`pgx/v5`** + `golang-jwt/jwt/v5` | Verifikasi JWT/JWKS **Supabase Auth** (`SUPABASE_JWT_SECRET` / JWKS), CRUD Toko Spasial (PostGIS) & Tema Desain Toko (`theme.go`), Review & Rating, CRUD Produk, Analitik Penjualan (`analytics`), Signed Upload Cloudinary (`uploads`), **Midtrans Snap Sandbox** (Checkout, SHA-512 Webhook, Sync Status, Voucher HMAC & Redeem), **Proxy Groq Whisper STT (`whisper-large-v3-turbo`)**, dan **Virty AI Function Calling Engine** (dengan RBAC ketat `owner_id`) |
+| **Backend Utama (Core API)** | **Golang (`Go 1.22+`)**: standard library **`net/http`** + **`pgx/v5`** + `golang-jwt/jwt/v5` | Verifikasi JWT/JWKS **Supabase Auth** (`SUPABASE_JWT_SECRET` / JWKS), CRUD Toko Spasial (PostGIS) & Tema Desain Toko (`theme.go`), Review & Rating, CRUD Produk, Analitik Penjualan (`analytics`), Signed Upload Cloudinary (`uploads`), **Midtrans Snap Sandbox** (Checkout, SHA-512 Webhook, Sync Status, Voucher HMAC & Redeem), **Proxy Groq Whisper STT (`whisper-large-v3-turbo`)**, dan **Virty AI Function Calling Engine** (dengan RBAC ketat `owner_id`) |
 | **Vision & 3D Microservice** | **Python 3.11+ & FastAPI** (`Pillow`, `opencv-python-headless`, `scikit-learn`, `numpy`, `pydantic`) | 1) Script generator 10 template `.glb` & `virty_mascot.glb`;<br>2) Endpoint `POST /vision/extract-garment` untuk segmentasi latar + ekstraksi warna dominan & *seamless pattern texture* dari foto produk UMKM (dipadukan dengan ekstraksi lokal HTML5 Canvas di browser) |
 | **Database & Storage** | **Supabase (Managed PostgreSQL + PostGIS + Supabase Storage + Google & Email Auth via Supabase Auth)** + opsional **Cloudinary** | Database utama menyimpan `profiles`, `stores` (`GEOGRAPHY(Point, 4326)`, `theme jsonb`, maks. 1 toko aktif `stores_one_active_per_owner`), `store_reviews`, `products`, `orders`, `order_items`, `order_vouchers`, `payment_webhook_logs`, dan `virty_messages`; **Supabase Storage** (`store-images`, `product-photos`, `fabric-textures`) atau Cloudinary untuk aset gambar |
 
@@ -70,14 +70,14 @@ Di seluruh bagian proyek (Landing Page 3D, Floating Widget Chat, Kasir 3D):
 
 Seluruh kebutuhan proyek dibagi menjadi 1 dokumen produk utama + 7 modul teknis yang saling terintegrasi:
 
-0. **`PRD.md`** — *Product Requirements Document*: merangkum visi produk **Virtualy**, target keberhasilan MVP, 3 persona pengguna (*Guest*, *Pembeli*, *Pemilik Toko*), 3 alur *end-to-end*, serta batasan *Out-of-Scope* & privasi/keamanan.
-1. **`virtual.md`** — Fondasi aset 3D: 10 file `.glb` pakaian (UV & material slot `mat_fabric_primary`, `mat_hardware`, `mat_sole`), ruangan butik menghadap jendela panorama besar, layout 10 rak, & pipeline warna/motif foto ke 3D.
-2. **`dashboard.md`** — Halaman setelah login: Peta Spasial 3D (**MapLibre GL JS**), pembuatan/ubah toko (`CreateStoreDrawer` dengan `ImageCropper`), popup info toko + rating/review + tombol *"Kunjungi Toko"*, strip langit `VirtyFlight`, manajemen produk, serta **Spotlight Onboarding Tour**.
-3. **`store.md`** — Pengalaman di dalam Toko Virtual 3D (`/simulation/[storeName]`): First-Person POV (`Y=1.65m`), Keranjang Belanja 3D di tangan + animasi terbang item + tumpukan & badge jumlah, mode realistis **Pagi (Light Mode)** vs **Malam (Dark Mode, lampu menyala)**, **Desain Toko 3D** (`StoreDesigner`), **Tambah Produk** (`ProductStudio`), dan **Meja Kasir 3D**.
-4. **`payment.md`** — Sistem pembayaran: **Midtrans Snap Sandbox** langsung di web, auto-update status via Webhook SHA-512 & endpoint sync, pengurangan stok idempoten, penerbitan **Digital Voucher/Receipt/Resi (QR Code + Kode Unik)** (`/pesanan`, `/pesanan/[code]`), **Verifikasi/Tukar Voucher** (`/dashboard/voucher`), dan analitik penjualan (`/profile`).
-5. **`fitting.md`** — **Bilik Fitting Room 3D** di dalam toko (`/simulation/[storeName]/tryon`) + **Live AR Camera Virtual Try-On** (`/tryon/camera`: `@mediapipe/tasks-vision` + Three.js + One-Euro Filter + Mix & Match Atasan/Bawahan/Sepatu + Snapshot PNG) + **Photo Try-On** (`/tryon/photo` & `/api/tryon-photo` opsional).
-6. **`virty.md`** — **Virty AI Assistant**: Input ketikan + lampiran foto + Mic (**Groq Whisper STT `whisper-large-v3-turbo`** lewat proxy Go; fallback **Web Speech API** browser), **AI Function Calling** + streaming SSE (`/api/v1/virty/chat/stream`), memori lintas perangkat (`virty_messages`), peluncur **VirtyGaze**, dan sinkronisasi real-time ke MapLibre & Toko 3D.
-7. **`landing.md`** — Halaman depan **Virtualy** (`/`): Splash screen Royal Blue, Navbar kapsul kaca, Hero 3D WebGL/Three.js dengan kamera mengikuti kursor, transisi awan & burung, perkenalan maskot **Virty**, showcase bab cerita & demo, Footer ilustratif, peluncur **VirtyGaze**, serta link ke **Simulasi Toko Virtual 3D (`/simulation`)** berisi 10 jenis pakaian.
+0. **`PRD.md`**: *Product Requirements Document*: merangkum visi produk **Virtualy**, target keberhasilan MVP, 3 persona pengguna (*Guest*, *Pembeli*, *Pemilik Toko*), 3 alur *end-to-end*, serta batasan *Out-of-Scope* & privasi/keamanan.
+1. **`virtual.md`**: Fondasi aset 3D: 10 file `.glb` pakaian (UV & material slot `mat_fabric_primary`, `mat_hardware`, `mat_sole`), ruangan butik menghadap jendela panorama besar, layout 10 rak, & pipeline warna/motif foto ke 3D.
+2. **`dashboard.md`**: Halaman setelah login: Peta Spasial 3D (**MapLibre GL JS**), pembuatan/ubah toko (`CreateStoreDrawer` dengan `ImageCropper`), popup info toko + rating/review + tombol *"Kunjungi Toko"*, strip langit `VirtyFlight`, manajemen produk, serta **Spotlight Onboarding Tour**.
+3. **`store.md`**: Pengalaman di dalam Toko Virtual 3D (`/simulation/[storeName]`): First-Person POV (`Y=1.65m`), Keranjang Belanja 3D di tangan + animasi terbang item + tumpukan & badge jumlah, mode realistis **Pagi (Light Mode)** vs **Malam (Dark Mode, lampu menyala)**, **Desain Toko 3D** (`StoreDesigner`), **Tambah Produk** (`ProductStudio`), dan **Meja Kasir 3D**.
+4. **`payment.md`**: Sistem pembayaran: **Midtrans Snap Sandbox** langsung di web, auto-update status via Webhook SHA-512 & endpoint sync, pengurangan stok idempoten, penerbitan **Digital Voucher/Receipt/Resi (QR Code + Kode Unik)** (`/pesanan`, `/pesanan/[code]`), **Verifikasi/Tukar Voucher** (`/dashboard/voucher`), dan analitik penjualan (`/profile`).
+5. **`fitting.md`**: **Bilik Fitting Room 3D** di dalam toko (`/simulation/[storeName]/tryon`) + **Live AR Camera Virtual Try-On** (`/tryon/camera`: `@mediapipe/tasks-vision` + Three.js + One-Euro Filter + Mix & Match Atasan/Bawahan/Sepatu + Snapshot PNG) + **Photo Try-On** (`/tryon/photo` & `/api/tryon-photo` opsional).
+6. **`virty.md`**: **Virty AI Assistant**: Input ketikan + lampiran foto + Mic (**Groq Whisper STT `whisper-large-v3-turbo`** lewat proxy Go; fallback **Web Speech API** browser), **AI Function Calling** + streaming SSE (`/api/v1/virty/chat/stream`), memori lintas perangkat (`virty_messages`), peluncur **VirtyGaze**, dan sinkronisasi real-time ke MapLibre & Toko 3D.
+7. **`landing.md`**: Halaman depan **Virtualy** (`/`): Splash screen Royal Blue, Navbar kapsul kaca, Hero 3D WebGL/Three.js dengan kamera mengikuti kursor, transisi awan & burung, perkenalan maskot **Virty**, showcase bab cerita & demo, Footer ilustratif, peluncur **VirtyGaze**, serta link ke **Simulasi Toko Virtual 3D (`/simulation`)** berisi 10 jenis pakaian.
 
 ---
 
@@ -118,7 +118,7 @@ Eksekusi ke-7 file `.md` secara berurutan dari fondasi bawah ke atas (*dependenc
 
 ### Rincian Tugas per Fase
 
-#### Fase 0 — Inisialisasi Monorepo, Design System Virtualy, Database & Auth
+#### Fase 0: Inisialisasi Monorepo, Design System Virtualy, Database & Auth
 1. Buat struktur direktori monorepo yang rapi:
    ```text
    virtualy/
@@ -162,38 +162,38 @@ Eksekusi ke-7 file `.md` secara berurutan dari fondasi bawah ke atas (*dependenc
    - Di **Frontend Next.js**: gunakan `@supabase/ssr` / `@supabase/supabase-js` dengan tombol **"Masuk dengan Google"** (`supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: "${FRONTEND_URL}/auth/callback" } })`), tangani `/auth/callback`, lalu kirim `Authorization: Bearer <access_token>` ke Backend Golang.
    - Di **Backend Golang**: buat middleware verifikasi JWT Supabase (`SUPABASE_JWT_SECRET` atau JWKS `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`) untuk mengamankan seluruh endpoint terproteksi & menegakkan RBAC `owner_id`.
 
-#### Fase 1 — Eksekusi `virtual.md` (Aset `.glb` & Mesin Toko 3D)
+#### Fase 1: Eksekusi `virtual.md` (Aset `.glb` & Mesin Toko 3D)
 1. Buat dan jalankan `services/vision/scripts/generate_glb_templates.py` untuk menghasilkan **10 file `.glb` pakaian** di `frontend/public/models/templates/` + **`virty_mascot.glb`** (putih dominan, aksen `#4169E1` & `#8FCDF3`). Pastikan setiap pakaian punya UV rapi dan slot `mat_fabric_primary`, `mat_hardware`, `mat_sole`.
 2. Bangun endpoint FastAPI `POST /vision/extract-garment` (`OpenCV` + `Pillow` + `scikit-learn` warna dominan/sekunder + *center fabric pattern tile*) sekaligus ekstraksi HTML5 Canvas di frontend (`utils/imageColorPattern.ts`).
 3. Bangun komponen dasar Toko Virtual 3D: ruangan butik modern berpalet hangat-biru lembut Virtualy menghadap **jendela kaca panorama besar dengan pemandangan indah**, serta **10 unit rak/podium display** dengan slot koordinat dinamis.
 
-#### Fase 2 — Eksekusi `dashboard.md` (Peta Spasial MapLibre & Manajemen Toko/Produk)
+#### Fase 2: Eksekusi `dashboard.md` (Peta Spasial MapLibre & Manajemen Toko/Produk)
 1. Implementasikan API Go untuk `stores` (`/api/v1/stores`, konversi `lng, lat` → PostGIS `ST_SetSRID(ST_MakePoint(lng, lat), 4326)::geography`, query radius `ST_DWithin`, batas 1 toko aktif/akun), `store_reviews` (auto-recompute `rating_avg` & `rating_count`), dan `products` (foto wajib + ekstraksi 3D otomatis tanpa input warna manual).
 2. Bangun halaman `/dashboard` di Next.js dengan Peta **MapLibre GL JS** 3D utama, drawer **"Buat / Ubah Profil Toko"** (`ImageCropper` 16:9), **Popup Toko** (gambar, lokasi spasial, nama, rating, review, tombol **"Kunjungi Toko"**), filter **Terdekat** / **Kab/Kota** / *segmented filter* **Rating**, strip langit `VirtyFlight`, dan **Spotlight Onboarding Tour**.
 
-#### Fase 3 — Eksekusi `store.md` (POV Orang Pertama, Keranjang 3D, Desain Toko, Pagi/Malam & Kasir)
+#### Fase 3: Eksekusi `store.md` (POV Orang Pertama, Keranjang 3D, Desain Toko, Pagi/Malam & Kasir)
 1. Bangun route `/simulation/[storeName]` yang memuat produk dan tema milik toko tersebut (atau toko simulasi bawaan di `/simulation`).
 2. Aktifkan **First-Person POV** (+ pathfinding A\* & collision), **Keranjang Belanja 3D di tangan**, tumpukan 3D & badge jumlah, sistem pencahayaan realistis **Light Mode (Pagi)** vs **Dark Mode (Malam dengan lampu toko, LED strip, bloom, bintang)**, panel **Desain Toko 3D** (`StoreDesigner`), panel **Tambah Produk** (`ProductStudio`), dan **Meja Kasir 3D** dengan Virty kasir.
 
-#### Fase 4 — Eksekusi `payment.md` (Midtrans Sandbox & Voucher/Resi Penukaran)
+#### Fase 4: Eksekusi `payment.md` (Midtrans Sandbox & Voucher/Resi Penukaran)
 1. Implementasikan di Golang: `POST /api/v1/orders/checkout` (validasi stok & hitung harga server-side → Midtrans Snap Sandbox), `POST /api/v1/payments/midtrans-webhook` (verifikasi SHA-512 + transaksi DB idempoten: set `paid` → kurangi stok → buat `order_vouchers` dengan kode unik & QR HMAC), `POST /api/v1/orders/{code}/sync-status`, endpoint verifikasi & tukar voucher (`POST /api/v1/vouchers/verify` & `/redeem`), serta analitik penjualan (`GET /api/v1/stores/{storeID}/analytics`).
 2. Hubungkan popup **Midtrans Snap** di Meja Kasir 3D (`CashierCheckout`), tampilan otomatis **Digital Voucher/Receipt/Resi** (QR Code + kode unik + cetak/unduh + rute lokasi toko), halaman `/pesanan` & `/pesanan/[code]` pembeli, halaman **`/dashboard/voucher`** untuk pemilik toko, dan halaman `/profile` untuk analitik penjualan.
 
-#### Fase 5 — Eksekusi `fitting.md` (Fitting Room 3D & Live AR / Photo Try-On)
+#### Fase 5: Eksekusi `fitting.md` (Fitting Room 3D & Live AR / Photo Try-On)
 1. Pasang **Bilik Fitting Room 3D** (berseberangan dengan Meja Kasir 3D) dengan cermin LED yang menyala saat Dark Mode, mengarah ke `/simulation/[storeName]/tryon`.
 2. Implementasikan **Live AR Camera Try-On** (`/tryon/camera`) 100% gratis di browser Next.js menggunakan `@mediapipe/tasks-vision` (`PoseLandmarker` GPU) + Three.js overlay (menyembunyikan hanger `.glb`) + **One-Euro Filter** + **Mix & Match** (Atasan + Bawahan + Sepatu) + Snapshot PNG + tombol *"Masukkan ke Keranjang"*.
 3. Tambahkan **Mode Upload Foto Try-On** (`/tryon/photo`) lengkap dengan opsi server-side **Foto HD** (`/api/tryon-photo` bila `OPENAI_API_KEY` dipasang) jika user tidak memakai webcam.
 
-#### Fase 6 — Eksekusi `virty.md` (Virty AI Function Calling + Groq Whisper STT)
+#### Fase 6: Eksekusi `virty.md` (Virty AI Function Calling + Groq Whisper STT)
 1. Implementasikan di Golang:
    - `POST /api/v1/virty/stt`: proxy aman menuju **Groq Speech-to-Text (`whisper-large-v3-turbo`)** dengan prompt berisi istilah fashion Virtualy; frontend memakai **Web Speech API** sebagai fallback bila `GROQ_API_KEY` kosong.
    - `POST /api/v1/virty/chat` & `POST /api/v1/virty/chat/stream`: loop *AI Function Calling* dengan memori lintas perangkat (`virty_messages`), memisahkan ketat **Read/Navigation Tools** dan **Write Tools** (`store.owner_id === user.id`).
 2. Bangun **Floating Virty Widget** dengan peluncur **`VirtyGaze`** (mata mengikuti kursor di dekatnya + pil *"Tanya Virty"*) di Dashboard, Toko 3D, Ruang Coba, Pesanan, Voucher, dan Profil, lengkap dengan input ketikan, mic waveform, lampiran foto produk, panduan Spotlight internal panel, dan sinkronisasi aksi real-time (`virty:action`) ke MapLibre & scene 3D.
 
-#### Fase 7 — Eksekusi `landing.md` (Landing Page 3D & Simulasi Toko)
+#### Fase 7: Eksekusi `landing.md` (Landing Page 3D & Simulasi Toko)
 1. Bangun halaman `/` di Next.js dengan **Splash Screen Royal Blue**, **Navbar kapsul kaca** (`virtualy.`, audio, matahari/bulan, Masuk), **Hero 3D** dengan *mouse-parallax camera*, transisi **awan & kawanan burung** berbasis scroll (**Framer Motion**), bab cerita & demo interaktif (Alur, Etalase, Fitting 3D, Pickup Pass, Virty), **Footer ilustratif** dengan Virty di atap, peluncur **VirtyGaze**, serta navigasi menuju **Simulasi Toko Virtual 3D (`/simulation`)** berisi 10 contoh pakaian 3D.
 
-#### Fase 8 — Pengujian Alur End-to-End (*Full User Journey*)
+#### Fase 8: Pengujian Alur End-to-End (*Full User Journey*)
 Verifikasi alur berikut berjalan mulus tanpa error di console maupun backend:
 1. Buka `/` (**Landing Page Virtualy**) → Splash Screen → gerakkan kursor di Hero 3D → scroll melewati awan, burung, dan semua bab → masuk `/simulation` (10 jenis pakaian sudah terpajang).
 2. Login via **Google / Email Auth (Supabase)** → otomatis masuk `/dashboard` (**Peta MapLibre 3D**) → ikuti Spotlight Tour → **Buat Toko** (lokasi PostGIS Point & pin otomatis muncul) → klik pin → klik **"Kunjungi Toko"** → masuk Toko 3D (`/simulation/[storeName]`).
@@ -277,6 +277,6 @@ Agar seluruh kode proyek **Virtualy** tetap mudah dibaca dan ditinjau oleh siapa
    - Untuk CSS fitur yang melebihi `250` baris, pecah per domain visual (misalnya `landing-hero.css`, `landing-motion.css`, `landing-teleport.css`) lalu impor di file CSS utama fitur tersebut.
 4. **Penamaan & Komentar Pengantar Ramah Non-Developer:**
    - Gunakan nama file, komponen, dan fungsi yang langsung menjelaskan fitur produk (hindari singkatan kabur seperti `CompA`, `Helper2`, atau `Misc`).
-   - Tambahkan komentar pengantar singkat 1–2 baris di puncak setiap komponen/modul dalam bahasa sederhana yang menjelaskan bagian layar atau fungsi bisnis apa yang ditangani file tersebut.
+   - Tambahkan komentar pengantar singkat 1-2 baris di puncak setiap komponen/modul dalam bahasa sederhana yang menjelaskan bagian layar atau fungsi bisnis apa yang ditangani file tersebut.
 5. **Aturan *Touch-and-Split* pada File Lama:**
    - Setiap kali menyentuh/mengedit file lama yang sudah melebihi `250` baris, pecah bagian terkait ke sub-modul yang rapi hingga file yang diedit turun menjadi `<= 250` baris, lalu verifikasi dengan `wc -l` sebelum selesai.

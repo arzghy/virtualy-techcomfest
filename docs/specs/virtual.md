@@ -39,11 +39,11 @@ Buat script generator otomatis (menggunakan Python seperti `trimesh` / `numpy` /
    - `mat_hardware`: Bagian non-kain yang **TIDAK boleh tertimpa motif kain**, yaitu hanger kayu/logam, kancing kemeja, resleting jaket, dan klip gantungan.
    - `mat_sole` & `mat_laces` *(Khusus `05_sepatu.glb`)*: Sol bawah sepatu tetap berwarna karet natural/putih tulang (`#F4F1EA`) dan tali sepatu netral agar sepatu tetap terlihat realistis ketika bagian `mat_fabric_primary` (*upper*) diberi warna dan motif dari foto user.
 2. **Standar UV Mapping (`TEXCOORD_0`):**
-   - Semua *vertex* pada `mat_fabric_primary` wajib memiliki koordinat UV `[0..1]` yang ter-*unwrap* rapi secara planar/silindris tegak lurus: sumbu `V` sejajar arah atas–bawah pakaian dan sumbu `U` sejajar kiri–kanan tanpa miring atau tertarik ekstrem.
+   - Semua *vertex* pada `mat_fabric_primary` wajib memiliki koordinat UV `[0..1]` yang ter-*unwrap* rapi secara planar/silindris tegak lurus: sumbu `V` sejajar arah atas-bawah pakaian dan sumbu `U` sejajar kiri-kanan tanpa miring atau tertarik ekstrem.
    - Dengan UV lurus dan proporsional ini, motif garis, kotak-kotak, batik, maupun floral dari foto user akan jatuh natural mengikuti bentuk pakaian.
 3. **Detail Permukaan & Skala:**
    - Gunakan skala dunia nyata (`1 unit = 1 meter`), semua objek menghadap ke sumbu `+Z`.
-   - Berikan bentuk halus (*smooth normals* + lekukan anatomi bahu/dada/lipatan kain ringan, bukan sekadar kotak kaku) dengan jumlah poligon ringan (**2.000 – 10.000 triangles per model**) agar puluhan produk dapat tampil bersamaan dengan lancar (60 FPS).
+   - Berikan bentuk halus (*smooth normals* + lekukan anatomi bahu/dada/lipatan kain ringan, bukan sekadar kotak kaku) dengan jumlah poligon ringan (**2.000-10.000 triangles per model**) agar puluhan produk dapat tampil bersamaan dengan lancar (60 FPS).
    - Tambahkan *procedural fabric normal map / roughness map* (`roughness: 0.82`, `metalness: 0.02`) saat rendering agar permukaan terlihat seperti serat kain asli, bukan plastik mengilap.
 
 ---
@@ -71,7 +71,7 @@ Bangun interior butik modern bergaya **Warm Minimalist Scandi-Boutique** berukur
 
 Tata letak **wajib menjaga jalur pandang tengah ke arah jendela besar tetap terbuka** (rak tinggi hanya di sepanjang dinding kiri & kanan; area tengah hanya boleh menggunakan *island display* rendah maksimal tinggi `1.15 m`).
 
-Sediakan **10 Unit Display Khusus** (masing-masing memiliki papan label kategori kecil yang elegan dan **6–8 slot posisi produk**):
+Sediakan **10 Unit Display Khusus** (masing-masing memiliki papan label kategori kecil yang elegan dan **6-8 slot posisi produk**):
 
 ```text
           [ PEMANDANGAN ALAM INDAH: DANAU, PEPOPOHONAN & PEGUNUNGAN ]
@@ -98,20 +98,20 @@ Sediakan **10 Unit Display Khusus** (masing-masing memiliki papan label kategori
 
 ### Detail Penempatan 10 Unit Display:
 1. **Dinding Kiri (`X = -6.1`, menghadap ke `+X` / tengah ruangan):**
-   - **Unit 1 (`Z = +3.2`) — Rak Gantung Kaos Lengan Pendek**
-   - **Unit 2 (`Z = +1.1`) — Rak Gantung Kaos Lengan Panjang**
-   - **Unit 3 (`Z = -1.1`) — Rak Gantung Kemeja Lengan Pendek**
-   - **Unit 4 (`Z = -3.2`) — Rak Gantung Kemeja Lengan Panjang**
+   - **Unit 1 (`Z = +3.2`): Rak Gantung Kaos Lengan Pendek**
+   - **Unit 2 (`Z = +1.1`): Rak Gantung Kaos Lengan Panjang**
+   - **Unit 3 (`Z = -1.1`): Rak Gantung Kemeja Lengan Pendek**
+   - **Unit 4 (`Z = -3.2`): Rak Gantung Kemeja Lengan Panjang**
 2. **Dinding Kanan (`X = +6.1`, menghadap ke `-X` / tengah ruangan):**
-   - **Unit 5 (`Z = -3.2`) — Rak Gantung Jaket (Outer)** *(jarak antar slot sedikit lebih lega)*
-   - **Unit 6 (`Z = -1.1`) — Rak Gantung Celana Panjang**
-   - **Unit 7 (`Z = +1.1`) — Rak Gantung Rok Panjang**
-   - **Unit 8 (`Z = +3.2`) — Rak Gantung Rok Pendek**
+   - **Unit 5 (`Z = -3.2`): Rak Gantung Jaket (Outer)** *(jarak antar slot sedikit lebih lega)*
+   - **Unit 6 (`Z = -1.1`): Rak Gantung Celana Panjang**
+   - **Unit 7 (`Z = +1.1`): Rak Gantung Rok Panjang**
+   - **Unit 8 (`Z = +3.2`): Rak Gantung Rok Pendek**
 3. **Area Tengah Rendah (*Low-Profile Center Islands*, tinggi `≤ 1.1 m` agar jendela panorama tetap terlihat penuh):**
-   - **Unit 9 (`X = -1.8, Z = -0.8`) — Rak Island Rendah Celana Pendek**
-   - **Unit 10 (`X = +1.8, Z = -0.8`) — Meja Podium Berundak Sepatu** (menampilkan pasang-pasang `05_sepatu.glb` di atas alas kayu & akrilik).
+   - **Unit 9 (`X = -1.8, Z = -0.8`): Rak Island Rendah Celana Pendek**
+   - **Unit 10 (`X = +1.8, Z = -0.8`): Meja Podium Berundak Sepatu** (menampilkan pasang-pasang `05_sepatu.glb` di atas alas kayu & akrilik).
 
-> **Aturan Slot Dinamis:** Setiap unit display memiliki daftar koordinat `slots[]` (minimal 6–8 slot per rak). Ketika produk baru ditambahkan ke suatu kategori, objek 3D produk otomatis menempati slot kosong berikutnya pada rak kategori tersebut. Jika seluruh slot awal terisi, sistem otomatis merapatkan spasi antar-hanger pada pipa rak sehingga tetap muat dan rapi.
+> **Aturan Slot Dinamis:** Setiap unit display memiliki daftar koordinat `slots[]` (minimal 6-8 slot per rak). Ketika produk baru ditambahkan ke suatu kategori, objek 3D produk otomatis menempati slot kosong berikutnya pada rak kategori tersebut. Jika seluruh slot awal terisi, sistem otomatis merapatkan spasi antar-hanger pada pipa rak sehingga tetap muat dan rapi.
 
 ---
 
@@ -119,29 +119,29 @@ Sediakan **10 Unit Display Khusus** (masing-masing memiliki papan label kategori
 
 Implementasikan modul pemrosesan gambar di sisi aplikasi (menggunakan HTML5 Canvas / WebGL tanpa ketergantungan API berbayar) setiap kali user mengunggah foto produk pakaian:
 
-### Langkah A — Pembersihan Latar Belakang (*Auto Background Isolation*)
+### Langkah A: Pembersihan Latar Belakang (*Auto Background Isolation*)
 1. Deteksi warna latar dari keempat sudut & tepi foto (*corner flood-fill / chroma-distance background removal*), atau dukung PNG transparan secara langsung.
 2. Isolasi piksel area pakaian saja supaya warna tembok/lantai pada foto tidak ikut terambil.
 
-### Langkah B — Ekstraksi Warna Dominan & Aksen
+### Langkah B: Ekstraksi Warna Dominan & Aksen
 1. Lakukan sampling piksel pada area pakaian (abaikan piksel transparan, bayangan ekstrem sangat gelap, dan *highlight* pantulan putih murni).
 2. Gunakan pengelompokan warna (*K-Means / quantized color histogram*) untuk memperoleh:
    - `primaryColor` (HEX) → warna dominan pakaian.
    - `secondaryColor` (HEX) → warna aksen/pendamping (atau variasi `15%` lebih gelap dari `primaryColor` bila pakaian 1 warna).
 
-### Langkah C — Ekstraksi Motif / Tekstur Kain & Pemetaan ke `.glb`
+### Langkah C: Ekstraksi Motif / Tekstur Kain & Pemetaan ke `.glb`
 Sediakan deteksi otomatis sekaligus opsi pilihan mode bagi user saat upload:
 1. **Mode Otomatis (*Smart Auto-Detect*):** Hitung variansi warna & kepadatan pola pada area tengah kain (*center crop* `45% × 45%` dari bounding box pakaian):
    - **Jika Terdeteksi Polos (variansi rendah):** Set `mat_fabric_primary.color` ke `primaryColor`, gunakan tekstur kain mikro (*procedural fabric weave normal/bump map*) agar serat dan lipatan pakaian terlihat nyata.
    - **Jika Terdeteksi Bermotif (batik, garis, kotak-kotak, floral, abstrak):** Ambil potongan area tengah kain (*pattern patch* `512×512 px`), bangun `THREE.CanvasTexture` dengan `MirroredRepeatWrapping` (`repeat` dapat diatur dengan slider skala motif, default `2×2` atau `3×3`), set `colorSpace = THREE.SRGBColorSpace`, dan pasang sebagai `mat_fabric_primary.map` (dengan `mat_fabric_primary.color = 0xffffff`), tetap mempertahankan `normalMap` serat kain bawaan!
 2. **Mode Full Foto / Sablon Depan (*Front Graphic Projection*):** Bagi kaos/jaket bergambar sablon di dada, petakan foto pakaian (tanpa background) ke area depan UV dengan warna dasar sekitarnya diisi oleh `primaryColor` agar bagian samping, lengan, dan punggung menyatu mulus tanpa batas kasar.
 
-### Langkah D — Auto-Spawn ke Rak Toko Virtual 3D
+### Langkah D: Auto-Spawn ke Rak Toko Virtual 3D
 1. Begitu user menekan tombol **"Simpan & Pajang di Toko 3D"**:
    - Ambil template `.glb` sesuai kategori pilihan user (1 dari 10 template) dari cache loader.
    - Lakukan *deep clone* geometri/scene serta **clone instance material `mat_fabric_primary` dan `mat_fabric_secondary`** (agar perubahan warna/motif produk baru tidak mengubah produk lain yang memakai template `.glb` yang sama).
    - Terapkan warna dan tekstur hasil ekstraksi foto.
-   - Tempatkan objek 3D tepat di koordinat slot berikutnya pada rak kategori yang sesuai (Unit 1–10) dengan animasi muncul halus (*scale pop-in*).
+   - Tempatkan objek 3D tepat di koordinat slot berikutnya pada rak kategori yang sesuai (Unit 1-10) dengan animasi muncul halus (*scale pop-in*).
    - Gerakkan kamera secara halus (*smooth camera fly-to*) menghadap rak tersebut selama beberapa detik agar user langsung melihat produk barunya sudah terpajang di toko virtual!
    - Simpan data produk (beserta warna & data URL tekstur hasil ekstraksi di `localStorage` / `IndexedDB`) sehingga seluruh pajangan tetap tersimpan ketika halaman dimuat ulang.
 

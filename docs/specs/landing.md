@@ -30,11 +30,11 @@ Membangun **Landing Page 3D Interaktif berbasis WebGL & Three.js** yang menyatuk
 
 ## Alur Section Landing Page (Top-to-Bottom Choreography)
 
-### Section 1: Hero 3D & Kamera Mengikuti Kursor (`Scroll 0% – 22%`)
+### Section 1: Hero 3D & Kamera Mengikuti Kursor (`Scroll 0%-22%`)
 
 1. **Visual Panggung 3D Hero:**
    - Tampilkan panggung 3D estetik bergaya *modern boutique floating showcase*: bingkai portal melengkung hangat, cahaya *volumetric/glow* lembut, partikel debu cahaya melayang, serta beberapa miniatur siluet 3D produk fashion (kaos, kemeja, jaket, sepatu dari template `.glb`) yang melayang lembut (*gentle float animation*).
-   - Latar gradasi hangat-elegan (*warm cream / soft golden sky* atau *deep boutique obsidian dengan aksen warm gold* — buat konsisten dengan atmosfer butik).
+   - Latar gradasi hangat-elegan (*warm cream / soft golden sky* atau *deep boutique obsidian dengan aksen warm gold*: buat konsisten dengan atmosfer butik).
 2. **Interaksi Kamera Mengikuti Kursor (*Interactive Mouse-Parallax Camera*):**
    - Dengarkan event `pointermove` dan normalisasi koordinat kursor ke rentang `mouse.x ∈ [-1, 1]` dan `mouse.y ∈ [-1, 1]`.
    - Di setiap frame `requestAnimationFrame`, interpolasikan posisi & *lookAt* kamera secara halus menggunakan *exponential damping / lerp*:
@@ -53,7 +53,7 @@ Membangun **Landing Page 3D Interaktif berbasis WebGL & Three.js** yang menyatuk
 
 ---
 
-### Section 2: Perkenalan Maskot Burung Lucu — "Virty" (`Scroll 22% – 45%`)
+### Section 2: Perkenalan Maskot Burung Lucu: "Virty" (`Scroll 22%-45%`)
 
 Saat user men-scroll turun dari Hero, kamera 3D meluncur halus (*camera dolly & pan*) ke sisi panggung tempat **Virty** bertengger atau melayang menyambut pengunjung.
 
@@ -68,26 +68,26 @@ Saat user men-scroll turun dari Hero, kamera 3D meluncur halus (*camera dolly & 
    - **Click Reaction:** Jika user mengklik Virty, Virty melompat senang sambil mengepakkan sayap & menampilkan balon kata sapaan singkat (*"Halo! Aku Virty, siap bantu kelola & jelajah tokomu!"*).
 3. **Overlay Narasi Perkenalan:**
    - Kartu/teks elegan di samping ruang pandang Virty:
-     - **Judul:** *"Kenalan dengan Virty — Asisten Pintar Toko Virtualmu"*
+     - **Judul:** *"Kenalan dengan Virty, Asisten Pintar Toko Virtualmu"*
      - **Deskripsi:** Menjelaskan peran Virty sebagai pemandu pengunjung saat menjelajah toko 3D sekaligus asisten AI cerdas bagi pemilik UMKM untuk mengelola produk, stok, peta toko, hingga membantu pelanggan menemukan pakaian favorit.
 
 ---
 
-### Section 3: Penjelasan 3 Fitur Utama (`Scroll 45% – 78%`)
+### Section 3: Penjelasan 3 Fitur Utama (`Scroll 45%-78%`)
 
 Saat user terus men-scroll, landing page menampilkan **3 sub-section fitur utama** secara berurutan (dengan sinkronisasi panggung 3D di latar belakang & panel visual interaktif):
 
-#### Fitur 1 — Virtual Shop (Toko Virtual 3D Interaktif)
+#### Fitur 1: Virtual Shop (Toko Virtual 3D Interaktif)
 - **Penjelasan:** Pemilik UMKM cukup mengunggah foto pakaian biasa, sistem otomatis mengekstrak warna & motif kainnya ke dalam **10 template pakaian 3D (`.glb`)** dan langsung memajangnya di butik virtual 3D yang bisa dijelajahi pembeli dari browser.
 - **Visual 3D Pendukung:** Panggung 3D menampilkan rotasi pameran mini dari beberapa template pakaian `.glb` (kaos, kemeja, jaket, rok, sepatu) yang berganti warna & motif secara halus sebagai demonstrasi visual.
 
-#### Fitur 2 — Spasial Map (Terintegrasi dengan MapLibre GL JS & PostGIS)
+#### Fitur 2: Spasial Map (Terintegrasi dengan MapLibre GL JS & PostGIS)
 - **Penjelasan:** Menjembatani dunia virtual dan lokasi nyata UMKM menggunakan **MapLibre GL JS**. Pengunjung bisa menjelajahi peta spasial 3D untuk mencari toko UMKM fashion di sekitar mereka, melihat informasi lokasi/jarak/kategori produk, lalu langsung masuk ke Toko Virtual 3D milik toko tersebut dari pin peta.
 - **Visual / Komponen Interaktif:**
   - Tampilkan **preview kartu Peta Spasial interaktif** (tampilan kota 3D, *custom marker* toko fashion UMKM dengan popup nama toko, kategori unggulan, dan tautan ke simulasi).
   - Tidak memerlukan kunci API peta berbayar untuk merender kanvas peta dasar; geocoding alamat opsional memakai `NEXT_PUBLIC_MAPBOX_TOKEN` atau Nominatim gratis.
 
-#### Fitur 3 — AI Calling Function (Asisten AI Terhubung Penuh ke Database Proyek)
+#### Fitur 3: AI Calling Function (Asisten AI Terhubung Penuh ke Database Proyek)
 - **Penjelasan:** Ditenagai oleh **AI Function Calling / Tool Use** (diwakili oleh Virty) yang tidak sekadar mengobrol, tetapi **terhubung langsung ke keseluruhan database proyek** untuk mengeksekusi aksi nyata secara aman:
   - **Membuat (*Create*):** Menambahkan produk baru, mencatat pesanan, membuat promo/kategori baru lewat perintah bahasa alami (contoh: *"Virty, tambahkan jaket denim warna navy harga Rp 249.000 stok 15"*).
   - **Mengubah (*Update*):** Memperbarui harga, stok, deskripsi, warna/status pajangan produk, atau data toko secara instan (contoh: *"Ubah harga semua kaos lengan pendek diskon 10%"* atau *"Update stok sepatu ukuran 42 jadi 8"*).
@@ -98,14 +98,14 @@ Saat user terus men-scroll, landing page menampilkan **3 sub-section fitur utama
 
 ---
 
-### Section 4: Animasi Teleportasi Masuk ke Toko Virtual 3D (`Scroll 78% – 95%`)
+### Section 4: Animasi Teleportasi Masuk ke Toko Virtual 3D (`Scroll 78%-95%`)
 
 Ketika user men-scroll melewati bagian akhir Fitur 3 (atau menekan tombol **"Teleport ke Toko Virtual 3D"**):
 
-1. **Tahap 1 — Kemunculan Portal & Pemandu Virty (`Scroll 78% – 85%`):**
+1. **Tahap 1, Kemunculan Portal & Pemandu Virty (`Scroll 78%-85%`):**
    - Di tengah canvas 3D muncul **Portal Cahaya Berbingkai Butik (*Glowing Archway Portal*)** dengan pusaran partikel emas/biru lembut.
    - Virty terbang melesat ke tengah portal seolah mengajak pengunjung masuk, disertai teks transisi singkat: *"Bersiap memasuki Toko Virtual 3D..."*.
-2. **Tahap 2 — Efek Warp / Teleportasi Sinematik (`Scroll 85% – 95%`):**
+2. **Tahap 2, Efek Warp / Teleportasi Sinematik (`Scroll 85%-95%`):**
    - Kamera melakukan **dolly-in cepat menembus portal** (`camera.position.z` melesat maju).
    - **Dynamic FOV Warp:** `camera.fov` melebar dramatis dari `45°` → `92°` lalu kembali lembut ke `55°` saat mendarat di dalam toko.
    - **Speed-Lines & Particle Tunnel:** Partikel cahaya memanjang menjadi garis kecepatan (*starfield/warp streaks*) di sekeliling tepi layar.
@@ -113,28 +113,28 @@ Ketika user men-scroll melewati bagian akhir Fitur 3 (atau menekan tombol **"Tel
 
 ---
 
-### Section 5: Simulasi Toko Virtual 3D — 10 Jenis Pakaian Sudah Ter-Display (`Scroll 95% – 100%` / Full Interactive Mode)
+### Section 5: Simulasi Toko Virtual 3D: 10 Jenis Pakaian Sudah Ter-Display (`Scroll 95%-100%` / Full Interactive Mode)
 
-Begitu kilatan teleport mereda, kamera mendarat mulus di titik masuk **Toko Virtual 3D** (`X = 0, Y = 1.65, Z = 4.6`) menghadap langsung ke **jendela kaca panorama besar dengan pemandangan alam yang indah** (danau, pepohonan, pegunungan, cahaya matahari hangat) — **sepenuhnya mengikuti arsitektur ruang, pencahayaan, dan 10 unit layout display di `virtual.md`**.
+Begitu kilatan teleport mereda, kamera mendarat mulus di titik masuk **Toko Virtual 3D** (`X = 0, Y = 1.65, Z = 4.6`) menghadap langsung ke **jendela kaca panorama besar dengan pemandangan alam yang indah** (danau, pepohonan, pegunungan, cahaya matahari hangat): **sepenuhnya mengikuti arsitektur ruang, pencahayaan, dan 10 unit layout display di `virtual.md`**.
 
 #### Syarat Wajib Khusus untuk Simulasi di Landing Page Ini:
 1. **Pre-Populated Lengkap (10 Jenis Pakaian 3D Langsung Terpajang!):**
-   - Begitu pengunjung masuk dari animasi teleport, **seluruh 10 unit rak/podium display sudah terisi koleksi contoh 3D** (minimal 2–3 variasi warna/motif per kategori, total 20–30 item 3D terpajang rapi) menggunakan ke-10 file template `.glb` dari `virtual.md`:
-     1. **Unit 1 — Kaos Lengan Pendek** (misal: polos terracotta, hitam grafis, stripe biru-putih)
-     2. **Unit 2 — Kaos Lengan Panjang** (misal: olive sage, krem minimalist, motif garis)
-     3. **Unit 3 — Kemeja Lengan Pendek** (misal: motif batik modern, flanel kotak, putih linen)
-     4. **Unit 4 — Kemeja Lengan Panjang** (misal: biru langit oxford, motif etnik/batik, navy polos)
-     5. **Unit 5 — Jaket / Outer** (misal: denim indigo, jaket varsity hijau botol, bomber cokelat)
-     6. **Unit 6 — Celana Panjang** (misal: chino khaki, hitam formal, denim biru)
-     7. **Unit 7 — Rok Panjang** (misal: motif floral pastel, plisket krem, maroon polos)
-     8. **Unit 8 — Rok Pendek** (misal: tartan/kotak-kotak, denim biru muda, hitam A-line)
-     9. **Unit 9 — Celana Pendek** (misal: boardshort krem, olive cargo, navy kasual)
-     10. **Unit 10 — Sepatu (Podium Tengah)** (misal: sneakers merah-putih, suede cokelat, biru-putih — dengan sol tetap natural lewat `mat_sole`)
+   - Begitu pengunjung masuk dari animasi teleport, **seluruh 10 unit rak/podium display sudah terisi koleksi contoh 3D** (minimal 2-3 variasi warna/motif per kategori, total 20-30 item 3D terpajang rapi) menggunakan ke-10 file template `.glb` dari `virtual.md`:
+     1. **Unit 1, Kaos Lengan Pendek** (misal: polos terracotta, hitam grafis, stripe biru-putih)
+     2. **Unit 2, Kaos Lengan Panjang** (misal: olive sage, krem minimalist, motif garis)
+     3. **Unit 3, Kemeja Lengan Pendek** (misal: motif batik modern, flanel kotak, putih linen)
+     4. **Unit 4, Kemeja Lengan Panjang** (misal: biru langit oxford, motif etnik/batik, navy polos)
+     5. **Unit 5, Jaket / Outer** (misal: denim indigo, jaket varsity hijau botol, bomber cokelat)
+     6. **Unit 6, Celana Panjang** (misal: chino khaki, hitam formal, denim biru)
+     7. **Unit 7, Rok Panjang** (misal: motif floral pastel, plisket krem, maroon polos)
+     8. **Unit 8, Rok Pendek** (misal: tartan/kotak-kotak, denim biru muda, hitam A-line)
+     9. **Unit 9, Celana Pendek** (misal: boardshort krem, olive cargo, navy kasual)
+     10. **Unit 10, Sepatu (Podium Tengah)** (misal: sneakers merah-putih, suede cokelat, biru-putih, dengan sol tetap natural lewat `mat_sole`)
    - Setiap variasi warna dan motif di-generate menggunakan pipeline material/tekstur yang sama seperti di `virtual.md` (`mat_fabric_primary` ter-clone per item + tekstur motif prosedural/canvas + serat kain).
 2. **Mode Eksplorasi Penuh (Aktif Setelah Teleport Selesai):**
    - Begitu berada di dalam Simulasi Toko Virtual 3D, kunci scroll halaman (*scroll-lock*) dan aktifkan kontrol eksplorasi 3D penuh:
      - **Drag / Orbit Look** + **WASD / Panah / Klik Lantai** untuk berjalan keliling toko.
-     - **Quick View Pills** untuk melompat ke tiap rak kategori (1–10) atau kembali ke sudut pandang *"Jendela Panorama"*.
+     - **Quick View Pills** untuk melompat ke tiap rak kategori (1-10) atau kembali ke sudut pandang *"Jendela Panorama"*.
      - **Klik Produk 3D di Rak:** Membuka detail produk (preview 3D berputar 360°, harga, ukuran, tombol keranjang).
      - **Tetap Sediakan Tombol "+ Coba Upload Produk Sendiri"** (sesuai `virtual.md`) agar pengunjung landing page bisa langsung mengetes fitur upload foto pakaian → ganti warna & motif → otomatis terpajang di rak!
      - **Virty Mini Companion (Opsional di pojok layar):** Ikon/widget kecil Virty yang bisa diklik untuk bertanya atau mencoba demo perintah *AI Calling Function* langsung di dalam toko (misal: *"Virty, tunjukkan rak jaket"* atau *"Cari pakaian warna biru"*).

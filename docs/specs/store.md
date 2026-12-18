@@ -22,7 +22,7 @@ Modul ini bertujuan menyempurnakan ruang Toko Virtual 3D (dari `virtual.md`) aga
 - **Navigasi Halus (Desktop & Mobile):**
   - **Desktop:** Gerak jalan dengan `W A S D` atau tombol panah, tengok sekeliling dengan *click-drag* mouse (atau opsional *Pointer Lock* saat mode bebas), plus *click-on-floor* untuk berjalan otomatis ke titik yang diklik.
   - **Mobile / Touch:** Virtual joystick kiri untuk berjalan + geser layar kanan untuk melihat sekeliling, serta tombol cepat *Quick Teleport* ke 10 rak & Kasir.
-  - **Wajib Landscape (khusus toko 3D):** Di HP/tablet, toko 3D hanya bisa dipakai dalam orientasi landscape, **tanpa gestur atau tombol tambahan**. Deteksi dilakukan di `BoutiqueExperience` (`portraitBlocked`) dengan mengukur **kotak toko** memakai `ResizeObserver`, bukan media query: overlay muncul bila tinggi > lebar **dan** salah satu sinyal berikut benar — `any-pointer: coarse`, `navigator.maxTouchPoints > 0`, atau lebar kotak ≤ 560 px (sinyal terakhir agar **emulator ponsel di Chrome/extension** ikut terdeteksi, karena emulator tidak mengubah `pointer` menjadi `coarse` dan iframe-nya bisa mewarisi orientasi jendela luar). Begitu diputar ke landscape, overlay hilang sendiri tanpa reload. Pendekatan ini dipilih karena `screen.orientation.lock` hanya jalan saat fullscreen dan fullscreen wajib gestur user (serta tidak tersedia di iOS Safari), sedangkan manifest PWA `orientation` berlaku app-wide sehingga dashboard, profil, dan ruang coba ikut terkunci. Overlay menyediakan tautan **"Kembali ke peta"** supaya user tidak terjebak saat perangkat tidak bisa diputar. **Ruang coba tidak dibatasi** — tetap bebas portrait/landscape. Preview tertanam di landing (`embedded`) tidak menampilkan overlay. Laptop tidak terpengaruh karena jendela desktop normal berbentuk landscape; jendela desktop yang sengaja dibuat sempit (≤ 560 px) dan lebih tinggi daripada lebar akan menampilkan overlay yang sama, sesuai perilaku "kotak ponsel". **Gaya overlay:** ikon ponsel + busur rotasi di kiri dan teks kapital "Putar perangkatmu" di kanan; mode gelap memakai latar hitam dengan teks/ikon putih, mode terang memakai latar putih dengan teks/ikon hitam (ikon mewarisi `color` lewat `currentColor`).
+  - **Wajib Landscape (khusus toko 3D):** Di HP/tablet, toko 3D hanya bisa dipakai dalam orientasi landscape, **tanpa gestur atau tombol tambahan**. Deteksi dilakukan di `BoutiqueExperience` (`portraitBlocked`) dengan mengukur **kotak toko** memakai `ResizeObserver`, bukan media query: overlay muncul bila tinggi > lebar **dan** salah satu sinyal berikut benar, `any-pointer: coarse`, `navigator.maxTouchPoints > 0`, atau lebar kotak ≤ 560 px (sinyal terakhir agar **emulator ponsel di Chrome/extension** ikut terdeteksi, karena emulator tidak mengubah `pointer` menjadi `coarse` dan iframe-nya bisa mewarisi orientasi jendela luar). Begitu diputar ke landscape, overlay hilang sendiri tanpa reload. Pendekatan ini dipilih karena `screen.orientation.lock` hanya jalan saat fullscreen dan fullscreen wajib gestur user (serta tidak tersedia di iOS Safari), sedangkan manifest PWA `orientation` berlaku app-wide sehingga dashboard, profil, dan ruang coba ikut terkunci. Overlay menyediakan tautan **"Kembali ke peta"** supaya user tidak terjebak saat perangkat tidak bisa diputar. **Ruang coba tidak dibatasi**: tetap bebas portrait/landscape. Preview tertanam di landing (`embedded`) tidak menampilkan overlay. Laptop tidak terpengaruh karena jendela desktop normal berbentuk landscape; jendela desktop yang sengaja dibuat sempit (≤ 560 px) dan lebih tinggi daripada lebar akan menampilkan overlay yang sama, sesuai perilaku "kotak ponsel". **Gaya overlay:** ikon ponsel + busur rotasi di kiri dan teks kapital "Putar perangkatmu" di kanan; mode gelap memakai latar hitam dengan teks/ikon putih, mode terang memakai latar putih dengan teks/ikon hitam (ikon mewarisi `color` lewat `currentColor`).
   - **Deteksi Aksesori & Mode Kontrol Manual:** Tablet yang dipasangi mouse/keyboard Bluetooth/USB diperlakukan seperti desktop (joystick hilang, panduan WASD tampil) lewat `use-external-input.ts`. Mouse terdeteksi real-time via `any-pointer: fine`; keyboard dari keydown fisik, dan dianggap lepas setelah idle 15 detik + sentuhan layar, atau saat tab kembali terlihat. Tombol mode di header (siklus **Otomatis → Sentuh → Keyboard+mouse**, tersimpan di `localStorage` kunci `virtualy-input-mode`) mengalahkan deteksi bila user memilih manual.
 - **Imersi Langkah (*Head-Bob & Collision*):**
   - Tambahkan efek *head-bob* lembut saat bergerak (`sin(walkTime)` amplitudo kecil `±0.025 m`) agar terasa benar-benar berjalan.
@@ -48,7 +48,7 @@ Setiap kali user mengklik produk 3D di rak, memilih ukuran & jumlah, lalu meneka
    - Saat menyentuh keranjang: picu animasi **recoil / bounce lembut** pada keranjang (`scale` & `position.y` memantul halus) + efek partikel kilau kecil (*sparkle burst*) + efek suara *soft pop* (opsional bisa di-mute).
 2. **Visualisasi Fisik Tumpukan Barang di Dalam Keranjang 3D:**
    - Di bagian dalam keranjang 3D, sediakan slot susunan tumpukan 3D (`basketSlots[]`):
-     - Untuk **pakaian** (kategori 1–4 & 6–10): munculkan mesh **lipatan kain 3D (*folded cloth stack*)** yang menggunakan warna & tekstur motif persis milik produk yang ditambahkan!
+     - Untuk **pakaian** (kategori 1-4 & 6-10): munculkan mesh **lipatan kain 3D (*folded cloth stack*)** yang menggunakan warna & tekstur motif persis milik produk yang ditambahkan!
      - Untuk **sepatu** (kategori 5): munculkan mesh **kotak sepatu / sepatu mini 3D** dengan aksen warna produknya.
    - **Visualisasi Jumlah (*Quantity Reflection*):**
      - Jika user menambahkan 3 baju (atau 1 baju dengan `qty = 3`), visualisasi di dalam keranjang menampilkan tumpukan bertambah sesuai jumlah item (tampilkan secara fisik hingga maksimal **12 tumpukan rapi** di dalam keranjang agar tidak meluber/tembus keluar keranjang).
@@ -61,7 +61,7 @@ Setiap kali user mengklik produk 3D di rak, memilih ukuran & jumlah, lalu meneka
 
 Toko Virtual 3D wajib tersinkronisasi dengan tema web (**Light Mode / Dark Mode**) sekaligus menyediakan tombol toggle langsung di pojok atas HUD toko (**☀️ Pagi** / **🌙 Malam**) dengan **transisi mulus (`lerp` 1.2 detik)** pada warna langit, intensitas lampu, dan *exposure* renderer.
 
-### A. Light Mode — Suasana Pagi Hari (*Crisp Morning Sunlight*)
+### A. Light Mode: Suasana Pagi Hari (*Crisp Morning Sunlight*)
 - **Pemandangan di Jendela Besar (`Z = -5.5`):**
   - Langit pagi cerah dengan gradasi biru langit lembut ke krem matahari terbit (`#87CEEB` → `#FFF3D6`).
   - Matahari pagi tampak rendah-hangat di luar jendela, awan putih lembut bergerak pelan, permukaan danau berkilau terang, pepohonan & pegunungan tampak cerah segar dengan kabut pagi tipis.
@@ -71,15 +71,15 @@ Toko Virtual 3D wajib tersinkronisasi dengan tema web (**Light Mode / Dark Mode*
   - **Lampu Plafon & LED Strip Butik:** Dalam keadaan **mati / redup alami** (`emissiveIntensity: 0.05`, spotlight mati) karena ruangan sudah diterangi penuh oleh cahaya matahari pagi yang masuk lewat jendela besar.
   - `ACESFilmicToneMapping` dengan *exposure* seimbang (`~1.05`) agar warna pakaian tidak *washed out*.
 
-### B. Dark Mode — Suasana Malam Hari (*Realistic Illuminated Night Boutique*)
+### B. Dark Mode: Suasana Malam Hari (*Realistic Illuminated Night Boutique*)
 - **Pemandangan di Jendela Besar (`Z = -5.5`):**
   - Langit malam biru indigo pekat (`#070B1E` → `#162244`) lengkap dengan **bintang-bintang halus (*starfield*)** dan **bulan purnama/sabit lembut** yang bersinar di luar jendela.
   - Pegunungan & pepohonan menjadi siluet gelap malam, sementara tepian danau di kejauhan memiliki **titik-titik lampu hangat kota/villa** yang memantul berkilauan lembut di atas permukaan air danau!
 - **Pencahayaan Interior Realistis (Lampu Toko Menyala Penuh!):**
   - Cahaya matahari dimatikan, diganti `DirectionalLight` cahaya bulan redup kebiruan (`#8CA8E8`, intensitas rendah) dari luar jendela.
-  - **Lampu Plafon (*Track Spotlights*) Menyala:** Setiap unit dari 10 rak pakaian & area podium sepatu disorot lampu sorot plafon berwarna *warm white / tungsten* (`#FFD9A8`, `3000K`–`3500K`) dengan kerucut cahaya lembut (*soft volumetric light cone* transparan) dan bayangan realistis sehingga pakaian justru terlihat seperti butik mewah di malam hari.
+  - **Lampu Plafon (*Track Spotlights*) Menyala:** Setiap unit dari 10 rak pakaian & area podium sepatu disorot lampu sorot plafon berwarna *warm white / tungsten* (`#FFD9A8`, `3000K`-`3500K`) dengan kerucut cahaya lembut (*soft volumetric light cone* transparan) dan bayangan realistis sehingga pakaian justru terlihat seperti butik mewah di malam hari.
   - **LED Strip & Cove Lighting Menyala:** Garis lampu LED tersembunyi di bawah papan label rak, pinggiran plafon, dasar podium sepatu, dan bawah meja kasir menyala hangat (`emissive: #FFCC88`, `emissiveIntensity: 1.8`).
-  - **Lampu Gantung Meja Kasir (*Pendant Lamps*):** 2–3 lampu gantung estetik di atas Meja Kasir menyala terang hangat menjadi penanda visual alami bagi pembeli.
+  - **Lampu Gantung Meja Kasir (*Pendant Lamps*):** 2-3 lampu gantung estetik di atas Meja Kasir menyala terang hangat menjadi penanda visual alami bagi pembeli.
   - **Selective Post-Processing Bloom (`UnrealBloomPass`):** Berikan efek *bloom* halus (threshold tinggi agar hanya bohlam lampu, LED strip, bulan, dan bintang yang berpendar, bukan pakaiannya) untuk kesan foto-realistis.
   - **Refleksi Kaca Jendela Malam:** Tingkatkan reflektivitas tipis pada kaca jendela besar saat malam hari agar ruangan yang terang sedikit memantul secara natural di permukaan kaca.
 
@@ -102,7 +102,7 @@ Toko Virtual 3D wajib tersinkronisasi dengan tema web (**Light Mode / Dark Mode*
        - Nama Toko & daftar seluruh item di keranjang (foto, nama barang, ukuran, warna, jumlah, harga asli, diskon, harga akhir per item).
        - Total Hemat Diskon & **Grand Total Pembayaran**.
        - Input singkat info penerima / catatan pesanan (nama, nomor WA/HP, alamat pengiriman atau opsi *Ambil di Toko*).
-2. **Integrasi Pembayaran Otomatis — Midtrans Snap (Sandbox / Production):**
+2. **Integrasi Pembayaran Otomatis, Midtrans Snap (Sandbox / Production):**
    - User menekan tombol **"Bayar sekarang"**.
    - Frontend (`CashierCheckout.tsx`) memanggil `POST /api/v1/orders/checkout` dengan daftar item keranjang, `store_id`, nama penerima, nomor WhatsApp (`62...`), dan catatan opsional.
    - Backend memvalidasi ketersediaan stok di database, menghitung total harga & diskon secara aman di sisi server, membuat record `orders` dengan status `pending`, lalu memanggil **Midtrans Snap API** untuk mendapatkan `snap_token`.
@@ -112,7 +112,7 @@ Toko Virtual 3D wajib tersinkronisasi dengan tema web (**Light Mode / Dark Mode*
    - Ketika status transaksi lunas: status order otomatis menjadi **`paid`**, stok berkurang atomik, dan **Voucher QR HMAC** otomatis diterbitkan.
 4. **Selebrasi, Desain Toko 3D & Panduan Interaktif:**
    - Setelah lunas, pembeli melihat **Struk & Voucher QR** yang juga tersimpan di `/pesanan` & `/pesanan/[code]`, serta dapat memberi rating/ulasan toko pada peta **MapLibre**.
-   - Pemilik toko dapat membuka **Desain Toko 3D (`StoreDesigner`)** langsung dari toko (kustomisasi preset interior, papan nama & logo 1:1, tagline, warna dinding/lantai/aksen/rak, gaya lantai, suasana lampu, dan pemandangan jendela — tersimpan ke `stores.theme`).
+   - Pemilik toko dapat membuka **Desain Toko 3D (`StoreDesigner`)** langsung dari toko (kustomisasi preset interior, papan nama & logo 1:1, tagline, warna dinding/lantai/aksen/rak, gaya lantai, suasana lampu, dan pemandangan jendela, tersimpan ke `stores.theme`).
    - Tersedia **Spotlight Onboarding Tour** di halaman toko 3D maupun di dalam modal **Kasir**, **Desain Toko**, dan **Tambah Produk**.
 
 ---
