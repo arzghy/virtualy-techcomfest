@@ -384,7 +384,19 @@ export const StoreMap = forwardRef<StoreMapHandle, StoreMapProps>(function Store
     if (!map || !container || !ready) return;
     if (prevSidebarOpenRef.current === sidebarOpen) return;
     prevSidebarOpenRef.current = sidebarOpen;
-    map.easeTo({ padding: computeMapPadding(container, sidebarOpen), duration: 220 });
+    const next = computeMapPadding(container, sidebarOpen);
+    const current = map.getPadding();
+    // Di ponsel padding selalu nol; easeTo yang tidak mengubah apa pun justru
+    // membatalkan flyTo ke toko yang baru dipilih sehingga kartu toko terpotong.
+    if (
+      current.top === next.top &&
+      current.right === next.right &&
+      current.bottom === next.bottom &&
+      current.left === next.left
+    ) {
+      return;
+    }
+    map.easeTo({ padding: next, duration: 220 });
   }, [sidebarOpen, ready]);
 
   // Sinkronkan marker dengan daftar toko; marker baru muncul tanpa muat ulang halaman.
