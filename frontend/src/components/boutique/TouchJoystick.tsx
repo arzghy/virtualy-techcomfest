@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
-const RADIUS = 44;
 const DEAD_ZONE = 0.12;
 
 interface TouchJoystickProps {
@@ -26,16 +25,17 @@ export function TouchJoystick({ onMove, hidden = false }: TouchJoystickProps) {
       const base = baseRef.current;
       if (!base) return;
       const rect = base.getBoundingClientRect();
+      const radius = Math.max(24, rect.width * 0.36);
       let dx = event.clientX - (rect.left + rect.width / 2);
       let dy = event.clientY - (rect.top + rect.height / 2);
       const distance = Math.hypot(dx, dy);
-      if (distance > RADIUS) {
-        dx = (dx / distance) * RADIUS;
-        dy = (dy / distance) * RADIUS;
+      if (distance > radius) {
+        dx = (dx / distance) * radius;
+        dy = (dy / distance) * radius;
       }
       setKnob({ x: dx, y: dy });
-      const x = dx / RADIUS;
-      const y = -dy / RADIUS;
+      const x = dx / radius;
+      const y = -dy / radius;
       if (Math.hypot(x, y) < DEAD_ZONE) onMove(0, 0);
       else onMove(x, y);
     },
