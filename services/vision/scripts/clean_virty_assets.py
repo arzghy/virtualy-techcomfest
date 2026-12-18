@@ -211,24 +211,22 @@ def main() -> None:
     parser.add_argument(
         "--orig-base",
         type=Path,
-        default=Path(r"d:\landing-virtualy\src\assets\vivi-base.webp"),
+        required=True,
     )
     parser.add_argument(
         "--orig-wing",
         type=Path,
-        default=Path(r"d:\landing-virtualy\src\assets\vivi-wing.webp"),
+        required=True,
     )
     parser.add_argument(
         "--cleaned-base",
         type=Path,
-        default=Path(
-            r"C:\Users\Faza Izzaturrafi\.gemini\antigravity\brain\c78982ae-0e29-41d8-a87c-c442e2966581\vivi_base_cleaned_1796787737319.jpg"
-        ),
+        required=True,
     )
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=Path(r"d:\virtualy\frontend\public\images\landing"),
+        required=True,
     )
     args = parser.parse_args()
 
