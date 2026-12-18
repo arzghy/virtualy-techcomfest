@@ -17,6 +17,7 @@ import {
   syncOrderStatus,
   type Order,
 } from "@/payment/orders";
+import { SandboxPaymentHint } from "@/components/payment/SandboxPaymentHint";
 import { SpotlightTour } from "@/components/tour/SpotlightTour";
 import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
 import { RECEIPT_TOUR_KEY, buildReceiptTourSteps } from "@/components/tour/account-tour-steps";
@@ -152,6 +153,7 @@ export function OrderReceipt({ code }: { code: string }) {
               Selesaikan pembayaran sebelum {formatDateTime(order.expires_at)}. Status berubah otomatis setelah Midtrans
               mengonfirmasi, tanpa perlu mengunggah bukti transfer.
             </p>
+            <SandboxPaymentHint className="print:hidden" />
             <div className="flex flex-wrap gap-2 print:hidden">
               {order.snap_token ? (
                 <button

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CheckCircle2, Clock3, HelpCircle, LogIn, QrCode, ShoppingBag, Star, Store, X } from "lucide-react";
+import { SandboxPaymentHint } from "@/components/payment/SandboxPaymentHint";
 import { SpotlightTour } from "@/components/tour/SpotlightTour";
 import { CASHIER_TOUR_KEY, CASHIER_TOUR_STEPS } from "@/components/tour/panel-tour-steps";
 import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
@@ -423,6 +424,7 @@ export function CashierCheckout({
                     ? "Masuk atau daftar dulu untuk membayar. Keranjangmu tetap tersimpan."
                     : "QRIS, VA bank, e-wallet, dan kartu lewat Midtrans.")}
               </p>
+              {!blockedReason && !loginHref ? <SandboxPaymentHint /> : null}
             </footer>
           </form>
         )}
@@ -470,6 +472,8 @@ function Receipt({ order, storeId, onDone }: { order: Order; storeId?: string; o
             </p>
           </div>
         </div>
+
+        {pending ? <SandboxPaymentHint /> : null}
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted">Kode pesanan</dt>

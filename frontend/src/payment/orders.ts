@@ -61,6 +61,11 @@ export interface Order {
 const CLIENT_KEY = (process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY ?? "").trim();
 const IS_PRODUCTION = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === "true";
 
+/** Mode uji Midtrans: pembayaran diselesaikan lewat simulator, bukan bank sungguhan. */
+export function isSandboxPayment(): boolean {
+  return isPaymentEnabled() && !IS_PRODUCTION;
+}
+
 /** Checkout aktif bila Go API dan client key Midtrans sama-sama dikonfigurasi. */
 export function isPaymentEnabled(): boolean {
   return isApiEnabled() && CLIENT_KEY !== "";
