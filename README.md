@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/brand/virtualy-banner.png" alt="Virtualy — butik virtual 3D untuk UMKM fesyen Indonesia" width="100%">
+<img src="docs/brand/virtualy-banner.png" alt="Virtualy, butik virtual 3D untuk UMKM fesyen Indonesia" width="100%">
 
 <h3>Temukan toko fesyen lokal di peta, jelajahi butiknya dalam 3D, coba bajunya, lalu ambil langsung di toko.</h3>
 
@@ -38,12 +38,12 @@ UMKM fesyen Indonesia punya produk yang bagus, tetapi sulit ditemukan pembeli di
 
 **Virtualy** adalah platform *Online-to-Offline* (O2O) yang menjembatani hal itu:
 
-1. **Temukan** — toko UMKM tampil sebagai pin di peta spasial 3D, lengkap dengan alamat, rating, dan ulasan.
-2. **Jelajahi** — setiap toko punya butik virtual 3D yang bisa dimasuki dari sudut pandang orang pertama.
-3. **Coba** — pakaian dicoba lewat kamera AR langsung di browser atau lewat unggah foto.
-4. **Bayar & ambil** — pembayaran lewat Midtrans, lalu pembeli menerima voucher QR untuk mengambil barang di toko fisik.
+1. **Temukan**: toko UMKM tampil sebagai pin di peta spasial 3D, lengkap dengan alamat, rating, dan ulasan.
+2. **Jelajahi**: setiap toko punya butik virtual 3D yang bisa dimasuki dari sudut pandang orang pertama.
+3. **Coba**: pakaian dicoba lewat kamera AR langsung di browser atau lewat unggah foto.
+4. **Bayar & ambil**: pembayaran lewat Midtrans, lalu pembeli menerima voucher QR untuk mengambil barang di toko fisik.
 
-### Relevansi dengan SDG 8 — Pekerjaan Layak dan Pertumbuhan Ekonomi
+### Relevansi dengan SDG 8: Pekerjaan Layak dan Pertumbuhan Ekonomi
 
 | Target SDG 8 | Kontribusi Virtualy |
 |---|---|
@@ -60,29 +60,29 @@ Alur ambil-di-toko menjaga pembeli tetap datang ke toko fisik, sehingga penjuala
 | | |
 |---|---|
 | ![Landing page 3D](docs/screenshots/01-landing-hero.jpg) | ![Peta toko spasial 3D](docs/screenshots/06-dashboard-map.jpg) |
-| **Landing page 3D** — hero butik WebGL dengan kamera yang mengikuti kursor, transisi awan, dan maskot Virty. | **Peta toko spasial** — pin toko UMKM di MapLibre 3D dengan filter kab/kota, terdekat, dan rating. |
+| **Landing page 3D**: hero butik WebGL dengan kamera yang mengikuti kursor, transisi awan, dan maskot Virty. | **Peta toko spasial**: pin toko UMKM di MapLibre 3D dengan filter kab/kota, terdekat, dan rating. |
 | ![Butik virtual 3D](docs/screenshots/07-butik-3d.png) | ![Asisten Virty](docs/screenshots/03-landing-virty.jpg) |
-| **Butik virtual 3D** — jalan dengan WASD atau joystick, bawa keranjang 3D, mode pagi dan malam. | **Asisten Virty** — chat teks atau suara untuk mencari toko, produk, dan mengelola produk toko. |
+| **Butik virtual 3D**: jalan dengan WASD atau joystick, bawa keranjang 3D, mode pagi dan malam. | **Asisten Virty**: chat teks atau suara untuk mencari toko, produk, dan mengelola produk toko. |
 | ![Pesan online, ambil di toko](docs/screenshots/02-landing-pickup.jpg) | ![Footer ilustratif](docs/screenshots/05-landing-footer.jpg) |
-| **Pesan online, ambil di toko** — pembayaran Midtrans dan voucher QR sekali pakai. | **Identitas visual** — palet royal blue, huruf Bitter dan Poppins, maskot Virty. |
+| **Pesan online, ambil di toko**: pembayaran Midtrans dan voucher QR sekali pakai. | **Identitas visual**: palet royal blue, huruf Bitter dan Poppins, maskot Virty. |
 
 ### Untuk pembeli
-- **Peta toko 3D** — cari toko berdasarkan nama, alamat, kab/kota, lokasi terdekat, atau rating.
-- **Butik 3D** — 10 jenis pakaian 3D (kaos, kemeja, jaket, celana, rok, sepatu) dengan warna dan motif sesuai foto produk.
-- **Ruang coba** — mode **kamera AR** (pelacakan pose MediaPipe, 100% di browser, video tidak dikirim ke server) dan mode **foto** untuk memadupadankan atasan, bawahan, dan sepatu.
-- **Kasir 3D** — checkout Midtrans Snap, lalu voucher QR terbit otomatis di halaman pesanan.
+- **Peta toko 3D**: cari toko berdasarkan nama, alamat, kab/kota, lokasi terdekat, atau rating.
+- **Butik 3D**: 10 jenis pakaian 3D (kaos, kemeja, jaket, celana, rok, sepatu) dengan warna dan motif sesuai foto produk.
+- **Ruang coba**: mode **kamera AR** (pelacakan pose MediaPipe, 100% di browser, video tidak dikirim ke server) dan mode **foto** untuk memadupadankan atasan, bawahan, dan sepatu.
+- **Kasir 3D**: checkout Midtrans Snap, lalu voucher QR terbit otomatis di halaman pesanan.
 - **Rating & ulasan** toko setelah transaksi.
 
 ### Untuk pemilik toko (UMKM)
-- **Buka toko** — pasang pin lokasi lewat pencarian alamat, unggah foto fasad.
-- **Tambah produk dari foto** — foto dipotong, lalu warna dominan dan motif kain diterapkan otomatis ke model 3D.
-- **Desain toko 3D** — atur papan nama, logo, warna dinding, lantai, rak, lampu, dan pemandangan jendela.
-- **Tukar voucher** — verifikasi kode atau QR pembeli; voucher hanya bisa ditukar sekali dan hanya di toko tujuan.
-- **Analitik penjualan** — omzet harian dan produk terlaris untuk 7, 30, atau 90 hari.
+- **Buka toko**: pasang pin lokasi lewat pencarian alamat, unggah foto fasad.
+- **Tambah produk dari foto**: foto dipotong, lalu warna dominan dan motif kain diterapkan otomatis ke model 3D.
+- **Desain toko 3D**: atur papan nama, logo, warna dinding, lantai, rak, lampu, dan pemandangan jendela.
+- **Tukar voucher**: verifikasi kode atau QR pembeli; voucher hanya bisa ditukar sekali dan hanya di toko tujuan.
+- **Analitik penjualan**: omzet harian dan produk terlaris untuk 7, 30, atau 90 hari.
 
 ### Di semua halaman
-- **Virty** — asisten dengan input teks, suara (Groq Whisper), dan lampiran foto; bisa memfilter peta, mengarahkan ke rak atau kasir, dan mengelola produk milik sendiri.
-- **Panduan interaktif** — tur langkah demi langkah di peta, butik, ruang coba, pesanan, voucher, dan profil.
+- **Virty**: asisten dengan input teks, suara (Groq Whisper), dan lampiran foto; bisa memfilter peta, mengarahkan ke rak atau kasir, dan mengelola produk milik sendiri.
+- **Panduan interaktif**: tur langkah demi langkah di peta, butik, ruang coba, pesanan, voucher, dan profil.
 
 ---
 
@@ -174,7 +174,7 @@ virtualy-techcomfest/
 │   ├── cmd/server/           # entrypoint, CORS, security headers, rate limit
 │   └── internal/             # auth, dashboard, payment, analytics, uploads, virty
 ├── services/vision/          # FastAPI ekstraksi pakaian & generator .glb
-├── supabase/migrations/      # skema SQL 0001–0009 (PostGIS, RLS, storage)
+├── supabase/migrations/      # skema SQL 0001 sampai 0009 (PostGIS, RLS, storage)
 └── docs/
     ├── PRD.md                # kebutuhan produk & ruang lingkup MVP
     ├── blueprint.md          # design system, arsitektur & urutan pengembangan
@@ -189,7 +189,7 @@ virtualy-techcomfest/
 
 **Prasyarat:** Node.js ≥ 20.9, Go ≥ 1.22, proyek Supabase dengan PostGIS dan migrasi di [`supabase/migrations`](supabase/migrations) (panduan: [`supabase/README.md`](supabase/README.md)). Python ≥ 3.11 hanya diperlukan untuk `services/vision`.
 
-**1. Variabel lingkungan** — salin lalu isi:
+**1. Variabel lingkungan.** Salin lalu isi:
 
 ```bash
 cp backend/.env.example backend/.env
@@ -204,10 +204,10 @@ cp frontend/.env.example frontend/.env.local
 **2. Jalankan**
 
 ```bash
-# Backend — http://localhost:8080
+# Backend (http://localhost:8080)
 cd backend && go run ./cmd/server
 
-# Frontend — http://localhost:3000
+# Frontend (http://localhost:3000)
 cd frontend && npm install && npm run dev
 ```
 
