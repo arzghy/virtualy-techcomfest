@@ -167,7 +167,7 @@ export function VirtyIntroduction({ dark }: { dark: boolean }) {
               dark ? "text-[#b8c9da]" : "text-[#485c73]"
             }`}
           >
-            Burung bersyal biru yang selalu siap menyambutmu—membawa hangatnya suasana butik lokal
+            Burung bersyal biru yang selalu siap menyambutmu, membawa hangatnya suasana butik lokal
             langsung ke layarmu.
           </p>
 

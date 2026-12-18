@@ -67,7 +67,7 @@ let cloudinaryDisabled = false;
 
 /**
  * Unggah langsung ke Cloudinary memakai tanda tangan dari backend (signed
- * upload — API secret tidak pernah sampai ke browser). Mengembalikan null bila
+ * upload, API secret tidak pernah sampai ke browser). Mengembalikan null bila
  * Cloudinary tidak aktif; melempar galat bila unggahan aktif tapi gagal.
  */
 async function uploadToCloudinary(bucket: ImageBucket, blob: Blob): Promise<string | null> {

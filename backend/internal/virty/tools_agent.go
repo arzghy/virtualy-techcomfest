@@ -37,7 +37,7 @@ func AgentTools() []Tool {
 	return []Tool{
 		{
 			Name:        "create_store",
-			Description: "Buat toko baru milik pengguna. Setiap pengguna hanya boleh punya 1 toko. Wajib: nama dan alamat. Lokasi memakai koordinat pengguna bila tersedia; bila tidak ada, alamat dicari otomatis lewat geocoding — sebutkan kota/kecamatan pada alamat agar akurat. Field yang kurang harus dikonfirmasi ke pengguna sebelum memanggil tool ini.",
+			Description: "Buat toko baru milik pengguna. Setiap pengguna hanya boleh punya 1 toko. Wajib: nama dan alamat. Lokasi memakai koordinat pengguna bila tersedia; bila tidak ada, alamat dicari otomatis lewat geocoding, sebutkan kota/kecamatan pada alamat agar akurat. Field yang kurang harus dikonfirmasi ke pengguna sebelum memanggil tool ini.",
 			Parameters: object(map[string]any{
 				"name":         strParam("Nama toko, 2 sampai 120 karakter."),
 				"address":      strParam("Alamat lengkap toko termasuk kota/kabupaten, maksimal 300 karakter."),
@@ -78,20 +78,20 @@ func AgentTools() []Tool {
 		},
 		{
 			Name:        "delete_store",
-			Description: "Minta penghapusan toko milik pengguna. Parameter mode WAJIB dan harus dipilih pengguna lebih dulu: mode=deactivate hanya menonaktifkan (toko hilang dari peta, produk & riwayat pesanan tetap tersimpan, bisa dipulihkan lewat restore_store); mode=permanent menghapus PERMANEN (toko, produk, ulasan hilang, tidak bisa dipulihkan). Bila pengguna hanya bilang 'hapus toko' tanpa memilih, JANGAN panggil tool ini — tanyakan dulu: nonaktifkan (bisa dikembalikan) atau hapus permanen? Toko yang sudah punya pesanan tidak bisa dihapus permanen. Apa pun modenya, tidak langsung jalan: pengguna tetap melihat tombol konfirmasi.",
+			Description: "Minta penghapusan toko milik pengguna. Parameter mode WAJIB dan harus dipilih pengguna lebih dulu: mode=deactivate hanya menonaktifkan (toko hilang dari peta, produk & riwayat pesanan tetap tersimpan, bisa dipulihkan lewat restore_store); mode=permanent menghapus PERMANEN (toko, produk, ulasan hilang, tidak bisa dipulihkan). Bila pengguna hanya bilang 'hapus toko' tanpa memilih, JANGAN panggil tool ini, tanyakan dulu: nonaktifkan (bisa dikembalikan) atau hapus permanen? Toko yang sudah punya pesanan tidak bisa dihapus permanen. Apa pun modenya, tidak langsung jalan: pengguna tetap melihat tombol konfirmasi.",
 			Parameters: object(map[string]any{
 				"store_id": strParam("UUID toko milik pengguna; kosongkan untuk toko aktif/pertama."),
-				"mode":     enumParam("WAJIB. deactivate = nonaktifkan (bisa dipulihkan); permanent = hapus permanen tanpa bisa dipulihkan. Bila pengguna belum memilih, tanyakan dulu — jangan menebak.", "deactivate", "permanent"),
+				"mode":     enumParam("WAJIB. deactivate = nonaktifkan (bisa dipulihkan); permanent = hapus permanen tanpa bisa dipulihkan. Bila pengguna belum memilih, tanyakan dulu, jangan menebak.", "deactivate", "permanent"),
 			}, "mode"),
 		},
 		{
 			Name:        "restore_store",
-			Description: "Aktifkan kembali toko milik pengguna yang sebelumnya dinonaktifkan (dihapus). Toko muncul lagi di peta beserta produknya. Pakai bila pengguna menyesal menghapus tokonya atau ingin mengaktifkannya lagi. Tidak perlu store_id — toko nonaktif milik pengguna dicari otomatis.",
+			Description: "Aktifkan kembali toko milik pengguna yang sebelumnya dinonaktifkan (dihapus). Toko muncul lagi di peta beserta produknya. Pakai bila pengguna menyesal menghapus tokonya atau ingin mengaktifkannya lagi. Tidak perlu store_id, toko nonaktif milik pengguna dicari otomatis.",
 			Parameters:  object(map[string]any{}),
 		},
 		{
 			Name:        "visit_store",
-			Description: "Buka atau pindah langsung ke toko 3D (bisa langsung dari toko lain tanpa perlu exit_store dulu). Tanpa store_id dan store_name, tool ini membuka toko milik pengguna sendiri — itulah yang dipakai untuk \"buka toko saya\". Jangan tanya nama toko bila pengguna menyebut tokonya sendiri.",
+			Description: "Buka atau pindah langsung ke toko 3D (bisa langsung dari toko lain tanpa perlu exit_store dulu). Tanpa store_id dan store_name, tool ini membuka toko milik pengguna sendiri, itulah yang dipakai untuk \"buka toko saya\". Jangan tanya nama toko bila pengguna menyebut tokonya sendiri.",
 			Parameters: object(map[string]any{
 				"store_id":   strParam("UUID toko. Kosongkan untuk toko milik pengguna sendiri."),
 				"store_name": strParam("Nama toko tujuan bila UUID tidak diketahui."),
@@ -107,7 +107,7 @@ func AgentTools() []Tool {
 		},
 		{
 			Name:        "apply_store_filters",
-			Description: "Setel filter daftar toko dan tampilan peta di Dashboard secara otomatis (wilayah kabupaten/kota, pencarian, rating minimum, urutan). HANYA untuk perintah mengubah tampilan, misal 'alihkan peta ke kota X' atau 'filter toko di X' — WAJIB isi parameter region dengan nama wilayahnya, jangan menaruh nama kota di query. Untuk PERTANYAAN informasi seperti 'ada toko apa saja di X', pakai search_stores, bukan tool ini. clear=true untuk menghapus semua filter.",
+			Description: "Setel filter daftar toko dan tampilan peta di Dashboard secara otomatis (wilayah kabupaten/kota, pencarian, rating minimum, urutan). HANYA untuk perintah mengubah tampilan, misal 'alihkan peta ke kota X' atau 'filter toko di X', WAJIB isi parameter region dengan nama wilayahnya, jangan menaruh nama kota di query. Untuk PERTANYAAN informasi seperti 'ada toko apa saja di X', pakai search_stores, bukan tool ini. clear=true untuk menghapus semua filter.",
 			Parameters: object(map[string]any{
 				"region":     strParam("Nama kabupaten/kota, misal \"Bogor\", \"Kota Bogor\", \"Kabupaten Bandung\". Memindahkan peta ke wilayah itu dan memfilter daftar toko."),
 				"query":      strParam("Kata kunci nama/alamat toko untuk kolom pencarian. Bukan untuk nama kota/wilayah."),
@@ -140,7 +140,7 @@ func AgentTools() []Tool {
 		},
 		{
 			Name:        "walk_to",
-			Description: "Gerakkan avatar pengguna berjalan di dalam toko 3D yang sedang dibuka: ke rak sebuah kategori (destination=rack, wajib isi category), ke meja kasir, ke ruang coba, atau ke pintu masuk. Rak tetap ada walau kosong — jangan menolak mengantar pengguna ke rak hanya karena belum ada produknya.",
+			Description: "Gerakkan avatar pengguna berjalan di dalam toko 3D yang sedang dibuka: ke rak sebuah kategori (destination=rack, wajib isi category), ke meja kasir, ke ruang coba, atau ke pintu masuk. Rak tetap ada walau kosong, jangan menolak mengantar pengguna ke rak hanya karena belum ada produknya.",
 			Parameters: object(map[string]any{
 				"destination": enumParam("Tujuan berjalan.", "rack", "cashier", "fitting_room", "entrance"),
 				"category":    categoryParam("Kategori rak yang dituju. Wajib bila destination=rack."),
@@ -217,7 +217,7 @@ func AgentTools() []Tool {
 		},
 		{
 			Name:        "take_hd_photo",
-			Description: "Ambil Foto HD try-on (AI merender pakaian yang sedang dipakai di foto pengguna). Hanya di ruang coba dan bila fitur Foto HD aktif. Pengguna akan melihat dialog persetujuan sebelum fotonya diproses — jelaskan itu singkat.",
+			Description: "Ambil Foto HD try-on (AI merender pakaian yang sedang dipakai di foto pengguna). Hanya di ruang coba dan bila fitur Foto HD aktif. Pengguna akan melihat dialog persetujuan sebelum fotonya diproses, jelaskan itu singkat.",
 			Parameters:  object(map[string]any{}),
 		},
 		{

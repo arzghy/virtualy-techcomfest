@@ -495,7 +495,7 @@ function Receipt({ order, storeId, onDone }: { order: Order; storeId?: string; o
                 <span className="font-medium">{item.product_name}</span>
                 <span className="text-muted">
                   {" "}
-                  · {[item.selected_color, item.selected_size].filter(Boolean).join(" · ") || "—"} ×{item.quantity}
+                  · {[item.selected_color, item.selected_size].filter(Boolean).join(" · ") || "-"} ×{item.quantity}
                 </span>
               </span>
               <span className="shrink-0 tabular-nums">{formatRupiah(item.line_total)}</span>

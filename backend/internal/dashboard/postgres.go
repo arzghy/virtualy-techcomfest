@@ -209,7 +209,7 @@ func (p *Postgres) DeleteStore(ctx context.Context, storeID string) error {
 //
 // Riwayat pesanan memakai ON DELETE RESTRICT: toko yang sudah pernah menerima
 // pesanan TIDAK bisa dihapus permanen dan mendapat ErrStoreHasOrders. Ini
-// disengaja — catatan transaksi/pembayaran harus tetap ada. Toko seperti itu
+// disengaja, catatan transaksi/pembayaran harus tetap ada. Toko seperti itu
 // hanya boleh dinonaktifkan.
 //
 // Gambar di Cloudinary/Supabase Storage tidak ikut dihapus di sini (aset

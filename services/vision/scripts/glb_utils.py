@@ -636,7 +636,7 @@ def validate_glb(
     if not is_mascot and primary_primitive_count == 0:
         errors.append("Tidak ada primitive yang memakai mat_fabric_primary")
     if strict_budget and not 2000 <= triangles <= 10000:
-        errors.append(f"Jumlah triangle {triangles} di luar 2.000–10.000")
+        errors.append(f"Jumlah triangle {triangles} di luar 2.000-10.000")
     size = source.stat().st_size
     if strict_size and size >= 500 * 1024:
         errors.append(f"Ukuran {size} byte melebihi batas 500 KB")

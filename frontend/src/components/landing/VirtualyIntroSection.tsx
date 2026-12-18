@@ -51,7 +51,7 @@ export default function VirtualyIntroSection() {
 
             <p className="mt-6 max-w-[560px] text-[15px] leading-[1.7] text-white/75 sm:text-[16px]">
               Virtualy menghadirkan ruang eksplorasi digital untuk mengenal identitas, cerita, dan
-              koleksi UMKM fesyen lokal—dari peta lokasi, ruang etalase virtual, hingga kunjungan
+              koleksi UMKM fesyen lokal, dari peta lokasi, ruang etalase virtual, hingga kunjungan
               langsung ke butik fisik.
             </p>
 

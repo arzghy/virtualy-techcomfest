@@ -265,15 +265,15 @@ type UIAction struct {
 	StoreID       string   `json:"storeId"`
 	StoreName     string   `json:"storeName,omitempty"`
 	FocusCategory string   `json:"focusCategory,omitempty"`
-	// WALK_TO: tujuan avatar — "rack" (pakai FocusCategory), "cashier",
+	// WALK_TO: tujuan avatar, "rack" (pakai FocusCategory), "cashier",
 	// "fitting_room", atau "entrance".
 	Destination string `json:"destination,omitempty"`
-	// OPEN_PAGE: halaman tujuan — "dashboard", "orders", "voucher", "profile", "home".
+	// OPEN_PAGE: halaman tujuan, "dashboard", "orders", "voucher", "profile", "home".
 	Page string `json:"page,omitempty"`
 	// OPEN_PAGE: bila diisi bersama page="orders", buka detail pesanan dengan kode
 	// ini (halaman /pesanan/{code}), bukan daftar pesanan.
 	OrderCode string `json:"orderCode,omitempty"`
-	// REMOVE_GARMENT: slot pakaian yang dilepas — "top", "bottom", "shoes";
+	// REMOVE_GARMENT: slot pakaian yang dilepas, "top", "bottom", "shoes";
 	// kosong berarti lepas semua (atau hanya ProductID bila diisi).
 	Slot string `json:"slot,omitempty"`
 	Latitude      *float64 `json:"latitude,omitempty"`
@@ -292,13 +292,13 @@ type UIAction struct {
 	// SET_MAP_VIEW: tingkat zoom dan kemiringan kamera peta.
 	Zoom  *float64 `json:"zoom,omitempty"`
 	Pitch *float64 `json:"pitch,omitempty"`
-	// CAMERA: operasi kamera ruang coba — "on", "off", atau "flip".
+	// CAMERA: operasi kamera ruang coba, "on", "off", atau "flip".
 	CameraOp string `json:"cameraOp,omitempty"`
-	// SET_THEME: tema tampilan — "light", "dark", atau "toggle".
+	// SET_THEME: tema tampilan, "light", "dark", atau "toggle".
 	ThemeMode string `json:"themeMode,omitempty"`
-	// CONTROL_AUDIO: musik latar butik — "on", "off", atau "toggle".
+	// CONTROL_AUDIO: musik latar butik, "on", "off", atau "toggle".
 	AudioOp string `json:"audioOp,omitempty"`
-	// CONTROL_TOUR: panduan spotlight — operation "start", "stop", "next", "prev";
+	// CONTROL_TOUR: panduan spotlight, operation "start", "stop", "next", "prev";
 	// target "page" (bawaan) atau "virty".
 	TourOp     string `json:"tourOp,omitempty"`
 	TourTarget string `json:"tourTarget,omitempty"`
@@ -324,7 +324,7 @@ type PendingDelete struct {
 
 // PendingRedeem meminta pengguna menekan tombol konfirmasi sebelum menukar
 // voucher. Penukaran sekali pakai dan tidak bisa dibatalkan, jadi tidak pernah
-// dieksekusi langsung oleh model — sama seperti penghapusan.
+// dieksekusi langsung oleh model, sama seperti penghapusan.
 type PendingRedeem struct {
 	Code      string             `json:"code"`
 	OrderCode string             `json:"order_code,omitempty"`

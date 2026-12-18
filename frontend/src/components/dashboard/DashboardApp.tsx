@@ -872,7 +872,7 @@ export function DashboardApp({
                 type="button"
                 onClick={() => toggleSort("city_asc")}
                 aria-pressed={sortBy === "city_asc"}
-                title="Urutkan nama kota/kabupaten dari teratas (A–Z)"
+                title="Urutkan nama kota/kabupaten dari teratas (A-Z)"
                 className={cn(
                   "inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors",
                   sortBy === "city_asc"
@@ -881,13 +881,13 @@ export function DashboardApp({
                 )}
               >
                 <ArrowDownAZ className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Kota A–Z</span>
+                <span className="truncate">Kota A-Z</span>
               </button>
               <button
                 type="button"
                 onClick={() => toggleSort("city_desc")}
                 aria-pressed={sortBy === "city_desc"}
-                title="Urutkan nama kota/kabupaten dari terbawah (Z–A)"
+                title="Urutkan nama kota/kabupaten dari terbawah (Z-A)"
                 className={cn(
                   "inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors",
                   sortBy === "city_desc"
@@ -896,7 +896,7 @@ export function DashboardApp({
                 )}
               >
                 <ArrowUpZA className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Kota Z–A</span>
+                <span className="truncate">Kota Z-A</span>
               </button>
               <button
                 type="button"

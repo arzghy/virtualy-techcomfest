@@ -21,7 +21,7 @@ export interface DailySales {
 export interface TopProductSales {
   product_id: string;
   name: string;
-  /** Nomor unit kategori 1–10 (sama dengan `unit` di katalog). */
+  /** Nomor unit kategori 1-10 (sama dengan `unit` di katalog). */
   category: number;
   quantity: number;
   revenue: number;

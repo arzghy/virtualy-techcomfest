@@ -128,7 +128,7 @@ export async function POST(request: Request) {
   const rawGarments = Array.isArray(body.garments) ? body.garments : [];
   if (rawGarments.length === 0 || rawGarments.length > MAX_GARMENTS) {
     return NextResponse.json(
-      { message: `Kirim 1–${MAX_GARMENTS} pakaian (atasan, bawahan, sepatu).` },
+      { message: `Kirim 1-${MAX_GARMENTS} pakaian (atasan, bawahan, sepatu).` },
       { status: 400 },
     );
   }
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
   }
 
   const garmentLines = garments
-    .map((garment, index) => `Image ${index + 2}: "${garment.name}" — ${garment.description}.`)
+    .map((garment, index) => `Image ${index + 2}: "${garment.name}", ${garment.description}.`)
     .join("\n");
   const prompt =
     "Photorealistic virtual try-on photo edit. Image 1 is a photo of a person (the customer). " +
@@ -166,7 +166,7 @@ export async function POST(request: Request) {
     form.append("prompt", prompt);
     form.append("size", body.orientation === "portrait" ? "1024x1536" : "1536x1024");
     form.append("quality", "medium");
-    // Keluarga gpt-image-2.x otomatis memproses input di high fidelity —
+    // Keluarga gpt-image-2.x otomatis memproses input di high fidelity,
     // parameter input_fidelity tidak dipakai lagi.
     form.append("n", "1");
     form.append("image[]", await sourceToBlob(personImage, "badan", siteHost), "person.png");

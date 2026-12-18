@@ -1012,7 +1012,7 @@ def build_assets() -> list[Asset]:
         else:
             builder.center_bottom()
         if not 2000 <= len(builder.faces) <= 10000:
-            raise ValueError(f"{filename}: {len(builder.faces)} triangle, di luar anggaran 2.000–10.000")
+            raise ValueError(f"{filename}: {len(builder.faces)} triangle, di luar anggaran 2.000-10.000")
         assets.append(Asset(filename, builder, asset_extras(category, pivot, builder)))
 
     add("01_kaos_lengan_pendek.glb", "kaos_pendek", "hanger", lambda b: add_top(b, long_sleeves=False, style="kaos"))

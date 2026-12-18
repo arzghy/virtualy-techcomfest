@@ -416,7 +416,7 @@ export class TryOnEngine {
         hint =
           slot === "top"
             ? "Posisikan bahu & dada di tengah cermin."
-            : "Mundur 1–2 langkah agar pinggul terlihat di cermin.";
+            : "Mundur 1-2 langkah agar pinggul terlihat di cermin.";
       }
     }
 

@@ -10,7 +10,7 @@ export function buildDashboardTourSteps(hasOwnStore: boolean): TourStep[] {
       badge: "Panduan Singkat",
       title: "Selamat datang di Peta Toko Virtualy",
       description:
-        "Kenali fungsi setiap tombol di dashboard—mulai dari mencari butik UMKM di peta 3D, mengelola tokomu, hingga bertanya ke asisten Virty.",
+        "Kenali fungsi setiap tombol di dashboard, mulai dari mencari butik UMKM di peta 3D, mengelola tokomu, hingga bertanya ke asisten Virty.",
       tip: "Gunakan tombol Lanjut atau panah kanan (→) di keyboard untuk berpindah, atau tekan Lewati kapan saja.",
       selector: null,
       placement: "center",
@@ -46,7 +46,7 @@ export function buildDashboardTourSteps(hasOwnStore: boolean): TourStep[] {
       badge: "Daftar Toko",
       title: "Jelajahi daftar toko & masuk ruang 3D",
       description:
-        "Semua toko dikelompokkan per wilayah dan bisa disaring menurut kota atau diurutkan (Kota A–Z, Kota Z–A, Rating). Klik satu toko lalu pilih Kunjungi toko untuk masuk ke butik 3D.",
+        "Semua toko dikelompokkan per wilayah dan bisa disaring menurut kota atau diurutkan (Kota A-Z, Kota Z-A, Rating). Klik satu toko lalu pilih Kunjungi toko untuk masuk ke butik 3D.",
       tip: "Pemilik toko juga bisa menulis ulasan, mengedit profil, atau membuka Desain 3D dari popup pin toko.",
       selector: '[data-tour="store-sheet"]',
       placement: "right",

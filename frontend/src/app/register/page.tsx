@@ -26,7 +26,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
       mode="register"
       nextPath={nextPath}
       heading="Buat akun Virtualy"
-      subtitle="Daftar dalam hitungan detik pakai Google atau email—tanpa perlu memilih peran rumit di awal."
+      subtitle="Daftar dalam hitungan detik pakai Google atau email, tanpa perlu memilih peran rumit di awal."
     >
       <RegisterForm nextPath={nextPath} />
     </AuthShell>

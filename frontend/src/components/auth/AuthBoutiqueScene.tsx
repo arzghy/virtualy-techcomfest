@@ -1,7 +1,7 @@
 /**
  * Ilustrasi 2D full-bleed "Ruang Fitting Atelier & Peta Saku Virtualy" untuk halaman Login & Register.
  * Menyatu penuh dari tepi kiri ke kanan tanpa bingkai kartu kecil, dengan pencahayaan atelier alami
- * (sinar pagi / bulan & lentera dinding malam — tanpa ikon sparkle generik).
+ * (sinar pagi / bulan & lentera dinding malam, tanpa ikon sparkle generik).
  */
 "use client";
 

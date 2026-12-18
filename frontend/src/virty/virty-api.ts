@@ -94,7 +94,7 @@ export interface VirtyServerAction {
   quantity?: number;
   /** APPLY_STORE_FILTERS: */
   query?: string;
-  /** Nama kabupaten/kota, misal "Bogor" atau "Kota Bogor" — memindahkan peta + filter daftar. */
+  /** Nama kabupaten/kota, misal "Bogor" atau "Kota Bogor", memindahkan peta + filter daftar. */
   region?: string;
   minRating?: number;
   sortBy?: "default" | "city_asc" | "city_desc" | "rating_desc";
@@ -402,7 +402,7 @@ export function runVirtyAction(action: VirtyAction): boolean {
 }
 
 // Antrean aksi lintas halaman: misalnya "masukkan ke keranjang" diucapkan di
-// Dashboard — widget mengantar pengguna ke toko produk itu, lalu aksi
+// Dashboard, widget mengantar pengguna ke toko produk itu, lalu aksi
 // dijalankan begitu halaman toko siap.
 const PENDING_ACTION_KEY = "virtualy.virty.pendingAction";
 

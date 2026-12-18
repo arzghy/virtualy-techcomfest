@@ -76,7 +76,7 @@ export function buildBoutiqueTourSteps({
     title: "Ganti mode kontrol, suasana & panduan",
     description:
       "Atur mode input antara Otomatis, Sentuh, atau Keyboard + mouse, ganti pencahayaan Pagi / Malam, atau tekan tombol ? di sini kapan saja untuk memutar ulang panduan.",
-    tip: "Mode Malam menyalakan lampu sorot butik secara otomatis—selamat menjelajah!",
+    tip: "Mode Malam menyalakan lampu sorot butik secara otomatis, selamat menjelajah!",
     selector: '[data-tour="boutique-view-tools"]',
     placement: "bottom",
     padding: 6,
@@ -118,7 +118,7 @@ export function buildTryOnTourSteps(mode: "photo" | "camera"): TourStep[] {
         mode === "photo"
           ? "Pilih foto berdiri tegak menghadap kamera dengan cahaya terang, lalu potong ke bingkai 3:4. Gunakan tombol di bawah foto untuk memotong ulang, mengganti, atau menyimpan hasil."
           : "Klik Nyalakan kamera di dalam cermin, lalu gunakan bilah kontrol di bawah cermin untuk Foto HD, Simpan foto, atau Ganti kamera.",
-      tip: "Pratinjau kamera diproses langsung di perangkat Anda—video tidak pernah direkam.",
+      tip: "Pratinjau kamera diproses langsung di perangkat Anda, video tidak pernah direkam.",
       selector: '[data-tour="tryon-stage"]',
       placement: "right",
       padding: 6,

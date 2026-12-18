@@ -649,7 +649,7 @@ export function VirtyWidget({
   const cancelDelete = (entryId: string, pending: VirtyPendingDelete) => {
     const text =
       pending.kind === "store_purge"
-        ? `Oke, toko ${pending.store_name ?? "kamu"} tidak jadi dihapus permanen — masih utuh.`
+        ? `Oke, toko ${pending.store_name ?? "kamu"} tidak jadi dihapus permanen, masih utuh.`
         : pending.kind === "store"
           ? `Oke, toko ${pending.store_name ?? "kamu"} tetap aktif.`
           : pending.kind === "products"
@@ -697,7 +697,7 @@ export function VirtyWidget({
             (reason instanceof ApiError && [429, 502, 503, 504].includes(reason.status)) || reason instanceof TypeError;
           if (outage && isWebSpeechSupported()) {
             setWebSpeechFallback(true);
-            throw new RecorderError("Transkripsi server sedang tidak tersedia. Virty beralih ke suara browser — tekan mic dan bicara lagi, ya.");
+            throw new RecorderError("Transkripsi server sedang tidak tersedia. Virty beralih ke suara browser, tekan mic dan bicara lagi, ya.");
           }
           throw reason;
         }
@@ -1261,7 +1261,7 @@ function ConfirmRedeem({
       <p>
         Tukar voucher <span className="font-semibold">{pending.code}</span>
         {pending.store_name ? ` untuk toko ${pending.store_name}` : ""}? Penukaran{" "}
-        <span className="font-semibold">sekali pakai dan tidak bisa dibatalkan</span> — pastikan barang sudah diserahkan ke pembeli.
+        <span className="font-semibold">sekali pakai dan tidak bisa dibatalkan</span>, pastikan barang sudah diserahkan ke pembeli.
       </p>
       <p className="mt-1 text-xs text-muted">
         Pesanan {pending.order_code || "-"} · total {formatRupiah(pending.total)}

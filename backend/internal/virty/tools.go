@@ -97,7 +97,7 @@ func ReadTools() []Tool {
 		},
 		{
 			Name:        "search_stores",
-			Description: "Cari toko UMKM dan lihat hasilnya sebagai kartu: berdasarkan wilayah (region), kata kunci, rating, kategori, atau toko terdekat dari sebuah titik (radius dalam km). Pakai ini untuk MENJAWAB pertanyaan seperti 'ada toko apa saja di Bogor' — lalu ringkas hasilnya (nama, jumlah, rating).",
+			Description: "Cari toko UMKM dan lihat hasilnya sebagai kartu: berdasarkan wilayah (region), kata kunci, rating, kategori, atau toko terdekat dari sebuah titik (radius dalam km). Pakai ini untuk MENJAWAB pertanyaan seperti 'ada toko apa saja di Bogor', lalu ringkas hasilnya (nama, jumlah, rating).",
 			Parameters: object(map[string]any{
 				"query":        strParam("Nama toko atau kata kunci alamat."),
 				"region":       strParam("Nama kota/kabupaten, misalnya Bogor, Bandung, Jakarta Selatan. Tanpa prefiks Kota/Kabupaten juga boleh."),
@@ -172,7 +172,7 @@ func WriteTools() []Tool {
 		},
 		{
 			Name:        "create_product",
-			Description: "Tambah produk baru ke toko milik pengguna dan pajang di rak 3D. WAJIB ada foto produk terlampir pada pesan ini (tombol foto di widget): warna, motif, dan foto produk diambil dari foto itu, dan ukuran (sizes) juga wajib diisi. Bila belum ada foto atau ukuran, minta pengguna memberikannya dulu — jangan memanggil tool ini tanpa foto dan ukuran. Jangan meminta pengguna mengetik nama/kode warna.",
+			Description: "Tambah produk baru ke toko milik pengguna dan pajang di rak 3D. WAJIB ada foto produk terlampir pada pesan ini (tombol foto di widget): warna, motif, dan foto produk diambil dari foto itu, dan ukuran (sizes) juga wajib diisi. Bila belum ada foto atau ukuran, minta pengguna memberikannya dulu, jangan memanggil tool ini tanpa foto dan ukuran. Jangan meminta pengguna mengetik nama/kode warna.",
 			Parameters:  object(createFields, "name", "category_template", "price", "sizes", "stock"),
 		},
 		{
@@ -267,7 +267,7 @@ func isWriteTool(name string) bool {
 // dibatasi per pengguna (sama dengan batas tulis dashboard) karena satu giliran
 // chat bisa memicu banyak tool call; tanpa ini batas 20 chat/menit bisa
 // berlipat menjadi ratusan tulis/menit. Tool konfirmasi (delete/redeem) tidak
-// menulis di sini — eksekusinya lewat jalur konfirmasi yang juga dibatasi.
+// menulis di sini, eksekusinya lewat jalur konfirmasi yang juga dibatasi.
 func isDBWriteTool(name string) bool {
 	switch name {
 	case "create_product", "update_product", "bulk_update_my_products",
@@ -956,7 +956,7 @@ type productArgs struct {
 }
 
 // apply menimpa field input dengan argumen yang diisi model. Warna dan motif
-// tidak punya argumen manual — satu-satunya sumbernya foto terlampir.
+// tidak punya argumen manual, satu-satunya sumbernya foto terlampir.
 func (in productArgs) apply(input *dashboard.ProductInput) error {
 	if in.Name != nil {
 		input.Name = *in.Name

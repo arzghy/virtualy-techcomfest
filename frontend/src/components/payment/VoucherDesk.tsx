@@ -315,7 +315,7 @@ export function VoucherDesk() {
                 <li key={`${item.product_id}-${item.selected_size}-${item.selected_color}`} className="flex justify-between gap-4 py-2">
                   <span>
                     <span className="font-medium">{item.product_name}</span>
-                    <span className="text-muted"> · {[item.selected_color, item.selected_size].filter(Boolean).join(" · ") || "—"}</span>
+                    <span className="text-muted"> · {[item.selected_color, item.selected_size].filter(Boolean).join(" · ") || "-"}</span>
                   </span>
                   <span className="shrink-0 font-medium tabular-nums">×{item.quantity}</span>
                 </li>

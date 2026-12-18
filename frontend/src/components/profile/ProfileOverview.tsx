@@ -213,7 +213,7 @@ export function ProfileOverview({ user }: { user: ProfileUser }) {
               <div>
                 <p className="text-sm text-white/70">Toko terdaftar</p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums">
-                  {ownedStores === null ? "—" : ownedStores.length.toLocaleString("id-ID")}
+                  {ownedStores === null ? "-" : ownedStores.length.toLocaleString("id-ID")}
                 </p>
               </div>
               <div className="flex flex-col items-stretch gap-2 sm:items-end md:mt-5 md:items-stretch">

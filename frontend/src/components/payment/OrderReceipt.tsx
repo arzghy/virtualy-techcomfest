@@ -286,7 +286,7 @@ export function OrderReceipt({ code }: { code: string }) {
               <div className="min-w-0">
                 <p className="truncate font-medium">{item.product_name}</p>
                 <p className="text-xs text-muted">
-                  {[item.selected_color, item.selected_size].filter(Boolean).join(" · ") || "—"} · {item.quantity} ×{" "}
+                  {[item.selected_color, item.selected_size].filter(Boolean).join(" · ") || "-"} · {item.quantity} ×{" "}
                   {formatRupiah(item.final_unit_price)}
                   {item.discount_percent > 0 ? (
                     <>

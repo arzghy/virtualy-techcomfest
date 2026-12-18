@@ -27,7 +27,7 @@ const STUDIO_COPY = {
   register: {
     captionTitle: "Satu akun untuk jelajah & buka butik.",
     captionBody:
-      "Mulai sebagai pencari toko 3D di sekitarmu—dan kapan saja siap, aktifkan tokomu sendiri dari dashboard.",
+      "Mulai sebagai pencari toko 3D di sekitarmu, dan kapan saja siap, aktifkan tokomu sendiri dari dashboard.",
   },
 } as const;
 

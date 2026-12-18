@@ -220,7 +220,7 @@ export const CameraFittingRoom = forwardRef<
           garments: products.map((product) => ({
             name: product.name,
             description:
-              `${SLOT_LABEL[slotForCategory(product.category)]} — ${CATEGORY_BY_ID[product.category].label}, ` +
+              `${SLOT_LABEL[slotForCategory(product.category)]}, ${CATEGORY_BY_ID[product.category].label}, ` +
               `warna utama ${product.appearance.primaryColor}, warna sekunder ${product.appearance.secondaryColor}, ` +
               `ukuran ${product.sizes}`,
             image: garmentReference(product),
@@ -350,12 +350,12 @@ export const CameraFittingRoom = forwardRef<
           ) : null}
 
           {hdBusy ? (
-            <div className="tryon-camera__tracker">Memproses Foto HD di OpenAI… bisa memakan 10–30 detik.</div>
+            <div className="tryon-camera__tracker">Memproses Foto HD di OpenAI… bisa memakan 10-30 detik.</div>
           ) : null}
 
           {hdResult ? (
             <div className="absolute inset-0 flex flex-col bg-[#0D1829]">
-              {/* Hasil OpenAI sudah berorientasi final — jangan di-mirror lagi. */}
+              {/* Hasil OpenAI sudah berorientasi final, jangan di-mirror lagi. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={hdResult} alt="Hasil try-on Foto HD" className="min-h-0 w-full flex-1 object-contain" />
               <div className="grid grid-cols-2 gap-2.5 border-t border-white/15 bg-navy/90 p-3 backdrop-blur-md sm:flex sm:justify-center sm:gap-3">
@@ -470,7 +470,7 @@ export const CameraFittingRoom = forwardRef<
                     title={
                       wornProducts.length === 0
                         ? "Pilih minimal satu pakaian dari keranjang dulu"
-                        : "Foto try-on realistis via OpenAI — satu frame dikirim ke server"
+                        : "Foto try-on realistis via OpenAI, satu frame dikirim ke server"
                     }
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(65,105,225,0.3)] transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none sm:text-sm"
                   >

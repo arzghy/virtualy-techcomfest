@@ -130,7 +130,7 @@ func scanOrderSummaries(rows pgx.Rows) ([]OrderSummary, error) {
 	return orders, nil
 }
 
-// BuyerOrders hanya memuat pesanan milik userID dari JWT — bukan pesanan orang lain.
+// BuyerOrders hanya memuat pesanan milik userID dari JWT: bukan pesanan orang lain.
 func (p *Postgres) BuyerOrders(ctx context.Context, userID string, limit int) ([]OrderSummary, error) {
 	rows, err := p.pool.Query(ctx, orderSummarySelect+`
 WHERE o.user_id = $1::uuid

@@ -12,9 +12,9 @@ function isProtected(pathname: string): boolean {
 }
 
 // AuthSessionGuard menutup celah "tombol back setelah logout":
-// 1. bfcache — halaman terautentikasi yang dipulihkan browser dari cache
+// 1. bfcache, halaman terautentikasi yang dipulihkan browser dari cache
 //    dicek ulang sesinya; tanpa sesi, pengguna dilempar ke /login.
-// 2. SIGNED_OUT (mis. logout dari tab lain atau sesi kedaluwarsa) — halaman
+// 2. SIGNED_OUT (mis. logout dari tab lain atau sesi kedaluwarsa), halaman
 //    terproteksi yang sedang terbuka langsung diarahkan ke /login.
 // Middleware tetap menjadi penjaga utama untuk navigasi server penuh.
 export function AuthSessionGuard() {

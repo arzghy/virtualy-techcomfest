@@ -41,7 +41,7 @@ export interface BoutiqueProduct {
   stock: number;
   sizes: string;
   appearance: GarmentAppearance;
-  /** Persentase diskon 0–99, sesuai kolom `products.discount_percent`. */
+  /** Persentase diskon 0-99, sesuai kolom `products.discount_percent`. */
   discountPercent?: number;
   /** Nama warna yang dibaca pembeli, sesuai kolom `products.color_name`. */
   colorName?: string;
@@ -58,7 +58,7 @@ export function parseSizes(sizes: string): string[] {
     .split(/[,/;]/)
     .map((size) => size.trim())
     .filter(Boolean);
-  if (values.length === 1 && /^(satu ukuran|all ?size|free ?size|-|—)$/i.test(values[0])) return [];
+  if (values.length === 1 && /^(satu ukuran|all ?size|free ?size|-|\u2014)$/i.test(values[0])) return [];
   return Array.from(new Set(values));
 }
 

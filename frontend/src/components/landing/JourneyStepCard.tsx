@@ -1,4 +1,4 @@
-// Kartu langkah interaktif bagian Alur (01–04) di dalam Paviliun Royal Blue dengan kontras tinggi.
+// Kartu langkah interaktif bagian Alur (01-04) di dalam Paviliun Royal Blue dengan kontras tinggi.
 "use client";
 
 import { motion } from "framer-motion";

@@ -120,7 +120,7 @@ export default function JourneySection({
               <WordReveal lines={["Cari toko. Coba gaya.", "Ambil langsung."]} />
             </h2>
             <p className="max-w-[440px] text-[13px] leading-[1.6] text-[#dceefc] sm:text-[15px] sm:leading-[1.65] lg:col-span-5 lg:justify-self-end">
-              Empat langkah ringkas—dari menemukan toko fesyen UMKM terdekat di peta hingga membawa
+              Empat langkah ringkas, dari menemukan toko fesyen UMKM terdekat di peta hingga membawa
               pulang pilihanmu langsung di lokasi.
             </p>
           </div>

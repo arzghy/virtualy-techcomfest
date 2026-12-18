@@ -15,7 +15,7 @@ import (
 
 // Kebijakan penggunaan Nominatim (OpenStreetMap): maksimal 1 request/detik,
 // User-Agent yang mengidentifikasi aplikasi, dan hasil sebaiknya di-cache.
-// Karena itu lookup di-throttle global dan hasilnya disimpan sementara —
+// Karena itu lookup di-throttle global dan hasilnya disimpan sementara,
 // alamat yang sama tidak dikirim berulang ke pihak ketiga.
 const (
 	geocodeMinInterval = 1100 * time.Millisecond

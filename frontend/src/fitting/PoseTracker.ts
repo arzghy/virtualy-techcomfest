@@ -10,10 +10,10 @@ const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
 /**
- * PoseLandmarker lite (33 landmark, ringan untuk 30–60 FPS).
+ * PoseLandmarker lite (33 landmark, ringan untuk 30-60 FPS).
  * Segmentation mask ON: siluet tubuh dipakai TryOnEngine untuk memotong
  * tepi pakaian agar menyatu dengan badan (tidak terlihat seperti stiker).
- * Semua pemrosesan 100% lokal di browser — tidak ada frame yang dikirim ke server.
+ * Semua pemrosesan 100% lokal di browser, tidak ada frame yang dikirim ke server.
  */
 export async function createPoseTracker(): Promise<PoseLandmarker> {
   // Dynamic import: modul WASM MediaPipe hanya boleh berjalan di browser, bukan saat SSR.

@@ -394,7 +394,7 @@ export function SalesAnalyticsView({
               <p className="mt-0.5 truncate text-sm font-medium text-muted">{store.name}</p>
             )}
             <p className="mt-1 text-[11px] text-muted sm:text-xs">
-              {report ? `${dayLabel(report.from)} – ${dayLabel(report.to, true)}` : "Memuat ringkasan periode"}
+              {report ? `${dayLabel(report.from)} - ${dayLabel(report.to, true)}` : "Memuat ringkasan periode"}
             </p>
           </div>
         </div>

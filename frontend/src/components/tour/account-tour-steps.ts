@@ -43,7 +43,7 @@ export function buildProfileTourSteps(isOwner: boolean): TourStep[] {
         : "Belum punya butik sendiri? Tekan Buat toko di peta untuk menaruh pin usahamu dan memajang pakaian dari foto biasa.",
       tip: isOwner
         ? "Semua perubahan desain dan produk di ruang 3D tersinkron langsung dengan pengunjung dari peta."
-        : "Anda tidak perlu membuat model 3D sendiri—foto produk otomatis diterapkan ke rak virtual.",
+        : "Anda tidak perlu membuat model 3D sendiri, foto produk otomatis diterapkan ke rak virtual.",
       selector: '[data-tour="profile-store"]',
       placement: "left",
       padding: 8,
@@ -167,7 +167,7 @@ export function buildReceiptTourSteps(hasVoucher: boolean): TourStep[] {
       title: "Status pembayaran & penukaran voucher",
       description:
         "Bagian ini memperbarui status pembayaran secara otomatis. Jika pembayaran masih tertunda, gunakan tombol Lanjutkan bayar atau Cek status pembayaran.",
-      tip: "Tidak perlu mengunggah bukti transfer manual—Midtrans memverifikasi transaksi secara otomatis.",
+      tip: "Tidak perlu mengunggah bukti transfer manual, Midtrans memverifikasi transaksi secara otomatis.",
       selector: '[data-tour="receipt-status"]',
       placement: "bottom",
       padding: 6,

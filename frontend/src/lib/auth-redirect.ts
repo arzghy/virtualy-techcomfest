@@ -69,7 +69,7 @@ export async function checkUserHasStore(
 }
 
 /**
- * Tentukan tujuan setelah autentikasi (Opsi 1 — Role & Intent-aware):
+ * Tentukan tujuan setelah autentikasi (Opsi 1, Role & Intent-aware):
  * 1. Jika ada tujuan asal (`?next=...`) yang valid, kembali ke halaman tersebut.
  * 2. Jika user sudah memiliki toko (pemilik toko), arahkan langsung ke `/dashboard`.
  * 3. Jika user pencari toko / akun baru, arahkan ke landing page (`/?entered=1`)

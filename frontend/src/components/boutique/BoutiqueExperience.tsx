@@ -1307,7 +1307,7 @@ export function BoutiqueExperience({
                       </div>
                       <div>
                         <dt>Ukuran</dt>
-                        <dd>{size ?? (parseSizes(product.sizes).length ? "Belum dipilih" : "—")}</dd>
+                        <dd>{size ?? (parseSizes(product.sizes).length ? "Belum dipilih" : "-")}</dd>
                       </div>
                       <div>
                         <dt>Harga</dt>

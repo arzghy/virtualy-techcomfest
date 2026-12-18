@@ -1059,7 +1059,7 @@ export class BoutiqueEngine {
       category: category.id,
       price: category.samplePrice,
       stock: 8,
-      sizes: "S–XL",
+      sizes: "S-XL",
       appearance: createSampleAppearance(category),
       isSample: true,
     }));

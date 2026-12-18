@@ -221,11 +221,11 @@ const PAYMENT_LABEL: Record<string, string> = {
 };
 
 export function paymentLabel(method: string | null): string {
-  if (!method) return "—";
+  if (!method) return "-";
   return PAYMENT_LABEL[method] ?? method.replace(/_/g, " ");
 }
 
 export function formatDateTime(value: string | null): string {
-  if (!value) return "—";
+  if (!value) return "-";
   return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }

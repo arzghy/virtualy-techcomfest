@@ -61,7 +61,7 @@ export default function FittingSection({
                 dark ? "text-[#b8c9da]" : "text-[#485c73]"
               }`}
             >
-              Unggah satu foto pribadi, lalu AI Virtualy mencocokkan koleksi pakaian UMKM ke postur tubuhmu secara otomatis—lihat hasilnya sebelum datang ke toko.
+              Unggah satu foto pribadi, lalu AI Virtualy mencocokkan koleksi pakaian UMKM ke postur tubuhmu secara otomatis, lihat hasilnya sebelum datang ke toko.
             </p>
 
             <div
