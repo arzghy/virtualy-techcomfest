@@ -50,5 +50,10 @@ Thumbs.db
 desktop.ini
 
 # --- Local tooling / temp ---
-.qoder-input-images/
+/.*-input-images/
 *.local
+
+# Berkas lokal alat bantu editor (tidak ikut repo)
+/.agents/
+/skills-lock.json
+/AGENTS.md
