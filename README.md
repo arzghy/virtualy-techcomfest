@@ -21,6 +21,7 @@
 
 <p>
   <a href="#latar-belakang">Latar belakang</a> ·
+  <a href="#coba-demo">Coba demo</a> ·
   <a href="#fitur-utama">Fitur</a> ·
   <a href="#tech-stack">Tech stack</a> ·
   <a href="#arsitektur">Arsitektur</a> ·
@@ -33,6 +34,10 @@
 ---
 
 ## Latar belakang
+
+> **Techcomfest 2027, Web Application Competition**
+> Sub-Tema 2: **Economy & Digital Empowerment (UMKM/Ekonomi Kreatif)**, *Driving Local Economic Growth through Web Innovation*.
+> Fokus: digitalisasi UMKM untuk memperluas akses pasar, meningkatkan efisiensi operasional, dan mendorong pertumbuhan ekonomi lokal yang inklusif (SDG 8).
 
 UMKM fesyen Indonesia punya produk yang bagus, tetapi sulit ditemukan pembeli di luar lingkungan sekitarnya. Foto katalog biasa tidak menunjukkan suasana toko, pembeli ragu soal ukuran dan warna, dan banyak toko kecil belum punya kanal penjualan daring yang rapi.
 
@@ -52,6 +57,35 @@ UMKM fesyen Indonesia punya produk yang bagus, tetapi sulit ditemukan pembeli di
 | **8.3** Akses ke layanan keuangan | Pembayaran QRIS, virtual account, dan e-wallet lewat Midtrans; status lunas diperbarui otomatis tanpa unggah bukti transfer. |
 
 Alur ambil-di-toko menjaga pembeli tetap datang ke toko fisik, sehingga penjualan daring ikut menghidupkan toko offline.
+
+---
+
+## Coba demo
+
+Buka **https://virtualy-topaz.vercel.app**. Peta, butik 3D, dan coba baju bisa dipakai tanpa akun. Untuk membayar, masuk dulu lewat Google atau daftar dengan email; keranjang tetap tersimpan setelah masuk.
+
+**Toko contoh:** *Atelier Loka* (Jalan Braga, Bandung) untuk kemeja, kaus, dan jaket, serta *Jos Gandos* (Bogor) untuk sepatu.
+
+### Alur belanja
+
+1. Dari peta, pilih toko lalu masuk ke butik 3D. Jalan dengan `W A S D`, klik produk di rak untuk melihat detail dan memilih ukuran.
+2. Coba baju lewat **Ruang coba** (kamera AR atau unggah foto), lalu masukkan ke keranjang. Virty juga bisa diminta, misalnya *"Masukkan Kaos Katun Sand ukuran L dari Atelier Loka ke keranjang"*.
+3. Buka keranjang, pilih **Arahkan ke kasir**, lalu **Checkout di kasir**. Isi nama penerima dan nomor WhatsApp, lalu tekan **Bayar sekarang**.
+
+### Membayar di mode sandbox
+
+Pembayaran memakai **Midtrans Sandbox**: popup Midtrans bertanda **TEST** dan tidak ada uang sungguhan yang berpindah. Karena tidak ada bank atau e-wallet asli, "pembayaran" dilakukan di **simulator Midtrans**:
+
+| Metode di popup | Cara membayar |
+|---|---|
+| **Virtual account** (BCA, BNI, BRI, dan lainnya) | Salin nomor VA dari popup. Buka [simulator.sandbox.midtrans.com](https://simulator.sandbox.midtrans.com/), pilih bank yang sama di menu, tempel nomor VA, tekan **Inquire**, lalu **Pay**. |
+| **QRIS / GoPay** | Klik kanan gambar QR di popup, pilih *Copy image address*. Buka menu **QRIS** di simulator, tempel ke kolom *QR Code Image Url*, lalu bayar. |
+
+Setelah simulator menampilkan *Simulated payment is successful*, kembali ke tab Virtualy. Status pesanan berubah menjadi **Lunas** dalam beberapa detik dan **voucher QR** muncul. Voucher juga bisa dibuka lagi lewat menu akun (avatar di kanan atas), pilih **Pesanan & voucher**.
+
+### Menukar voucher (sisi pemilik toko)
+
+Pemilik toko membuka menu akun, pilih **Tukar voucher**, lalu memindai QR atau mengetik kode voucher (`VRT-XXXX-XXXX`). Voucher hanya berlaku di toko tujuan dan hanya bisa ditukar sekali. Pemilik toko tidak dapat membeli dari tokonya sendiri.
 
 ---
 

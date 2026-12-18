@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Armchair,
   ArrowLeft,
   DoorOpen,
   HelpCircle,
   Keyboard,
+  LogIn,
   MapPin,
   Minus,
   MonitorSmartphone,
@@ -23,6 +24,8 @@ import {
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { resetStoreTheme, saveStoreTheme, setPendingMapFocus, storeSlug } from "@/dashboard/stores";
 import {
   loadLocalStoreTheme,
@@ -145,6 +148,25 @@ export function BoutiqueExperience({
   tourReady,
 }: BoutiqueExperienceProps = {}) {
   const router = useRouter();
+  const pathname = usePathname();
+  /** null = belum diketahui; false = tamu (belum masuk). */
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!hasSupabaseConfig()) return;
+    const supabase = createClient();
+    let cancelled = false;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled) setSignedIn(Boolean(data.session));
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session)));
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
+  }, []);
   const { resolvedTheme, reducedMotion } = useTheme();
   const { hasExternalInput, mode: inputMode, setMode: setInputMode } = useExternalInput();
   const storeId = store?.id;
@@ -670,6 +692,11 @@ export function BoutiqueExperience({
       : !isPaymentEnabled() || !isRemoteStore(storeId)
         ? "Pembayaran online belum diaktifkan di server ini."
         : null;
+  // Tamu boleh menjelajah dan mengisi keranjang, tetapi membayar butuh akun agar
+  // voucher QR terikat ke pembeli. Keranjang tersimpan di sessionStorage sehingga
+  // tetap utuh setelah kembali dari halaman masuk.
+  const loginToPayHref =
+    store && !payBlockedReason && signedIn === false ? `/login?next=${encodeURIComponent(pathname)}` : null;
 
   const goToCashier = useCallback(() => {
     setCartOpen(false);
@@ -1328,7 +1355,11 @@ export function BoutiqueExperience({
                 <span>Total</span>
                 <strong>{formatRupiah(cartTotal)}</strong>
               </div>
-              {cashierNearby ? (
+              {loginToPayHref ? (
+                <Link className="primary-button" href={loginToPayHref}>
+                  <LogIn aria-hidden="true" /> Masuk untuk membayar
+                </Link>
+              ) : cashierNearby ? (
                 <button className="primary-button" type="button" onClick={openCheckout}>
                   <ScanLine aria-hidden="true" /> Checkout di kasir
                 </button>
@@ -1337,7 +1368,13 @@ export function BoutiqueExperience({
                   <Navigation aria-hidden="true" /> Arahkan ke kasir
                 </button>
               )}
-              {payBlockedReason ? <small>{payBlockedReason}</small> : <small>Bayar di meja kasir: QRIS, VA bank, e-wallet, dan kartu lewat Midtrans.</small>}
+              {payBlockedReason ? (
+                <small>{payBlockedReason}</small>
+              ) : loginToPayHref ? (
+                <small>Masuk atau daftar dulu untuk membayar. Keranjangmu tetap tersimpan.</small>
+              ) : (
+                <small>Bayar di meja kasir: QRIS, VA bank, e-wallet, dan kartu lewat Midtrans.</small>
+              )}
             </footer>
           ) : null}
         </aside>
@@ -1597,6 +1634,7 @@ export function BoutiqueExperience({
         storeName={store?.name ?? "Butik Danau"}
         lines={cartLines}
         blockedReason={payBlockedReason}
+        loginHref={loginToPayHref}
         onClose={closeCheckout}
         onOrderPlaced={handleOrderPlaced}
         onPaid={handlePaid}

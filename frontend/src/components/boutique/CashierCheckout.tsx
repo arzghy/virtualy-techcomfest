@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock3, HelpCircle, QrCode, ShoppingBag, Star, Store, X } from "lucide-react";
+import { CheckCircle2, Clock3, HelpCircle, LogIn, QrCode, ShoppingBag, Star, Store, X } from "lucide-react";
+import { SandboxPaymentHint } from "@/components/payment/SandboxPaymentHint";
 import { SpotlightTour } from "@/components/tour/SpotlightTour";
 import { CASHIER_TOUR_KEY, CASHIER_TOUR_STEPS } from "@/components/tour/panel-tour-steps";
 import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
@@ -31,6 +32,8 @@ interface CashierCheckoutProps {
   lines: readonly CheckoutLine[];
   /** Alasan pembayaran tidak bisa dilakukan (simulasi, toko sendiri, Midtrans mati). */
   blockedReason: string | null;
+  /** Tamu belum masuk: tombol bayar diganti tautan ke halaman masuk. */
+  loginHref?: string | null;
   onClose: () => void;
   /** Snap selesai dengan sukses/pending: keranjang boleh dikosongkan. */
   onOrderPlaced: (order: Order, result: SnapResult) => void;
@@ -98,6 +101,7 @@ export function CashierCheckout({
   storeName,
   lines,
   blockedReason,
+  loginHref = null,
   onClose,
   onOrderPlaced,
   onPaid,
@@ -186,7 +190,7 @@ export function CashierCheckout({
 
   const pay = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || blockedReason || !storeId || lines.length === 0) return;
+    if (busy || blockedReason || loginHref || !storeId || lines.length === 0) return;
     const errors = validate(contact);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -396,17 +400,31 @@ export function CashierCheckout({
             </div>
 
             <footer data-tour="cashier-pay" className="space-y-2 border-t border-line px-5 py-4">
-              <button
-                type="submit"
-                disabled={busy || Boolean(blockedReason) || lines.length === 0}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                <QrCode className="size-4" aria-hidden="true" />
-                {busy ? "Membuka pembayaran…" : `Bayar sekarang · ${formatRupiah(total)}`}
-              </button>
+              {loginHref ? (
+                <Link
+                  href={loginHref}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white"
+                >
+                  <LogIn className="size-4" aria-hidden="true" />
+                  Masuk untuk membayar · {formatRupiah(total)}
+                </Link>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={busy || Boolean(blockedReason) || lines.length === 0}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  <QrCode className="size-4" aria-hidden="true" />
+                  {busy ? "Membuka pembayaran…" : `Bayar sekarang · ${formatRupiah(total)}`}
+                </button>
+              )}
               <p className="text-center text-xs text-muted">
-                {blockedReason ?? "QRIS, VA bank, e-wallet, dan kartu lewat Midtrans."}
+                {blockedReason ??
+                  (loginHref
+                    ? "Masuk atau daftar dulu untuk membayar. Keranjangmu tetap tersimpan."
+                    : "QRIS, VA bank, e-wallet, dan kartu lewat Midtrans.")}
               </p>
+              {!blockedReason && !loginHref ? <SandboxPaymentHint /> : null}
             </footer>
           </form>
         )}
@@ -454,6 +472,8 @@ function Receipt({ order, storeId, onDone }: { order: Order; storeId?: string; o
             </p>
           </div>
         </div>
+
+        {pending ? <SandboxPaymentHint /> : null}
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted">Kode pesanan</dt>
