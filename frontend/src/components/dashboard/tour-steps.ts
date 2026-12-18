@@ -74,7 +74,6 @@ export function buildDashboardTourSteps(hasOwnStore: boolean): TourStep[] {
         "Buka menu akun untuk melihat Profil & analitik penjualan, cek Pesanan & voucher pembeli, pindai atau Tukar voucher QR di kasir butik, serta ganti mode pagi/malam atau putar ulang panduan ini.",
       tip: "Ikon tanda tanya (?) di header selalu tersedia kalau kamu ingin mengulang tur ini.",
       selector: '[data-tour="account-menu-desktop"]',
-      mobileSelector: '[data-tour="account-menu-mobile"]',
       placement: "bottom",
       padding: 6,
       radius: 999,

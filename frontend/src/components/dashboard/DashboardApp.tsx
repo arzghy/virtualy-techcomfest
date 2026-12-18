@@ -7,7 +7,6 @@ import {
   ArrowUpZA,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   DoorOpen,
   HelpCircle,
   LocateFixed,
@@ -95,14 +94,19 @@ export function DashboardApp({
   const { resolvedTheme } = useTheme();
   const sidebarId = useId();
   const mapRef = useRef<StoreMapHandle>(null);
-  const collapseDesktopRef = useRef<HTMLButtonElement>(null);
-  const reopenDesktopRef = useRef<HTMLButtonElement>(null);
+  const collapseSidebarRef = useRef<HTMLButtonElement>(null);
+  const reopenSidebarRef = useRef<HTMLButtonElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const regionAbortRef = useRef<AbortController | null>(null);
   const pendingFocusRef = useRef<PendingMapFocus | null>(null);
   const focusedOnce = useRef(false);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  // Di mobile & tablet, mulai dengan sidebar tertutup agar peta langsung terlihat penuh.
+  useEffect(() => {
+    if (window.innerWidth < 1024) setSidebarOpen(false);
+  }, []);
 
   const [stores, setStores] = useState<StoreRecord[]>([]);
   // Sebelum daftar pertama tiba, jangan tampilkan "belum ada toko".
@@ -175,7 +179,11 @@ export function DashboardApp({
     steps: tourSteps,
     blocked: creating || editingStore !== null || reviewStore !== null || teleporting !== null || openReview,
     onStepEnter: (step) => {
-      if (step.requiresSidebar && !sidebarOpen) setSidebarOpen(true);
+      if (step.requiresSidebar) {
+        if (!sidebarOpen) setSidebarOpen(true);
+      } else if (typeof window !== "undefined" && window.innerWidth < 1024 && sidebarOpen) {
+        setSidebarOpen(false);
+      }
     },
     syncDeps: [sidebarOpen],
   });
@@ -276,6 +284,9 @@ export function DashboardApp({
     (storeId: string | null, fly = false) => {
       setSelectedId(storeId);
       if (!storeId || !fly) return;
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
       const store = stores.find((item) => item.id === storeId);
       if (store) void mapRef.current?.flyTo({ lng: store.longitude, lat: store.latitude }, { zoom: 16, pitch: 45 });
     },
@@ -697,46 +708,7 @@ export function DashboardApp({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
-      <header className="dashboard-rail z-30 flex h-14 shrink-0 items-center justify-between border-b border-line bg-canvas px-4 lg:hidden">
-        <Logo wordmark className="text-xl" />
-        <div data-tour="account-menu-mobile" className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={sidebarOpen ? "Tutup daftar toko" : "Buka daftar toko"}
-            aria-expanded={sidebarOpen}
-            aria-controls={sidebarId}
-            title={sidebarOpen ? "Tutup daftar toko" : "Buka daftar toko"}
-            onClick={() => setSidebarOpen((value) => !value)}
-          >
-            {sidebarOpen ? (
-              <ChevronDown className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-            ) : (
-              <ChevronUp className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Panduan dashboard"
-            title="Panduan dashboard"
-            onClick={tour.restart}
-          >
-            <HelpCircle className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
-          </Button>
-          <ThemeToggle />
-          <AccountMenu
-            name={user.name}
-            email={user.email}
-            initials={initials}
-            signingOut={signingOut}
-            onSignOut={() => void signOut()}
-            onStartTour={tour.restart}
-          />
-        </div>
-      </header>
-
-      <main data-sidebar-open={sidebarOpen} className="dashboard-map-stage relative min-h-0 flex-1 overflow-hidden">
+      <main data-sidebar-open={sidebarOpen} className="dashboard-map-stage relative isolate min-h-0 flex-1 overflow-hidden">
         <div className="absolute inset-0">
           <StoreMap
             ref={mapRef}
@@ -751,17 +723,25 @@ export function DashboardApp({
           />
         </div>
 
+        {sidebarOpen ? (
+          <div
+            aria-hidden="true"
+            onClick={() => setSidebarOpen(false)}
+            className="absolute inset-0 z-[35] bg-navy/35 backdrop-blur-[1px] lg:hidden"
+          />
+        ) : null}
+
         <aside
           id={sidebarId}
           data-open={sidebarOpen}
           aria-hidden={!sidebarOpen}
           inert={!sidebarOpen}
           className={cn(
-            "dashboard-sidebar absolute inset-x-0 bottom-0 z-20 flex h-[45dvh] min-h-0 flex-col bg-canvas shadow-[0_-12px_32px_rgba(29,53,87,0.14)]",
-            "lg:inset-x-auto lg:bottom-0 lg:left-0 lg:top-0 lg:h-full lg:w-[360px] lg:border-r lg:shadow-[12px_0_32px_rgba(29,53,87,0.14)]",
+            "dashboard-sidebar absolute inset-y-0 left-0 z-40 flex h-full w-[min(360px,88vw)] min-h-0 flex-col border-r border-line bg-canvas shadow-[12px_0_32px_rgba(29,53,87,0.14)]",
+            "lg:z-20 lg:w-[360px]",
           )}
         >
-          <div className="dashboard-rail hidden h-16 shrink-0 items-center justify-between px-5 lg:flex">
+          <div className="dashboard-rail flex h-16 shrink-0 items-center justify-between px-5">
             <Logo wordmark className="text-xl" />
             <div className="flex items-center gap-1">
               <Button
@@ -775,7 +755,7 @@ export function DashboardApp({
               </Button>
               <ThemeToggle />
               <Button
-                ref={collapseDesktopRef}
+                ref={collapseSidebarRef}
                 variant="ghost"
                 size="icon"
                 aria-label="Tutup sidebar"
@@ -784,7 +764,7 @@ export function DashboardApp({
                 title="Tutup sidebar"
                 onClick={() => {
                   setSidebarOpen(false);
-                  window.requestAnimationFrame(() => reopenDesktopRef.current?.focus({ preventScroll: true }));
+                  window.requestAnimationFrame(() => reopenSidebarRef.current?.focus({ preventScroll: true }));
                 }}
               >
                 <PanelLeftClose className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
@@ -1018,8 +998,8 @@ export function DashboardApp({
         </section>
       </aside>
 
-        {/* Avatar akun di kanan atas peta (desktop); di mobile sudah ada di header. */}
-        <div data-tour="account-menu-desktop" className="absolute right-4 top-4 z-30 hidden lg:block">
+        {/* Avatar akun di kanan atas peta (desktop, tablet, dan mobile). */}
+        <div data-tour="account-menu-desktop" className="absolute right-3 top-4 z-30 lg:right-4 lg:top-4">
           <AccountMenu
             name={user.name}
             email={user.email}
@@ -1034,23 +1014,23 @@ export function DashboardApp({
         {/* Bar pencarian toko gaya Google Maps + filter kabupaten/kota seluruh Indonesia di atas peta. */}
         <div
           className={cn(
-            "pointer-events-none absolute left-3 right-3 top-3 z-20 flex flex-wrap items-center gap-2 transition-[left] duration-200 sm:flex-nowrap lg:right-20 lg:top-4 lg:gap-2.5",
+            "pointer-events-none absolute left-3 right-16 top-3 z-20 flex items-start gap-2 transition-[left] duration-200 sm:items-center lg:right-20 lg:top-4 lg:gap-2.5",
             sidebarOpen ? "lg:left-[376px]" : "lg:left-4",
           )}
         >
           {!sidebarOpen ? (
             <button
-              ref={reopenDesktopRef}
+              ref={reopenSidebarRef}
               type="button"
               onClick={() => {
                 setSidebarOpen(true);
-                window.requestAnimationFrame(() => collapseDesktopRef.current?.focus({ preventScroll: true }));
+                window.requestAnimationFrame(() => collapseSidebarRef.current?.focus({ preventScroll: true }));
               }}
               aria-label="Buka sidebar"
               aria-expanded={false}
               aria-controls={sidebarId}
               title="Buka sidebar"
-              className="pointer-events-auto hidden size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-[0_6px_22px_rgba(29,53,87,0.16)] transition-colors hover:border-cornflower hover:text-primary lg:grid"
+              className="pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-[0_6px_22px_rgba(29,53,87,0.16)] transition-colors hover:border-cornflower hover:text-primary"
             >
               <PanelLeftOpen className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
             </button>
@@ -1060,7 +1040,7 @@ export function DashboardApp({
             data-tour="map-search"
             className="pointer-events-none flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap lg:max-w-[560px] lg:gap-2.5"
           >
-            <div ref={searchWrapRef} className="pointer-events-auto relative min-w-[210px] flex-1 lg:max-w-[340px]">
+            <div ref={searchWrapRef} className="pointer-events-auto relative min-w-[160px] flex-1 sm:min-w-[210px] lg:max-w-[340px]">
             <form
               onSubmit={handleMapSearchSubmit}
               className="flex h-11 items-center rounded-full border border-line bg-surface pl-4 pr-1.5 shadow-[0_6px_22px_rgba(29,53,87,0.16)] transition-colors focus-within:border-cornflower"
@@ -1152,10 +1132,7 @@ export function DashboardApp({
         {notice ? (
           <div
             role="status"
-            className={cn(
-              "absolute left-1/2 z-20 -translate-x-1/2 rounded-lg border border-line bg-canvas px-4 py-2.5 text-sm shadow-[0_8px_24px_rgba(29,53,87,0.12)]",
-              sidebarOpen ? "bottom-[calc(45dvh+1rem)] lg:bottom-6" : "bottom-6",
-            )}
+            className="absolute bottom-6 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-line bg-canvas px-4 py-2.5 text-sm shadow-[0_8px_24px_rgba(29,53,87,0.12)]"
           >
             {notice}
           </div>
@@ -1164,7 +1141,7 @@ export function DashboardApp({
         <div
           aria-hidden={!teleporting}
           className={cn(
-            "teleport-veil pointer-events-none absolute inset-0 z-30 grid place-items-center bg-canvas",
+            "teleport-veil pointer-events-none absolute inset-0 z-50 grid place-items-center bg-canvas",
             teleporting ? "is-active" : "",
           )}
         >

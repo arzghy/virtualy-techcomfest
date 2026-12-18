@@ -191,9 +191,9 @@ export function RegionCombobox({
           className={cn(
             "account-menu absolute z-40 overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-[0_18px_44px_rgba(9,20,38,0.26)]",
             isMap
-              ? "top-[calc(100%+8px)] w-[min(320px,calc(100vw-2rem))]"
-              : "inset-x-0 bottom-[calc(100%+8px)] lg:bottom-auto lg:top-[calc(100%+8px)]",
-            align === "right" ? "right-0" : "left-0",
+              ? "top-[calc(100%+8px)] w-[min(320px,calc(100vw-4.5rem))] sm:w-[min(320px,calc(100vw-2rem))]"
+              : "inset-x-0 top-[calc(100%+8px)]",
+            isMap && align === "right" ? "left-0 sm:left-auto sm:right-0" : align === "right" ? "right-0" : "left-0",
           )}
         >
           <div className="border-b border-line p-2">

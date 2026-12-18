@@ -225,7 +225,7 @@ function computeMapPadding(container: HTMLElement, sidebarOpen: boolean) {
   if (isDesktop) {
     return { top: 0, right: 0, bottom: 0, left: Math.min(360, Math.floor(container.clientWidth * 0.45)) };
   }
-  return { top: 0, right: 0, bottom: Math.round(container.clientHeight * 0.45), left: 0 };
+  return { top: 0, right: 0, bottom: 0, left: 0 };
 }
 
 function tagLabel(store: StoreRecord): string {

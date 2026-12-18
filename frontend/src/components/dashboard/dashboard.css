@@ -261,27 +261,15 @@
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(0, 100%, 0);
+  transform: translate3d(-100%, 0, 0);
   transition: transform 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms cubic-bezier(0.2, 0, 0, 1),
     visibility 0s linear 220ms;
 }
 
-@media (min-width: 1024px) {
-  .dashboard-sidebar[data-open="false"] {
-    transform: translate3d(-100%, 0, 0);
-  }
-}
-
 /* Kontrol zoom, kompas, dan atribusi peta disejajarkan tepat di bawah tombol profil. */
 .dashboard-map-stage .maplibregl-ctrl-top-right {
-  top: 60px;
-  right: 2px;
-}
-
-@media (max-width: 440px) {
-  .dashboard-map-stage .maplibregl-ctrl-top-right {
-    top: 112px;
-  }
+  top: 56px;
+  right: 5px;
 }
 
 @media (min-width: 1024px) {
@@ -291,20 +279,9 @@
   }
 }
 
-@media (max-width: 1023px) {
-  .dashboard-map-stage .maplibregl-ctrl-bottom-left {
-    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  .dashboard-map-stage[data-sidebar-open="true"] .maplibregl-ctrl-bottom-left {
-    transform: translate3d(0, -45dvh, 0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .dashboard-sidebar,
-  .dashboard-sidebar[data-open="false"],
-  .dashboard-map-stage .maplibregl-ctrl-bottom-left {
+  .dashboard-sidebar[data-open="false"] {
     transition: none;
   }
 }
