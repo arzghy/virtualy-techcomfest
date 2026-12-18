@@ -108,6 +108,16 @@ export function DashboardApp({
     if (window.innerWidth < 1024) setSidebarOpen(false);
   }, []);
 
+  // Kunci scroll dokumen saat di peta agar hanya kanvas peta (dan list internal) yang bisa digeser.
+  useEffect(() => {
+    document.documentElement.classList.add("dashboard-viewport-lock");
+    document.body.classList.add("dashboard-viewport-lock");
+    return () => {
+      document.documentElement.classList.remove("dashboard-viewport-lock");
+      document.body.classList.remove("dashboard-viewport-lock");
+    };
+  }, []);
+
   const [stores, setStores] = useState<StoreRecord[]>([]);
   // Sebelum daftar pertama tiba, jangan tampilkan "belum ada toko".
   const [storesLoaded, setStoresLoaded] = useState(false);
@@ -707,8 +717,8 @@ export function DashboardApp({
   });
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
-      <main data-sidebar-open={sidebarOpen} className="dashboard-map-stage relative isolate min-h-0 flex-1 overflow-hidden">
+    <div className="fixed inset-0 flex flex-col overflow-hidden overscroll-none bg-canvas">
+      <main data-sidebar-open={sidebarOpen} className="dashboard-map-stage relative isolate min-h-0 flex-1 overflow-hidden overscroll-none">
         <div className="absolute inset-0">
           <StoreMap
             ref={mapRef}
@@ -894,7 +904,7 @@ export function DashboardApp({
             </div>
           </div>
 
-          <div className="dashboard-store-sheet__list min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+          <div className="dashboard-store-sheet__list min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
             {visibleStores.length === 0 ? (
               <p className="px-2 py-6 text-sm text-muted">
                 {!storesLoaded
@@ -999,7 +1009,7 @@ export function DashboardApp({
       </aside>
 
         {/* Avatar akun di kanan atas peta (desktop, tablet, dan mobile). */}
-        <div data-tour="account-menu-desktop" className="absolute right-3 top-4 z-30 lg:right-4 lg:top-4">
+        <div data-tour="account-menu-desktop" className="absolute right-2.5 top-3 z-30 sm:right-3 sm:top-4 lg:right-4 lg:top-4">
           <AccountMenu
             name={user.name}
             email={user.email}
@@ -1014,7 +1024,7 @@ export function DashboardApp({
         {/* Bar pencarian toko gaya Google Maps + filter kabupaten/kota seluruh Indonesia di atas peta. */}
         <div
           className={cn(
-            "pointer-events-none absolute left-3 right-16 top-3 z-20 flex items-start gap-2 transition-[left] duration-200 sm:items-center lg:right-20 lg:top-4 lg:gap-2.5",
+            "pointer-events-none absolute left-2.5 right-[52px] top-3 z-20 flex flex-nowrap items-center gap-1.5 transition-[left] duration-200 sm:left-3 sm:right-16 sm:gap-2 lg:right-20 lg:top-4 lg:gap-2.5",
             sidebarOpen ? "lg:left-[376px]" : "lg:left-4",
           )}
         >
@@ -1030,20 +1040,23 @@ export function DashboardApp({
               aria-expanded={false}
               aria-controls={sidebarId}
               title="Buka sidebar"
-              className="pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-[0_6px_22px_rgba(29,53,87,0.16)] transition-colors hover:border-cornflower hover:text-primary"
+              className="pointer-events-auto grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink shadow-[0_6px_22px_rgba(29,53,87,0.16)] transition-colors hover:border-cornflower hover:text-primary sm:size-11"
             >
-              <PanelLeftOpen className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
+              <PanelLeftOpen className="size-4 sm:size-[18px]" strokeWidth={1.7} aria-hidden="true" />
             </button>
           ) : null}
 
           <div
             data-tour="map-search"
-            className="pointer-events-none flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap lg:max-w-[560px] lg:gap-2.5"
+            className="pointer-events-none flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 sm:gap-2 lg:max-w-[560px] lg:gap-2.5"
           >
-            <div ref={searchWrapRef} className="pointer-events-auto relative min-w-[160px] flex-1 sm:min-w-[210px] lg:max-w-[340px]">
+            <div
+              ref={searchWrapRef}
+              className="pointer-events-auto relative min-w-0 flex-[1.25_1_0%] sm:min-w-[210px] sm:flex-1 lg:max-w-[340px]"
+            >
             <form
               onSubmit={handleMapSearchSubmit}
-              className="flex h-11 items-center rounded-full border border-line bg-surface pl-4 pr-1.5 shadow-[0_6px_22px_rgba(29,53,87,0.16)] transition-colors focus-within:border-cornflower"
+              className="flex h-9 items-center rounded-full border border-line bg-surface pl-3 pr-1 shadow-[0_6px_22px_rgba(29,53,87,0.16)] transition-colors focus-within:border-cornflower sm:h-11 sm:pl-4 sm:pr-1.5"
             >
               <input
                 value={query}
@@ -1054,7 +1067,7 @@ export function DashboardApp({
                 }}
                 placeholder="Cari toko di Virtualy..."
                 aria-label="Cari toko di peta"
-                className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none"
+                className="min-w-0 flex-1 bg-transparent text-xs text-ink placeholder:text-muted focus:outline-none sm:text-sm"
               />
               {query ? (
                 <button
@@ -1064,17 +1077,17 @@ export function DashboardApp({
                     setSearchOpen(false);
                   }}
                   aria-label="Hapus pencarian toko"
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-canvas-soft hover:text-ink"
+                  className="grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-canvas-soft hover:text-ink sm:size-8"
                 >
-                  <X className="size-4" aria-hidden="true" />
+                  <X className="size-3.5 sm:size-4" aria-hidden="true" />
                 </button>
               ) : null}
               <button
                 type="submit"
                 aria-label="Cari toko"
-                className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-canvas-soft hover:text-primary"
+                className="grid size-7 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-canvas-soft hover:text-primary sm:size-8"
               >
-                <Search className="size-[18px]" strokeWidth={1.9} aria-hidden="true" />
+                <Search className="size-4 sm:size-[18px]" strokeWidth={1.9} aria-hidden="true" />
               </button>
             </form>
 
@@ -1082,7 +1095,7 @@ export function DashboardApp({
               <ul
                 role="listbox"
                 aria-label="Hasil pencarian toko"
-                className="absolute inset-x-0 top-[calc(100%+8px)] z-40 max-h-64 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 text-ink shadow-[0_18px_44px_rgba(9,20,38,0.24)]"
+                className="absolute left-0 top-[calc(100%+8px)] z-40 max-h-64 w-[min(320px,calc(100vw-4.25rem))] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 text-ink shadow-[0_18px_44px_rgba(9,20,38,0.24)] sm:inset-x-0 sm:w-auto"
               >
                 {mapSearchMatches.length === 0 ? (
                   <li className="px-3 py-4 text-center text-xs text-muted">
@@ -1124,7 +1137,7 @@ export function DashboardApp({
             ariaLabel="Arahkan peta ke kabupaten atau kota di Indonesia"
             loading={jumpingRegion}
             align="right"
-            className="pointer-events-auto w-auto max-w-full shrink-0"
+            className="pointer-events-auto min-w-0 flex-[0.95_1_0%] max-w-[148px] sm:w-auto sm:max-w-none sm:flex-none sm:shrink-0"
           />
           </div>
         </div>
