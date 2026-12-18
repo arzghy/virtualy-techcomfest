@@ -1903,3 +1903,78 @@ func TestGeocodeUsesFreshCache(t *testing.T) {
 		t.Fatalf("cached geocode = (%v, %v, %v)", lat, lng, err)
 	}
 }
+
+func TestUIControlTools(t *testing.T) {
+	data := newFakeStore()
+	model := &scriptedModel{steps: []func([]Message) Message{
+		func([]Message) Message {
+			return Message{Role: "assistant", ToolCalls: []ToolCall{
+				{ID: "t1", Name: "set_theme", Args: json.RawMessage(`{"mode":"dark"}`)},
+				{ID: "t2", Name: "control_audio", Args: json.RawMessage(`{"operation":"on"}`)},
+				{ID: "t3", Name: "control_tour", Args: json.RawMessage(`{"operation":"start","target":"page"}`)},
+				{ID: "t4", Name: "upload_tryon_photo", Args: json.RawMessage(`{}`)},
+			}}
+		},
+		say("Tema malam, musik, panduan, dan unggah foto sudah diatur."),
+	}}
+	agent := &Agent{Model: model, Data: data, Products: data, Stores: data}
+	response, err := agent.Run(context.Background(), ownerID, ChatRequest{
+		Message: "ganti ke mode malam, nyalakan musik, mulai panduan, dan buka unggah foto coba",
+		Context: ChatContext{ActiveView: "store", ActiveStoreID: myStore},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(response.UIActions) != 4 {
+		t.Fatalf("ui_actions = %+v, want 4", response.UIActions)
+	}
+	if response.UIActions[0].Type != "SET_THEME" || response.UIActions[0].ThemeMode != "dark" {
+		t.Fatalf("action[0] = %+v", response.UIActions[0])
+	}
+	if response.UIActions[1].Type != "CONTROL_AUDIO" || response.UIActions[1].AudioOp != "on" {
+		t.Fatalf("action[1] = %+v", response.UIActions[1])
+	}
+	if response.UIActions[2].Type != "CONTROL_TOUR" || response.UIActions[2].TourOp != "start" || response.UIActions[2].TourTarget != "page" {
+		t.Fatalf("action[2] = %+v", response.UIActions[2])
+	}
+	if response.UIActions[3].Type != "UPLOAD_TRYON_PHOTO" || response.UIActions[3].StoreID != myStore || response.UIActions[3].StoreName != "Butik Senja" {
+		t.Fatalf("action[3] = %+v", response.UIActions[3])
+	}
+}
+
+func TestUploadTryOnPhotoRequiresStoreOrTryOn(t *testing.T) {
+	data := newFakeStore()
+	model := &scriptedModel{steps: []func([]Message) Message{
+		call("upload_tryon_photo", `{}`),
+		say("Buka toko dulu ya."),
+	}}
+	agent := &Agent{Model: model, Data: data, Products: data, Stores: data}
+	if _, err := agent.Run(context.Background(), ownerID, ChatRequest{
+		Message: "unggah foto coba",
+		Context: ChatContext{ActiveView: "dashboard"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := resultField(t, model.results[0], "error"); got != "NOT_IN_STORE_OR_TRYON" {
+		t.Fatalf("upload_tryon_photo on dashboard = %v, want NOT_IN_STORE_OR_TRYON", got)
+	}
+}
+
+func TestVisitStoreSwitchesDirectlyFromAnotherStore(t *testing.T) {
+	data := newFakeStore()
+	model := &scriptedModel{steps: []func([]Message) Message{
+		call("visit_store", `{"store_name":"Toko Fajar"}`),
+		say("Memindahkanmu ke Toko Fajar."),
+	}}
+	agent := &Agent{Model: model, Data: data, Products: data, Stores: data}
+	response, err := agent.Run(context.Background(), ownerID, ChatRequest{
+		Message: "pindah ke Toko Fajar",
+		Context: ChatContext{ActiveView: "store", ActiveStoreID: myStore},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(response.UIActions) != 1 || response.UIActions[0].Type != "VISIT_STORE" || response.UIActions[0].StoreID != theirStore {
+		t.Fatalf("ui_actions = %+v, want VISIT_STORE to theirStore", response.UIActions)
+	}
+}

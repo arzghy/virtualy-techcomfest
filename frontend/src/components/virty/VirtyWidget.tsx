@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { useRouter } from "next/navigation";
 import { Check, HelpCircle, ImagePlus, Loader2, MapPin, Mic, Send, Square, Store, Trash2, X } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
+import { useBoutiqueAudioContext } from "@/components/audio-provider";
 import { SpotlightTour } from "@/components/tour/SpotlightTour";
 import { VIRTY_TOUR_KEY, buildVirtyTourSteps } from "@/components/tour/panel-tour-steps";
-import { useSpotlightTour } from "@/components/tour/useSpotlightTour";
+import { controlSpotlightTour, useSpotlightTour } from "@/components/tour/useSpotlightTour";
 import { cn } from "@/lib/utils";
 import { ApiError, isApiEnabled } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
@@ -109,19 +110,25 @@ function loadEntries(): ChatEntry[] {
   }
 }
 
-function ProductCard({ product }: { product: VirtyProductCard }) {
+function ProductCard({ product, disabled = false }: { product: VirtyProductCard; disabled?: boolean }) {
   const router = useRouter();
   const discounted = product.discount_percent > 0;
   const focus = () => {
-    const handled = runVirtyAction({
-      type: "FOCUS_PRODUCT",
+    if (disabled) return;
+    const action = {
+      type: "FOCUS_PRODUCT" as const,
       storeId: product.store_id,
       storeName: product.store_name,
       focusCategory: product.category,
       productId: product.id,
       productName: product.name,
-    });
-    if (!handled) router.push(`/simulation/${storeSlug(product.store_name)}`);
+    };
+    const handled = runVirtyAction(action);
+    if (!handled) {
+      queueVirtyAction(action);
+      if (typeof document !== "undefined" && document.pointerLockElement) document.exitPointerLock?.();
+      router.push(`/simulation/${storeSlug(product.store_name)}`);
+    }
   };
   return (
     <li className="flex gap-3 rounded-lg border border-line bg-canvas p-2.5">
@@ -152,7 +159,12 @@ function ProductCard({ product }: { product: VirtyProductCard }) {
           {product.stock > 0 ? `Stok ${product.stock}` : "Stok habis"}
           {product.sizes.length ? ` · ${product.sizes.join(", ")}` : ""}
         </p>
-        <button type="button" onClick={focus} className="mt-1.5 text-xs font-semibold text-primary hover:underline">
+        <button
+          type="button"
+          onClick={focus}
+          disabled={disabled}
+          className="mt-1.5 text-xs font-semibold text-primary hover:underline disabled:pointer-events-none disabled:opacity-45"
+        >
           Lihat di rak 3D
         </button>
       </div>
@@ -160,9 +172,10 @@ function ProductCard({ product }: { product: VirtyProductCard }) {
   );
 }
 
-function StoreCard({ store }: { store: VirtyStoreCard }) {
+function StoreCard({ store, disabled = false }: { store: VirtyStoreCard; disabled?: boolean }) {
   const router = useRouter();
   const showOnMap = () => {
+    if (disabled) return;
     const handled = runVirtyAction({
       type: "SHOW_STORE_ON_MAP",
       storeId: store.id,
@@ -176,8 +189,12 @@ function StoreCard({ store }: { store: VirtyStoreCard }) {
     }
   };
   const visit = () => {
+    if (disabled) return;
     const handled = runVirtyAction({ type: "VISIT_STORE", storeId: store.id, storeName: store.name });
-    if (!handled) router.push(`/simulation/${storeSlug(store.name)}`);
+    if (!handled) {
+      if (typeof document !== "undefined" && document.pointerLockElement) document.exitPointerLock?.();
+      router.push(`/simulation/${storeSlug(store.name)}`);
+    }
   };
   return (
     <li className="overflow-hidden rounded-lg border border-line bg-canvas">
@@ -201,13 +218,19 @@ function StoreCard({ store }: { store: VirtyStoreCard }) {
         </div>
       </div>
       <div className="grid grid-cols-2 border-t border-line text-xs font-semibold">
-        <button type="button" onClick={showOnMap} className="inline-flex items-center justify-center gap-1.5 py-2 hover:bg-canvas-soft">
+        <button
+          type="button"
+          onClick={showOnMap}
+          disabled={disabled}
+          className="inline-flex items-center justify-center gap-1.5 py-2 hover:bg-canvas-soft disabled:pointer-events-none disabled:opacity-45"
+        >
           <MapPin className="size-3.5" aria-hidden="true" /> Lihat di peta
         </button>
         <button
           type="button"
           onClick={visit}
-          className="inline-flex items-center justify-center gap-1.5 border-l border-line py-2 text-primary hover:bg-canvas-soft"
+          disabled={disabled}
+          className="inline-flex items-center justify-center gap-1.5 border-l border-line py-2 text-primary hover:bg-canvas-soft disabled:pointer-events-none disabled:opacity-45"
         >
           Kunjungi toko 3D
         </button>
@@ -257,12 +280,20 @@ export interface VirtyWidgetProps {
   canManageProducts?: boolean;
   /** Posisi tombol melayang, misalnya agar tidak menutupi kontrol peta. */
   anchorClassName?: string;
+  /** Kunci input chat/kartu saat animasi otomatis 3D sedang berjalan. */
+  interactionLocked?: boolean;
 }
 
 /** Tombol melayang Virty beserta panel chat, mikrofon, dan lampiran foto. */
-export function VirtyWidget({ getContext, canManageProducts = false, anchorClassName = "bottom-5 right-5" }: VirtyWidgetProps) {
+export function VirtyWidget({
+  getContext,
+  canManageProducts = false,
+  anchorClassName = "bottom-5 right-5",
+  interactionLocked = false,
+}: VirtyWidgetProps) {
   const router = useRouter();
-  const { reducedMotion } = useTheme();
+  const { resolvedTheme, setTheme, reducedMotion } = useTheme();
+  const audio = useBoutiqueAudioContext();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<VirtyStatus | null>(null);
   const [entries, setEntries] = useState<ChatEntry[]>([]);
@@ -382,38 +413,82 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
           redeem: reply.confirm_redeem,
         },
       ]);
+      // Bila Virty langsung memindahkan pengguna ke toko lain di giliran yang sama,
+      // abaikan EXIT_STORE agar tidak balapan mengarah ke /dashboard.
+      const hasDirectStoreNav = reply.ui_actions.some(
+        (item) => item.type === "VISIT_STORE" || item.type === "TRY_ON" || item.type === "OPEN_PAGE",
+      );
+      const releasePointerLock = () => {
+        if (typeof document !== "undefined" && document.pointerLockElement) {
+          document.exitPointerLock?.();
+        }
+      };
       for (const action of reply.ui_actions) {
+        if (action.type === "EXIT_STORE" && hasDirectStoreNav) continue;
+        if (action.type === "SET_THEME") {
+          if (action.themeMode === "light" || action.themeMode === "dark") {
+            setTheme(action.themeMode);
+          } else {
+            setTheme(resolvedTheme === "dark" ? "light" : "dark");
+          }
+          continue;
+        }
+        if (action.type === "CONTROL_AUDIO") {
+          if (action.audioOp === "on") void audio.start(false);
+          else if (action.audioOp === "off") audio.stop(true);
+          else audio.toggle();
+          continue;
+        }
+        if (action.type === "CONTROL_TOUR" && action.tourOp) {
+          const target = action.tourTarget === "virty" ? "virty" : "page";
+          if (action.tourOp === "start" && target === "page") {
+            // Tutup panel chat sebentar agar spotlight panduan halaman terlihat penuh.
+            setOpen(false);
+            window.setTimeout(() => controlSpotlightTour("start", "page"), 120);
+          } else {
+            controlSpotlightTour(action.tourOp, target);
+          }
+          continue;
+        }
         if (runVirtyAction(action)) continue;
         // Halaman aktif tidak menangani aksi ini: widget yang berpindah halaman.
         switch (action.type) {
           case "VISIT_STORE":
-            if (action.storeName) router.push(`/simulation/${storeSlug(action.storeName)}`);
+            if (action.storeName) {
+              releasePointerLock();
+              router.push(`/simulation/${storeSlug(action.storeName)}`);
+            }
             break;
           case "STORE_CREATED":
           case "SHOW_STORE_ON_MAP":
             if (action.storeId) {
+              releasePointerLock();
               setPendingMapFocus(action.storeId);
               router.push("/dashboard");
             }
             break;
           case "EXIT_STORE":
+            releasePointerLock();
             router.push("/dashboard");
             break;
           case "STORE_UPDATED":
           case "STORE_DELETED":
             // Halaman aktif tidak menangani pembaruan toko: kembali ke peta
             // yang memuat ulang daftar toko saat mount.
+            releasePointerLock();
             router.push("/dashboard");
             break;
           case "ADD_TO_CART":
-            // Diucapkan di luar toko (mis. Dashboard): antrekan aksinya, lalu
+            // Diucapkan di luar toko atau untuk toko lain: antrekan aksinya, lalu
             // antar pengguna ke toko produk itu; halaman toko menjalankannya.
             if (action.storeName) {
+              releasePointerLock();
               queueVirtyAction(action);
               router.push(`/simulation/${storeSlug(action.storeName)}`);
             }
             break;
           case "OPEN_PAGE":
+            releasePointerLock();
             if (action.page === "orders" && action.orderCode) {
               router.push(`/pesanan/${encodeURIComponent(action.orderCode)}`);
             } else if (action.page) {
@@ -421,20 +496,36 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
             }
             break;
           case "EXIT_TRYON":
+            releasePointerLock();
             router.push(action.storeName ? `/simulation/${storeSlug(action.storeName)}` : "/dashboard");
             break;
           case "TRY_ON":
             if (action.storeName) {
+              releasePointerLock();
               const slug = storeSlug(action.storeName);
-              router.push(
-                action.productId
-                  ? `/simulation/${slug}/tryon/camera?wear=${encodeURIComponent(action.productId)}`
-                  : `/simulation/${slug}/tryon/photo`,
-              );
+              const params = new URLSearchParams();
+              if (action.storeId) params.set("toko", action.storeId);
+              if (action.productId) params.set("wear", action.productId);
+              const qs = params.toString();
+              const targetMode = action.productId ? "camera" : "photo";
+              router.push(`/simulation/${slug}/tryon/${targetMode}${qs ? `?${qs}` : ""}`);
+            }
+            break;
+          case "UPLOAD_TRYON_PHOTO":
+            if (action.storeName) {
+              releasePointerLock();
+              const slug = storeSlug(action.storeName);
+              const params = new URLSearchParams({ upload: "1" });
+              if (action.storeId) params.set("toko", action.storeId);
+              router.push(`/simulation/${slug}/tryon/photo?${params.toString()}`);
             }
             break;
           case "FOCUS_PRODUCT":
-            if (action.storeName) router.push(`/simulation/${storeSlug(action.storeName)}`);
+            if (action.storeName) {
+              releasePointerLock();
+              queueVirtyAction(action);
+              router.push(`/simulation/${storeSlug(action.storeName)}`);
+            }
             break;
           case "LOGOUT":
             // Ditangani widget (bukan halaman) karena sesi harus ditutup dari
@@ -460,7 +551,16 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
         }
       }
     },
-    [router, speakReplies],
+    [router, speakReplies, resolvedTheme, setTheme, audio],
+  );
+
+  const buildContext = useCallback(
+    (): VirtyContext => ({
+      ...getContext(),
+      theme: resolvedTheme,
+      audio_playing: audio.playing,
+    }),
+    [getContext, resolvedTheme, audio.playing],
   );
 
   const send = useCallback(
@@ -481,7 +581,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
       setMode("thinking");
       setStreamText("");
       setStreamTools([]);
-      const input = { message, history, context: getContext(), attachment: attached?.attachment };
+      const input = { message, history, context: buildContext(), attachment: attached?.attachment };
       let receivedEvent = false;
       try {
         const reply = await streamVirtyMessage(input, (event) => {
@@ -520,14 +620,14 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
         setMode("idle");
       }
     },
-    [applyReply, entries, getContext, photo],
+    [applyReply, entries, buildContext, photo],
   );
 
   const confirmDelete = async (entryId: string, pending: VirtyPendingDelete) => {
     setEntries((current) => current.map((entry) => (entry.id === entryId ? { ...entry, confirm: undefined } : entry)));
     setMode("thinking");
     try {
-      const context = getContext();
+      const context = buildContext();
       let reply: VirtyReply;
       if (pending.kind === "store_purge") {
         reply = await confirmVirtyPurgeStore(pending.store_id, context);
@@ -565,7 +665,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
     setEntries((current) => current.map((entry) => (entry.id === entryId ? { ...entry, redeem: undefined } : entry)));
     setMode("thinking");
     try {
-      applyReply(await confirmVirtyRedeem(pending.code, getContext()));
+      applyReply(await confirmVirtyRedeem(pending.code, buildContext()));
     } catch (reason: unknown) {
       setEntries((current) => [...current, { id: newId(), role: "assistant", text: errorText(reason), failed: true }]);
     } finally {
@@ -669,7 +769,7 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
     };
   }, [photo?.preview]);
 
-  const busy = mode !== "idle";
+  const busy = mode !== "idle" || interactionLocked;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -687,13 +787,15 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
   const serverSttReady = status?.stt === true && isRecordingSupported() && !webSpeechFallback;
   const micReady = serverSttReady || (chatReady && isWebSpeechSupported());
   const statusLine =
-    mode === "listening"
-      ? "Mendengarkan…"
-      : mode === "transcribing"
-        ? "Menyalin suaramu…"
-        : mode === "thinking"
-          ? "Memeriksa database…"
-          : "Siap membantu";
+    interactionLocked
+      ? "Menjalankan animasi otomatis…"
+      : mode === "listening"
+        ? "Mendengarkan…"
+        : mode === "transcribing"
+          ? "Menyalin suaramu…"
+          : mode === "thinking"
+            ? "Memeriksa database…"
+            : "Siap membantu";
   const prompts = canManageProducts ? [...COMMON_PROMPTS, ...OWNER_PROMPTS] : COMMON_PROMPTS;
   const recorder = recorderRef.current;
 
@@ -724,7 +826,8 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
             <button
               type="button"
               onClick={tour.restart}
-              className="rounded-lg p-1.5 text-muted transition-colors hover:bg-canvas-soft hover:text-ink"
+              disabled={interactionLocked}
+              className="rounded-lg p-1.5 text-muted transition-colors hover:bg-canvas-soft hover:text-ink disabled:pointer-events-none disabled:opacity-40"
               aria-label="Panduan panel Virty"
               title="Panduan panel Virty"
             >
@@ -804,14 +907,14 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
                   {entry.stores?.length ? (
                     <ul className="space-y-2">
                       {entry.stores.map((store) => (
-                        <StoreCard key={store.id} store={store} />
+                        <StoreCard key={store.id} store={store} disabled={interactionLocked} />
                       ))}
                     </ul>
                   ) : null}
                   {entry.products?.length ? (
                     <ul className="space-y-2">
                       {entry.products.map((product) => (
-                        <ProductCard key={product.id} product={product} />
+                        <ProductCard key={product.id} product={product} disabled={interactionLocked} />
                       ))}
                     </ul>
                   ) : null}
@@ -955,8 +1058,14 @@ export function VirtyWidget({ getContext, canManageProducts = false, anchorClass
                   onKeyDown={onKeyDown}
                   rows={1}
                   maxLength={2000}
-                  disabled={!chatReady}
-                  placeholder={mode === "transcribing" ? "Menyalin suara…" : "Tanya Virty…"}
+                  disabled={!chatReady || interactionLocked}
+                  placeholder={
+                    interactionLocked
+                      ? "Menunggu animasi selesai…"
+                      : mode === "transcribing"
+                        ? "Menyalin suara…"
+                        : "Tanya Virty…"
+                  }
                   className="max-h-28 min-h-[38px] flex-1 resize-none rounded-lg border border-line bg-canvas px-3 py-2 text-sm outline-none focus:border-primary disabled:opacity-50"
                   aria-label="Pesan untuk Virty"
                 />

@@ -14,6 +14,7 @@ interface TakeAnimation {
   readonly startQuaternion: THREE.Quaternion;
   readonly startScale: THREE.Vector3;
   readonly targetScale: THREE.Vector3;
+  readonly onComplete?: () => void;
 }
 
 const TAKE_DURATION = 1350;
@@ -358,17 +359,28 @@ export class ShoppingBasket {
   }
 
   private cancelAnimations(): void {
-    this.activeAnimation?.object.removeFromParent();
+    const active = this.activeAnimation;
     this.activeAnimation = null;
-    for (const animation of this.pendingAnimations) animation.object.removeFromParent();
-    this.pendingAnimations.length = 0;
+    const pending = this.pendingAnimations.splice(0);
+    active?.object.removeFromParent();
+    for (const animation of pending) animation.object.removeFromParent();
   }
 
-  add(product: BoutiqueProduct, source: THREE.Object3D, reducedMotion: boolean): void {
+  get isTaking(): boolean {
+    return this.activeAnimation !== null || this.pendingAnimations.length > 0;
+  }
+
+  add(
+    product: BoutiqueProduct,
+    source: THREE.Object3D,
+    reducedMotion: boolean,
+    onComplete?: () => void,
+  ): void {
     const slotIndex = this.itemCount;
     this.itemCount += 1;
     if (reducedMotion) {
       this.placeNeatly(product, slotIndex);
+      onComplete?.();
       return;
     }
 
@@ -401,6 +413,7 @@ export class ShoppingBasket {
       startQuaternion,
       startScale,
       targetScale,
+      onComplete,
     });
   }
 
@@ -441,6 +454,7 @@ export class ShoppingBasket {
     for (const animation of animations) {
       animation.object.removeFromParent();
       this.placeNeatly(animation.product, animation.slotIndex);
+      animation.onComplete?.();
     }
   }
 
@@ -462,11 +476,13 @@ export class ShoppingBasket {
     const sway = Math.sin(walkPhase) * walkMotion;
     const step = Math.sin(walkPhase * 2) * walkMotion;
     this.group.position.set(
-      BASKET_COLLISION.offsetX + sway * 0.014,
-      BASKET_COLLISION.offsetY + step * 0.01,
+      BASKET_COLLISION.offsetX + sway * 0.018,
+      BASKET_COLLISION.offsetY + step * 0.014,
       BASKET_COLLISION.offsetZ,
     );
-    this.group.rotation.set(-0.08 + step * 0.018, 0.12 + sway * 0.012, sway * 0.025);
+    this.group.rotation.set(-0.08 + step * 0.022, 0.12 + sway * 0.016, sway * 0.032);
+    // Sinkronkan matrix dunia kamera & keranjang sebelum menaruh kedua tangan agar tidak tertinggal 1 frame.
+    this.camera.updateMatrixWorld(true);
     this.updateCarryHand(walkPhase, walkMotion);
 
     if (!this.activeAnimation) {
@@ -543,6 +559,7 @@ export class ShoppingBasket {
     this.placeNeatly(animation.product, animation.slotIndex);
     this.rightHand.hide();
     this.activeAnimation = null;
+    animation.onComplete?.();
   }
 
   dispose(): void {

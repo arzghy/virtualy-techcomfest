@@ -72,6 +72,9 @@ export function StoreSwitcher({ storeId, storeName, ratingLabel }: StoreSwitcher
   const go = (store: StoreRecord) => {
     setOpen(false);
     if (store.id === storeId) return;
+    if (typeof document !== "undefined" && document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
     router.push(`/simulation/${storeSlug(store.name)}`);
   };
 

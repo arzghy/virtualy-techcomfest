@@ -25,6 +25,8 @@ interface EngineCallbacks {
   onCashierRequested?: () => void;
   onError: (message: string) => void;
   onLookModeChange?: (locked: boolean) => void;
+  /** Aktif saat avatar berjalan otomatis atau mengambil pakaian otomatis (input dikunci). */
+  onAutoAnimationChange?: (active: boolean) => void;
 }
 
 interface InternalProduct {
@@ -172,6 +174,8 @@ export class BoutiqueEngine {
   private readonly motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   private readonly popAnimations = new Map<string, { startedAt: number; targetScale: THREE.Vector3 }>();
   private autoWalk: AutoWalk | null = null;
+  private autoSequenceActive = false;
+  private autoAnimatingReported = false;
   private navBlocked: Uint8Array | null = null;
   private reducedMotion = this.motionQuery.matches;
   private hoveredId: string | null = null;
@@ -301,14 +305,40 @@ export class BoutiqueEngine {
     this.setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
   };
 
+  isAutoAnimating(): boolean {
+    return this.autoWalk !== null || this.autoSequenceActive;
+  }
+
+  private syncAutoAnimationState(): void {
+    const active = this.isAutoAnimating();
+    if (active === this.autoAnimatingReported) return;
+    this.autoAnimatingReported = active;
+    if (active) {
+      this.clearMovementKeys();
+      this.releaseActivePointer();
+      this.exitLookLock();
+      this.setHovered(null);
+      this.renderer.domElement.style.cursor = "default";
+    } else if (!this.pointerLocked) {
+      this.renderer.domElement.style.cursor = this.hoveredId ? "pointer" : "grab";
+    }
+    this.callbacks.onAutoAnimationChange?.(active);
+  }
+
   private readonly onMotionPreference = (event: MediaQueryListEvent): void => {
     this.reducedMotion = event.matches;
     if (event.matches) {
+      const pending = this.autoWalk;
       this.autoWalk = null;
       this.walkVelocity.set(0, 0, 0);
       this.walkMotion = 0;
       this.camera.position.y = EYE_HEIGHT;
       this.camera.rotation.z = 0;
+      if (pending) {
+        this.setView(new THREE.Vector3(pending.goal.x, EYE_HEIGHT, pending.goal.y), pending.lookAt);
+        pending.onArrive?.();
+      }
+      this.syncAutoAnimationState();
     }
   };
 
@@ -344,6 +374,13 @@ export class BoutiqueEngine {
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (this.disposed || this.overlayOpen) return;
     const key = event.key.toLowerCase();
+    // Kunci semua tombol yang dapat membatalkan/mengganggu animasi otomatis.
+    if (this.isAutoAnimating()) {
+      if (!isEditableTarget(event.target) && (KEY_ACTIONS[key] || key === "enter" || key === "f" || key === "escape")) {
+        event.preventDefault();
+      }
+      return;
+    }
     // Saat shortcut/tombol sistem (Alt, Win/Meta, Ctrl) ditekan, bersihkan tombol
     // jalan agar keyup yang ditelan menu/browser tidak membuat avatar berjalan terus.
     if (event.ctrlKey || event.metaKey || event.altKey || INTERRUPT_KEYS.has(key)) {
@@ -362,7 +399,6 @@ export class BoutiqueEngine {
     if (key === "enter" && this.cashierNearby && !event.repeat) {
       event.preventDefault();
       this.clearMovementKeys();
-      this.autoWalk = null;
       this.callbacks.onCashierRequested?.();
       return;
     }
@@ -376,7 +412,6 @@ export class BoutiqueEngine {
     if (action !== "sprint") event.preventDefault();
     const token = event.code || `key:${key}`;
     this.heldKeys.set(token, { token, key, action });
-    if (action !== "sprint") this.autoWalk = null;
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
@@ -431,8 +466,9 @@ export class BoutiqueEngine {
 
   private readonly clearInput = (): void => {
     this.clearMovementKeys();
-    this.autoWalk = null;
-    this.walkVelocity.set(0, 0, 0);
+    if (!this.isAutoAnimating()) {
+      this.walkVelocity.set(0, 0, 0);
+    }
     this.releaseActivePointer();
     this.exitLookLock();
     this.setHovered(null);
@@ -460,7 +496,7 @@ export class BoutiqueEngine {
   }
 
   private requestLookLock(): void {
-    if (this.disposed || this.overlayOpen) return;
+    if (this.disposed || this.overlayOpen || this.isAutoAnimating()) return;
     const canvas = this.renderer.domElement;
     if (!canvas.isConnected || document.pointerLockElement === canvas || typeof canvas.requestPointerLock !== "function") {
       return;
@@ -483,6 +519,7 @@ export class BoutiqueEngine {
   }
 
   enterLookMode(): void {
+    if (this.isAutoAnimating()) return;
     this.container.focus({ preventScroll: true });
     this.requestLookLock();
   }
@@ -549,7 +586,7 @@ export class BoutiqueEngine {
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || this.overlayOpen) return;
+    if (event.button !== 0 || this.overlayOpen || this.isAutoAnimating()) return;
     if (document.pointerLockElement && !document.pointerLockElement.isConnected) {
       document.exitPointerLock();
     }
@@ -564,7 +601,6 @@ export class BoutiqueEngine {
       if (stillCaptured) return;
       this.activePointerId = null;
     }
-    this.autoWalk = null;
     this.container.focus({ preventScroll: true });
     if (this.pointerLocked) return;
     this.pointerDown.set(event.clientX, event.clientY);
@@ -584,6 +620,7 @@ export class BoutiqueEngine {
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    if (this.isAutoAnimating()) return;
     if (this.pointerLocked) {
       this.pointer.set(0, 0);
       this.applyLook(event.movementX, event.movementY);
@@ -609,6 +646,7 @@ export class BoutiqueEngine {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
+    if (this.isAutoAnimating()) return;
     if (this.pointerLocked) {
       if (event.button !== 0 || performance.now() < this.ignoreSelectionUntil) return;
       this.pointer.set(0, 0);
@@ -717,6 +755,7 @@ export class BoutiqueEngine {
   }
 
   private applyCameraRotation(): void {
+    this.camera.position.y = EYE_HEIGHT;
     this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
   }
 
@@ -730,9 +769,12 @@ export class BoutiqueEngine {
   }
 
   private updateMovement(delta: number): void {
-    if (this.autoWalk) {
-      // Gerakan diambil alih rute Virty; input manual dibatalkan lewat event.
+    if (this.isAutoAnimating()) {
+      // Gerakan dikendalikan animasi otomatis; input manual dikunci hingga selesai.
       this.walkVelocity.set(0, 0, 0);
+      if (!this.autoWalk) {
+        this.walkMotion = THREE.MathUtils.damp(this.walkMotion, 0, 12, delta);
+      }
       this.applyWalkBob();
       return;
     }
@@ -1092,11 +1134,56 @@ export class BoutiqueEngine {
     this.callbacks.onProductSelected(null);
   }
 
+  /**
+   * Berjalan otomatis ke depan produk di rak, menoleh ke produk tersebut, lalu
+   * menjalankan animasi tangan mengambil pakaian satu per satu ke dalam keranjang.
+   * Selama seluruh rangkaian berlangsung, input pengguna dikunci.
+   */
+  walkAndTakeProductToCart(
+    productId: string,
+    count = 1,
+    hooks?: { onItemTaken?: () => void; onComplete?: () => void },
+  ): boolean {
+    const product = this.products.get(productId);
+    if (!product) return false;
+    const total = Math.max(1, Math.floor(count));
+    const view =
+      this.racks.getProductStandingView(productId) ??
+      this.racks.getStandingView(product.data.category);
+    this.autoSequenceActive = true;
+    this.syncAutoAnimationState();
+    this.walkToStand(view.position, view.target, () => {
+      const fresh = this.products.get(productId);
+      if (!fresh || this.disposed) {
+        this.autoSequenceActive = false;
+        this.syncAutoAnimationState();
+        hooks?.onComplete?.();
+        return;
+      }
+      let finished = 0;
+      for (let unit = 0; unit < total; unit += 1) {
+        this.basket.add(fresh.data, fresh.instance.object, this.reducedMotion, () => {
+          finished += 1;
+          hooks?.onItemTaken?.();
+          if (finished >= total) {
+            this.autoSequenceActive = false;
+            this.syncAutoAnimationState();
+            hooks?.onComplete?.();
+          }
+        });
+      }
+    });
+    return true;
+  }
+
   /** Joystick sentuh: x = kanan (+) / kiri (-), y = maju (+) / mundur (-). */
   setMoveInput(x: number, y: number): void {
+    if (this.isAutoAnimating()) {
+      this.stickInput.set(0, 0);
+      return;
+    }
     this.stickInput.set(x, y);
     if (this.stickInput.lengthSq() > 1) this.stickInput.normalize();
-    if (this.stickInput.lengthSq() > 0) this.autoWalk = null;
   }
 
   walkToMain(): void {
@@ -1116,16 +1203,21 @@ export class BoutiqueEngine {
    */
   private walkToStand(stand: THREE.Vector3, lookAt: THREE.Vector3, onArrive?: () => void): void {
     this.clearMovementKeys();
+    this.releaseActivePointer();
+    this.exitLookLock();
+    this.setHovered(null);
     this.walkVelocity.set(0, 0, 0);
     if (this.reducedMotion) {
       this.setView(stand, lookAt);
       onArrive?.();
+      this.syncAutoAnimationState();
       return;
     }
     const from = new THREE.Vector2(this.camera.position.x, this.camera.position.z);
     const to = new THREE.Vector2(stand.x, stand.z);
     if (from.distanceTo(to) < 0.35) {
       this.autoWalk = { path: [], index: 0, goal: to, lookAt: lookAt.clone(), onArrive, turning: true, stuckFor: 0, replans: 0 };
+      this.syncAutoAnimationState();
       return;
     }
     const raw = this.findPath(from, to);
@@ -1133,6 +1225,7 @@ export class BoutiqueEngine {
       // Tidak ada rute (seharusnya tidak terjadi): pindah langsung agar perintah tetap jalan.
       this.setView(stand, lookAt);
       onArrive?.();
+      this.syncAutoAnimationState();
       return;
     }
     const smoothed = this.smoothPath(raw);
@@ -1146,6 +1239,7 @@ export class BoutiqueEngine {
       stuckFor: 0,
       replans: 0,
     };
+    this.syncAutoAnimationState();
   }
 
   private navPointBlocked(x: number, z: number): boolean {
@@ -1375,6 +1469,27 @@ export class BoutiqueEngine {
     return result;
   }
 
+  /** Titik bidik halus ±0,95 m ke depan di sepanjang rute agar kamera auto-walk tidak goyang di tikungan. */
+  private autoWalkLookPoint(walk: AutoWalk, fromX: number, fromZ: number): THREE.Vector2 {
+    let remaining = 0.95;
+    let prevX = fromX;
+    let prevZ = fromZ;
+    for (let i = walk.index; i < walk.path.length; i += 1) {
+      const point = walk.path[i];
+      const segDx = point.x - prevX;
+      const segDz = point.y - prevZ;
+      const segLen = Math.hypot(segDx, segDz);
+      if (segLen >= remaining && segLen > 0.001) {
+        const t = remaining / segLen;
+        return new THREE.Vector2(prevX + segDx * t, prevZ + segDz * t);
+      }
+      remaining -= segLen;
+      prevX = point.x;
+      prevZ = point.y;
+    }
+    return new THREE.Vector2(walk.lookAt.x, walk.lookAt.z);
+  }
+
   private updateAutoWalk(delta: number): void {
     const walk = this.autoWalk;
     if (!walk) return;
@@ -1383,7 +1498,7 @@ export class BoutiqueEngine {
       const angles = getViewAngles(this.camera.position, walk.lookAt);
       const yawDelta = Math.atan2(Math.sin(angles.yaw - this.yaw), Math.cos(angles.yaw - this.yaw));
       const pitchDelta = angles.pitch - this.pitch;
-      const blend = Math.min(1, delta * 5);
+      const blend = 1 - Math.exp(-5.5 * delta);
       this.yaw += yawDelta * blend;
       this.pitch += pitchDelta * blend;
       this.applyCameraRotation();
@@ -1393,23 +1508,37 @@ export class BoutiqueEngine {
         this.applyCameraRotation();
         this.autoWalk = null;
         walk.onArrive?.();
+        this.syncAutoAnimationState();
       }
+      return;
+    }
+    while (walk.index < walk.path.length) {
+      const waypoint = walk.path[walk.index];
+      const dist = Math.hypot(waypoint.x - this.camera.position.x, waypoint.y - this.camera.position.z);
+      const arriveDist = walk.index < walk.path.length - 1 ? 0.24 : 0.12;
+      if (dist > arriveDist) break;
+      walk.index += 1;
+    }
+    if (walk.index >= walk.path.length) {
+      walk.turning = true;
       return;
     }
     const target = walk.path[walk.index];
     const dx = target.x - this.camera.position.x;
     const dz = target.y - this.camera.position.z;
     const distance = Math.hypot(dx, dz);
-    const arriveDist = walk.index < walk.path.length - 1 ? 0.22 : 0.12;
-    if (distance <= arriveDist) {
-      walk.index += 1;
-      if (walk.index >= walk.path.length) walk.turning = true;
-      return;
+    // Hadapkan kamera dengan halus ke titik depan rute (tanpa bobbing/goyang kamera);
+    // ayunan langkah hanya diterapkan pada gerakan tangan & keranjang.
+    const lookPoint = this.autoWalkLookPoint(walk, this.camera.position.x, this.camera.position.z);
+    const lookDx = lookPoint.x - this.camera.position.x;
+    const lookDz = lookPoint.y - this.camera.position.z;
+    if (Math.hypot(lookDx, lookDz) > 0.15) {
+      const desiredYaw = Math.atan2(-lookDx, -lookDz);
+      const yawDelta = Math.atan2(Math.sin(desiredYaw - this.yaw), Math.cos(desiredYaw - this.yaw));
+      const yawAlpha = 1 - Math.exp(-5.0 * delta);
+      const maxTurn = 2.4 * delta;
+      this.yaw += THREE.MathUtils.clamp(yawDelta * yawAlpha, -maxTurn, maxTurn);
     }
-    // Hadapkan badan ke arah langkah, lalu berjalan mengikuti rute aman yang sudah menghindari rak.
-    const desiredYaw = Math.atan2(-dx, -dz);
-    const yawDelta = Math.atan2(Math.sin(desiredYaw - this.yaw), Math.cos(desiredYaw - this.yaw));
-    this.yaw += yawDelta * Math.min(1, delta * 7);
     this.pitch = THREE.MathUtils.damp(this.pitch, 0, 4, delta);
     this.applyCameraRotation();
     const step = Math.min(WALK_SPEED * delta, distance);
@@ -1417,8 +1546,10 @@ export class BoutiqueEngine {
     const previousZ = this.camera.position.z;
     this.moveWithCollisions((dx / distance) * step, (dz / distance) * step, false, true);
     const moved = Math.hypot(this.camera.position.x - previousX, this.camera.position.z - previousZ);
+    const actualSpeed = delta > 0 ? moved / delta : 0;
+    const targetMotion = this.reducedMotion ? 0 : THREE.MathUtils.clamp(actualSpeed / WALK_SPEED, 0, 1);
     this.walkPhase = (this.walkPhase + moved * ((Math.PI * 2) / WALK_CYCLE_DISTANCE)) % (Math.PI * 2);
-    this.walkMotion = THREE.MathUtils.damp(this.walkMotion, this.reducedMotion ? 0 : 1, 12, delta);
+    this.walkMotion = THREE.MathUtils.damp(this.walkMotion, targetMotion, 12, delta);
     if (moved < step * 0.3) {
       walk.stuckFor += delta;
       if (walk.stuckFor > 0.8) {
@@ -1427,7 +1558,11 @@ export class BoutiqueEngine {
         const from = new THREE.Vector2(this.camera.position.x, this.camera.position.z);
         const raw = walk.replans > 2 ? null : this.findPath(from, walk.goal);
         if (!raw) {
+          // Bila terjebak setelah 2x replan, pindah langsung ke titik tujuan agar onArrive & kunci input tetap selesai bersih.
+          this.setView(new THREE.Vector3(walk.goal.x, EYE_HEIGHT, walk.goal.y), walk.lookAt);
           this.autoWalk = null;
+          walk.onArrive?.();
+          this.syncAutoAnimationState();
           return;
         }
         const smoothed = this.smoothPath(raw);
@@ -1540,6 +1675,9 @@ export class BoutiqueEngine {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.autoWalk = null;
+    this.autoSequenceActive = false;
+    this.autoAnimatingReported = false;
     this.warmupResolve?.();
     cancelAnimationFrame(this.frameId);
     this.frameId = 0;

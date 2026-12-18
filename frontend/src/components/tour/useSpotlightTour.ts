@@ -6,10 +6,30 @@ import { measureTourTargetBox, resolveTourSelector } from "./tour-layout";
 import type { TourStep, TourTargetBox, ViewportSize } from "./types";
 
 const TOUR_START_EVENT = "virtualy:start-tour";
+const TOUR_CONTROL_EVENT = "virtualy:control-tour";
+const VIRTY_PANEL_TOUR_KEY = "virtualy:tour:virty-panel:v1";
+const PANEL_TOUR_KEYS = new Set([
+  VIRTY_PANEL_TOUR_KEY,
+  "virtualy:tour:store-designer:v1",
+  "virtualy:tour:product-studio:v1",
+  "virtualy:tour:create-store:v1",
+  "virtualy:tour:cashier:v1",
+]);
+
+export type SpotlightTourOperation = "start" | "stop" | "next" | "prev";
+export type SpotlightTourTarget = "page" | "virty";
 
 export function triggerSpotlightTour(storageKey: string) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(TOUR_START_EVENT, { detail: { key: storageKey } }));
+}
+
+export function controlSpotlightTour(
+  operation: SpotlightTourOperation,
+  target: SpotlightTourTarget = "page",
+) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(TOUR_CONTROL_EVENT, { detail: { operation, target } }));
 }
 
 export function useSpotlightTour({
@@ -211,6 +231,28 @@ export function useSpotlightTour({
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [open, skip, next, prev]);
+
+  useEffect(() => {
+    const onControlEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ operation?: SpotlightTourOperation; target?: SpotlightTourTarget }>).detail;
+      const op = detail?.operation;
+      if (!op) return;
+      const target = detail?.target ?? "page";
+      const isVirtyTour = storageKey === VIRTY_PANEL_TOUR_KEY;
+      const isPageTour = !PANEL_TOUR_KEYS.has(storageKey);
+      if (op === "start") {
+        const matchesTarget = target === "virty" ? isVirtyTour : isPageTour;
+        if (matchesTarget && activeAllowed && steps.length > 0) restart();
+        return;
+      }
+      if (!open) return;
+      if (op === "stop") skip();
+      else if (op === "next") next(false);
+      else if (op === "prev") prev(false);
+    };
+    window.addEventListener(TOUR_CONTROL_EVENT, onControlEvent);
+    return () => window.removeEventListener(TOUR_CONTROL_EVENT, onControlEvent);
+  }, [storageKey, activeAllowed, steps.length, open, restart, skip, next, prev]);
 
   return { open, stepIndex, currentStep, direction, instant, targetBox, viewport, restart, next, prev, goTo, skip };
 }

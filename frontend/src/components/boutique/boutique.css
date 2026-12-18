@@ -1953,3 +1953,43 @@
   align-items: center;
   gap: 6px;
 }
+
+/* Kunci tombol header & tampilkan penanda saat animasi otomatis berjalan. */
+.boutique-header--locked,
+.boutique-header--locked * {
+  pointer-events: none !important;
+}
+
+.boutique-header--locked .boutique-brand,
+.boutique-header--locked .boutique-actions {
+  opacity: 0.6;
+  transition: opacity 160ms ease;
+}
+
+.boutique-autowalk-pill {
+  position: absolute;
+  z-index: 10;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 9px 16px;
+  border: 1px solid rgba(143, 205, 243, 0.55);
+  border-radius: 999px;
+  background: rgba(29, 53, 87, 0.92);
+  color: #fff;
+  font: 600 12px/1.2 var(--font-poppins), sans-serif;
+  box-shadow: 0 10px 26px rgba(13, 24, 41, 0.25);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+}
+
+.boutique-autowalk-pill svg {
+  width: 15px;
+  height: 15px;
+  color: #8fcdf3;
+  flex: none;
+}

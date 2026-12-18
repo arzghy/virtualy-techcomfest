@@ -30,12 +30,13 @@ export function formatStoreTitle(slug: string): string {
 export function buildTryOnHref(
   storeSlug: string,
   mode: FittingMode,
-  options?: { storeId?: string; wear?: string; cam?: string },
+  options?: { storeId?: string; wear?: string; cam?: string; upload?: boolean },
 ): string {
   const params = new URLSearchParams();
   if (options?.storeId) params.set("toko", options.storeId);
   if (options?.wear) params.set("wear", options.wear);
   if (options?.cam) params.set("cam", options.cam);
+  if (options?.upload) params.set("upload", "1");
   const qs = params.toString();
   return `/simulation/${encodeURIComponent(storeSlug)}/tryon/${mode}${qs ? `?${qs}` : ""}`;
 }

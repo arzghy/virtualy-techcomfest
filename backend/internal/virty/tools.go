@@ -538,6 +538,14 @@ func (e *executor) Run(ctx context.Context, name string, args json.RawMessage) (
 		result, err = e.downloadPhoto(ctx, args)
 	case "camera":
 		result, err = e.camera(ctx, args)
+	case "set_theme":
+		result, err = e.setTheme(ctx, args)
+	case "control_audio":
+		result, err = e.controlAudio(ctx, args)
+	case "control_tour":
+		result, err = e.controlTour(ctx, args)
+	case "upload_tryon_photo":
+		result, err = e.uploadTryOnPhoto(ctx, args)
 	case "logout":
 		result, err = e.logout(ctx, args)
 	default:

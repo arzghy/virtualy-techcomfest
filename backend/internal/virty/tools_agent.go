@@ -91,10 +91,10 @@ func AgentTools() []Tool {
 		},
 		{
 			Name:        "visit_store",
-			Description: "Buka toko 3D (pindah halaman ke butik). Tanpa store_id dan store_name, tool ini membuka toko milik pengguna sendiri — itulah yang dipakai untuk \"buka toko saya\". Jangan tanya nama toko bila pengguna menyebut tokonya sendiri.",
+			Description: "Buka atau pindah langsung ke toko 3D (bisa langsung dari toko lain tanpa perlu exit_store dulu). Tanpa store_id dan store_name, tool ini membuka toko milik pengguna sendiri — itulah yang dipakai untuk \"buka toko saya\". Jangan tanya nama toko bila pengguna menyebut tokonya sendiri.",
 			Parameters: object(map[string]any{
 				"store_id":   strParam("UUID toko. Kosongkan untuk toko milik pengguna sendiri."),
-				"store_name": strParam("Nama toko lain bila UUID tidak diketahui."),
+				"store_name": strParam("Nama toko tujuan bila UUID tidak diketahui."),
 			}),
 		},
 		{
@@ -231,6 +231,33 @@ func AgentTools() []Tool {
 			Parameters: object(map[string]any{
 				"operation": enumParam("Operasi kamera.", "on", "off", "flip"),
 			}, "operation"),
+		},
+		{
+			Name:        "set_theme",
+			Description: "Ubah tema tampilan aplikasi antara mode pagi/terang (light) dan mode malam/gelap (dark), atau balik tema sekarang (toggle). Berlaku di semua halaman dan otomatis mengubah pencahayaan Pagi/Malam toko 3D.",
+			Parameters: object(map[string]any{
+				"mode": enumParam("Mode tema tujuan.", "light", "dark", "toggle"),
+			}, "mode"),
+		},
+		{
+			Name:        "control_audio",
+			Description: "Kendalikan musik latar butik (audio lounge): on (nyalakan), off (matikan), atau toggle (balik status). Berlaku di semua halaman.",
+			Parameters: object(map[string]any{
+				"operation": enumParam("Operasi musik latar.", "on", "off", "toggle"),
+			}, "operation"),
+		},
+		{
+			Name:        "control_tour",
+			Description: "Kendalikan panduan interaktif (Spotlight Onboarding Tour): start (mulai/putar ulang), next (langkah berikutnya), prev (langkah sebelumnya), atau stop (tutup/lewati panduan). Target bawaan adalah panduan halaman aktif (page), atau virty untuk panduan panel chat Virty.",
+			Parameters: object(map[string]any{
+				"operation": enumParam("Operasi panduan spotlight.", "start", "stop", "next", "prev"),
+				"target":    enumParam("Panduan yang dikendalikan: page (halaman aktif, bawaan) atau virty (panel chat Virty).", "page", "virty"),
+			}, "operation"),
+		},
+		{
+			Name:        "upload_tryon_photo",
+			Description: "Buka mode Photo Try-On dan pemilih file untuk mengunggah foto diri seluruh badan. Berlaku saat pengguna di ruang coba atau di dalam toko 3D (otomatis diarahkan ke mode Foto ruang coba).",
+			Parameters:  object(map[string]any{}),
 		},
 		{
 			Name:        "logout",
@@ -638,8 +665,15 @@ func (e *executor) visitStore(ctx context.Context, args json.RawMessage) (any, e
 	if err != nil {
 		return nil, err
 	}
+	if store.ID == e.activeID && e.view == "store" {
+		return map[string]any{"status": "already_in_store", "store": store.Name}, nil
+	}
+	status := "opening_store"
+	if e.view == "store" && e.activeID != "" {
+		status = "switching_store"
+	}
 	e.actions = append(e.actions, UIAction{Type: "VISIT_STORE", StoreID: store.ID, StoreName: store.Name})
-	return map[string]any{"status": "opening_store", "store": store.Name}, nil
+	return map[string]any{"status": status, "store": store.Name}, nil
 }
 
 func (e *executor) showStoreOnMap(ctx context.Context, args json.RawMessage) (any, error) {
@@ -1108,6 +1142,84 @@ func (e *executor) camera(_ context.Context, args json.RawMessage) (any, error) 
 	}
 	e.actions = append(e.actions, UIAction{Type: "CAMERA", StoreID: e.activeID, CameraOp: op})
 	return map[string]any{"status": "camera_" + op}, nil
+}
+
+func (e *executor) setTheme(_ context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		Mode string `json:"mode"`
+	}
+	if err := decodeArgs(args, &in); err != nil {
+		return nil, err
+	}
+	mode := strings.ToLower(strings.TrimSpace(in.Mode))
+	switch mode {
+	case "light", "dark", "toggle":
+	default:
+		return nil, failure("INVALID_THEME", "mode harus light, dark, atau toggle.")
+	}
+	e.actions = append(e.actions, UIAction{Type: "SET_THEME", ThemeMode: mode})
+	return map[string]any{"status": "theme_changed", "mode": mode}, nil
+}
+
+func (e *executor) controlAudio(_ context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		Operation string `json:"operation"`
+	}
+	if err := decodeArgs(args, &in); err != nil {
+		return nil, err
+	}
+	op := strings.ToLower(strings.TrimSpace(in.Operation))
+	switch op {
+	case "on", "off", "toggle":
+	default:
+		return nil, failure("INVALID_OPERATION", "operation harus on, off, atau toggle.")
+	}
+	e.actions = append(e.actions, UIAction{Type: "CONTROL_AUDIO", AudioOp: op})
+	return map[string]any{"status": "audio_" + op, "operation": op}, nil
+}
+
+func (e *executor) controlTour(_ context.Context, args json.RawMessage) (any, error) {
+	var in struct {
+		Operation string `json:"operation"`
+		Target    string `json:"target"`
+	}
+	if err := decodeArgs(args, &in); err != nil {
+		return nil, err
+	}
+	op := strings.ToLower(strings.TrimSpace(in.Operation))
+	switch op {
+	case "start", "stop", "next", "prev":
+	default:
+		return nil, failure("INVALID_OPERATION", "operation harus start, stop, next, atau prev.")
+	}
+	target := strings.ToLower(strings.TrimSpace(in.Target))
+	if target == "" {
+		target = "page"
+	}
+	switch target {
+	case "page", "virty":
+	default:
+		return nil, failure("INVALID_TARGET", "target harus page atau virty.")
+	}
+	e.actions = append(e.actions, UIAction{Type: "CONTROL_TOUR", TourOp: op, TourTarget: target})
+	return map[string]any{"status": "tour_" + op, "target": target}, nil
+}
+
+func (e *executor) uploadTryOnPhoto(ctx context.Context, _ json.RawMessage) (any, error) {
+	if e.view != "tryon" && e.view != "store" {
+		return nil, failure("NOT_IN_STORE_OR_TRYON", "Unggah foto coba hanya bisa dibuka dari dalam toko 3D atau ruang coba. Kunjungi toko dulu lewat visit_store.")
+	}
+	action := UIAction{Type: "UPLOAD_TRYON_PHOTO", StoreID: e.activeID}
+	if e.activeID != "" {
+		if store, err := e.resolveStore(ctx, e.activeID, ""); err == nil {
+			action.StoreName = store.Name
+		}
+	}
+	e.actions = append(e.actions, action)
+	return map[string]any{
+		"status":  "opening_photo_upload",
+		"message": "Mode Photo Try-On dan pemilih foto diri dibuka. Bila dialog file tidak terbuka otomatis karena aturan browser, minta pengguna menekan tombol Pilih/Ganti foto.",
+	}, nil
 }
 
 // logout tidak menyentuh database: penutupan sesi Supabase dilakukan frontend

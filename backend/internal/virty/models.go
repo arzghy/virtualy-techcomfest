@@ -207,10 +207,12 @@ type StoreFiltersContext struct {
 }
 
 // ChatContext menjelaskan layar yang sedang dibuka pengguna beserta isi
-// keranjang, pakaian yang dipakai, dan filter yang aktif.
+// keranjang, pakaian yang dipakai, tema tampilan, audio, dan filter yang aktif.
 type ChatContext struct {
 	ActiveView        string               `json:"active_view"`
 	ActiveStoreID     string               `json:"active_store_id"`
+	Theme             string               `json:"theme,omitempty"`
+	AudioPlaying      *bool                `json:"audio_playing,omitempty"`
 	UserLat           *float64             `json:"user_lat"`
 	UserLng           *float64             `json:"user_lng"`
 	Cart              []CartItem           `json:"cart"`
@@ -256,7 +258,8 @@ type ChatRequest struct {
 // SHOW_STORE_ON_MAP, VISIT_STORE, APPLY_STORE_FILTERS, FOCUS_PRODUCT,
 // ADD_TO_CART, UPDATE_CART, REMOVE_FROM_CART, CLEAR_CART, TRY_ON, EXIT_STORE,
 // OPEN_CART, WALK_TO, OPEN_PAGE, EXIT_TRYON, REMOVE_GARMENT, LOCATE_ME,
-// SET_MAP_VIEW, TAKE_HD_PHOTO, DOWNLOAD_PHOTO, CAMERA, LOGOUT.
+// SET_MAP_VIEW, TAKE_HD_PHOTO, DOWNLOAD_PHOTO, CAMERA, SET_THEME,
+// CONTROL_AUDIO, CONTROL_TOUR, UPLOAD_TRYON_PHOTO, LOGOUT.
 type UIAction struct {
 	Type          string   `json:"type"`
 	StoreID       string   `json:"storeId"`
@@ -291,6 +294,14 @@ type UIAction struct {
 	Pitch *float64 `json:"pitch,omitempty"`
 	// CAMERA: operasi kamera ruang coba — "on", "off", atau "flip".
 	CameraOp string `json:"cameraOp,omitempty"`
+	// SET_THEME: tema tampilan — "light", "dark", atau "toggle".
+	ThemeMode string `json:"themeMode,omitempty"`
+	// CONTROL_AUDIO: musik latar butik — "on", "off", atau "toggle".
+	AudioOp string `json:"audioOp,omitempty"`
+	// CONTROL_TOUR: panduan spotlight — operation "start", "stop", "next", "prev";
+	// target "page" (bawaan) atau "virty".
+	TourOp     string `json:"tourOp,omitempty"`
+	TourTarget string `json:"tourTarget,omitempty"`
 }
 
 // PendingProduct adalah satu produk dalam konfirmasi hapus massal.

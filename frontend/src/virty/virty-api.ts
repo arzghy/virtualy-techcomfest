@@ -70,6 +70,10 @@ export interface VirtyServerAction {
     | "TAKE_HD_PHOTO"
     | "DOWNLOAD_PHOTO"
     | "CAMERA"
+    | "SET_THEME"
+    | "CONTROL_AUDIO"
+    | "CONTROL_TOUR"
+    | "UPLOAD_TRYON_PHOTO"
     | "LOGOUT";
   storeId: string;
   storeName?: string;
@@ -101,6 +105,13 @@ export interface VirtyServerAction {
   pitch?: number;
   /** CAMERA: operasi kamera ruang coba. */
   cameraOp?: "on" | "off" | "flip";
+  /** SET_THEME: mode tema tampilan. */
+  themeMode?: "light" | "dark" | "toggle";
+  /** CONTROL_AUDIO: operasi musik latar butik. */
+  audioOp?: "on" | "off" | "toggle";
+  /** CONTROL_TOUR: operasi & target Spotlight Onboarding Tour. */
+  tourOp?: "start" | "stop" | "next" | "prev";
+  tourTarget?: "page" | "virty";
 }
 
 export interface VirtyPendingProduct {
@@ -163,6 +174,8 @@ export interface VirtyStoreFilters {
 export interface VirtyContext {
   active_view: "dashboard" | "store" | "tryon" | "orders" | "voucher" | "profile" | "home";
   active_store_id?: string;
+  theme?: "light" | "dark";
+  audio_playing?: boolean;
   user_lat?: number;
   user_lng?: number;
   cart?: VirtyCartItem[];
@@ -458,5 +471,9 @@ export const TOOL_LABELS: Record<string, string> = {
   take_hd_photo: "Mengambil Foto HD",
   download_photo: "Mengunduh foto",
   camera: "Mengendalikan kamera",
+  set_theme: "Mengubah tema tampilan",
+  control_audio: "Mengatur musik latar",
+  control_tour: "Mengendalikan panduan",
+  upload_tryon_photo: "Membuka unggah foto coba",
   logout: "Menutup sesi",
 };

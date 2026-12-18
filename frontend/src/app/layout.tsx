@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bitter, Poppins } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { BoutiqueAudioProvider } from "@/components/audio-provider";
 import { AuthSessionGuard } from "@/components/auth/AuthSessionGuard";
 import { themeInitializationScript } from "@/lib/theme";
 import "./globals.css";
@@ -26,6 +27,11 @@ export const metadata: Metadata = {
   },
   description:
     "Platform toko virtual untuk menemukan dan mengembangkan fesyen UMKM Indonesia.",
+  icons: {
+    icon: [{ url: "/images/virty/head.webp", type: "image/webp" }],
+    shortcut: "/images/virty/head.webp",
+    apple: "/images/virty/head.webp",
+  },
 };
 
 export const viewport: Viewport = {
@@ -47,8 +53,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className={`${bitter.variable} ${poppins.variable} font-sans`}>
         <ThemeProvider>
-          <AuthSessionGuard />
-          {children}
+          <BoutiqueAudioProvider>
+            <AuthSessionGuard />
+            {children}
+          </BoutiqueAudioProvider>
         </ThemeProvider>
       </body>
     </html>

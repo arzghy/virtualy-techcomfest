@@ -124,9 +124,10 @@ export function TryOnExperience({
       .values(),
   );
 
-  // Virty bisa mengarahkan ke ruang coba dengan ?wear=<productId> atau ?cam=on|flip.
+  // Virty bisa mengarahkan ke ruang coba dengan ?wear=<productId>, ?cam=on|flip, atau ?upload=1.
   const camApplied = useRef(false);
   const wearApplied = useRef(false);
+  const uploadApplied = useRef(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const cam = params.get("cam");
@@ -137,13 +138,30 @@ export function TryOnExperience({
       const nextQuery = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`);
     }
+    const upload = params.get("upload");
+    if (!uploadApplied.current && upload === "1" && mode === "photo") {
+      uploadApplied.current = true;
+      params.delete("upload");
+      const nextQuery = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`);
+      window.setTimeout(() => photoRef.current?.openPhotoPicker(), 80);
+    }
     const wear = params.get("wear");
-    if (wearApplied.current || !wear || cartItems.length === 0) return;
-    const product = cartItems.find((item) => item.id === wear);
-    if (!product) return;
-    wearApplied.current = true;
-    setWorn((current) => ({ ...current, [slotForCategory(product.category)]: product.id }));
-  }, [cartItems]);
+    if (wearApplied.current || !wear) return;
+    const fromCart = cartItems.find((item) => item.id === wear);
+    if (fromCart) {
+      wearApplied.current = true;
+      setWorn((current) => ({ ...current, [slotForCategory(fromCart.category)]: fromCart.id }));
+      return;
+    }
+    const fromStore = storeProducts?.find((item) => item.id === wear && item.stock > 0);
+    if (fromStore) {
+      wearApplied.current = true;
+      const nextCart = [...cartItems, fromStore];
+      if (saveStoredCart(nextCart, cartScope).ok) setCartItems(nextCart);
+      setWorn((current) => ({ ...current, [slotForCategory(fromStore.category)]: fromStore.id }));
+    }
+  }, [cartItems, storeProducts, cartScope, mode]);
 
   const handleAutoCameraHandled = useCallback(() => setAutoCameraOp(null), []);
 
@@ -186,6 +204,31 @@ export function TryOnExperience({
   const activeRouteStoreId = storeId ?? (isRemoteStore(cartScope) ? cartScope : undefined);
 
   useVirtyActions((action) => {
+    // Bila aksi ditujukan ke toko lain, hentikan kamera dan serahkan navigasi ke VirtyWidget.
+    if (
+      action.storeId &&
+      activeRouteStoreId &&
+      action.storeId !== activeRouteStoreId &&
+      (action.type === "VISIT_STORE" ||
+        action.type === "FOCUS_PRODUCT" ||
+        action.type === "ADD_TO_CART" ||
+        action.type === "TRY_ON" ||
+        action.type === "UPDATE_CART" ||
+        action.type === "REMOVE_FROM_CART" ||
+        action.type === "CLEAR_CART")
+    ) {
+      cameraRef.current?.stopCamera();
+      return false;
+    }
+    if (action.type === "UPLOAD_TRYON_PHOTO") {
+      if (mode === "photo") {
+        photoRef.current?.openPhotoPicker();
+      } else {
+        cameraRef.current?.stopCamera();
+        router.push(buildTryOnHref(storeSlug, "photo", { storeId: activeRouteStoreId, upload: true }));
+      }
+      return true;
+    }
     if (action.type === "REMOVE_GARMENT") {
       if (action.productId) {
         const productId = action.productId;

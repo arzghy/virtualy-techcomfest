@@ -21,6 +21,7 @@ type Sizes = Record<string, string>;
 
 export interface PhotoFittingRoomHandle {
   download: () => void;
+  openPhotoPicker: () => void;
 }
 
 const EMPTY_OUTFIT: Outfit = { top: null, bottom: null, shoes: null };
@@ -240,7 +241,13 @@ export const PhotoFittingRoom = forwardRef<
     link.click();
   }, [shown, storeName]);
 
-  useImperativeHandle(ref, () => ({ download }), [download]);
+  const openPhotoPicker = useCallback(() => {
+    if (busy) return;
+    fileRef.current?.click();
+    setNotice("Pilih foto seluruh badan untuk dicoba. Jika jendela file tidak terbuka otomatis, tekan tombol Pilih/Ganti foto.");
+  }, [busy]);
+
+  useImperativeHandle(ref, () => ({ download, openPhotoPicker }), [download, openPhotoPicker]);
 
   const stageEmpty = !photo;
 

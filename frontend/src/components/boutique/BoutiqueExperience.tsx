@@ -67,7 +67,7 @@ import {
   BOUTIQUE_TOUR_KEY,
   buildBoutiqueTourSteps,
 } from "@/components/tour/boutique-tour-steps";
-import { consumeQueuedVirtyAction, runVirtyAction, useVirtyActions, type VirtyContext } from "@/virty/virty-api";
+import { consumeQueuedVirtyAction, queueVirtyAction, runVirtyAction, useVirtyActions, type VirtyContext } from "@/virty/virty-api";
 import { ProductStudio } from "./ProductStudio";
 import { StoreDesigner } from "./StoreDesigner";
 import { StoreSwitcher } from "./StoreSwitcher";
@@ -167,7 +167,11 @@ export function BoutiqueExperience({
   const [studioOpen, setStudioOpen] = useState(false);
   const [selected, setSelected] = useState<BoutiqueProduct | null>(null);
   const [cartItems, setCartItems] = useState<BoutiqueProduct[]>([]);
+  const cartItemsRef = useRef<BoutiqueProduct[]>(cartItems);
+  cartItemsRef.current = cartItems;
   const [cartOpen, setCartOpen] = useState(false);
+  const [autoAnimating, setAutoAnimating] = useState(false);
+  const [autoAnimLabel, setAutoAnimLabel] = useState("Berjalan otomatis…");
   const [fittingRoomNearby, setFittingRoomNearby] = useState(false);
   const [cashierNearby, setCashierNearby] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -201,6 +205,7 @@ export function BoutiqueExperience({
     blocked:
       loadingSamples ||
       isPortraitBlocked ||
+      autoAnimating ||
       studioOpen ||
       designerOpen ||
       cartOpen ||
@@ -344,6 +349,11 @@ export function BoutiqueExperience({
             },
             onLookModeChange: (locked) => {
               if (active) setLookLocked(locked);
+            },
+            onAutoAnimationChange: (running) => {
+              if (!active) return;
+              setAutoAnimating(running);
+              if (!running) setAutoAnimLabel("Berjalan otomatis…");
             },
             onError: (message) => {
               if (active) setError(message);
@@ -521,6 +531,8 @@ export function BoutiqueExperience({
   }, [storeId]);
 
   const goToCategory = useCallback((category: GarmentCategoryId) => {
+    setSelected(null);
+    setAutoAnimLabel(`Berjalan menuju rak ${CATEGORY_BY_ID[category]?.label ?? ""}…`);
     engineRef.current?.walkToCategory(category);
   }, []);
 
@@ -542,7 +554,7 @@ export function BoutiqueExperience({
   }, []);
 
   useEffect(() => {
-    if (!lookLocked && !cartOpen) return;
+    if ((!lookLocked && !cartOpen) || autoAnimating) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== "f" || event.repeat) return;
       const target = event.target as HTMLElement | null;
@@ -556,7 +568,7 @@ export function BoutiqueExperience({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [lookLocked, cartOpen, closeCart]);
+  }, [lookLocked, cartOpen, closeCart, autoAnimating]);
 
   const selectedSizes = selected ? parseSizes(selected.sizes) : [];
   const selectedInCart = selected ? cartItems.filter((item) => item.id === selected.id).length : 0;
@@ -663,8 +675,8 @@ export function BoutiqueExperience({
     setCartOpen(false);
     cartReturnsToLook.current = false;
     setSelected(null);
+    setAutoAnimLabel("Berjalan menuju meja kasir…");
     engineRef.current?.walkToCashier();
-    engineRef.current?.enterLookMode();
   }, []);
 
   const openCheckout = useCallback(() => {
@@ -740,10 +752,52 @@ export function BoutiqueExperience({
 
 
 
-  // Virty mengendalikan toko ini: rak 3D, keranjang, ruang coba, dan navigasi.
+  // Virty mengendalikan toko ini: rak 3D, keranjang, ruang coba, dan navigasi (termasuk pindah langsung ke toko lain).
   useVirtyActions((action) => {
     const engine = engineRef.current;
-    if (!engine || !storeId || action.storeId !== storeId) return false;
+    if (!engine) return false;
+    if (action.type === "UPLOAD_TRYON_PHOTO") {
+      engine.exitLookMode();
+      const saved = saveStoredCart(cartItems, storeId);
+      if (!saved.ok) {
+        setError(saved.message);
+        return true;
+      }
+      const params = new URLSearchParams({ upload: "1" });
+      if (store) params.set("toko", store.id);
+      router.push(`/simulation/${currentSlug}/tryon/photo?${params.toString()}`);
+      return true;
+    }
+    // Pindah langsung dari Toko A ke Toko B (tanpa perlu kembali ke peta dulu).
+    if (action.storeId && storeId && action.storeId !== storeId) {
+      if (action.type === "VISIT_STORE" && action.storeName) {
+        engine.exitLookMode();
+        setSelected(null);
+        setCartOpen(false);
+        setStudioOpen(false);
+        setDesignerOpen(false);
+        setCheckoutOpen(false);
+        router.push(`/simulation/${storeSlug(action.storeName)}`);
+        return true;
+      }
+      if ((action.type === "FOCUS_PRODUCT" || action.type === "ADD_TO_CART") && action.storeName) {
+        engine.exitLookMode();
+        queueVirtyAction(action);
+        router.push(`/simulation/${storeSlug(action.storeName)}`);
+        return true;
+      }
+      if (action.type === "TRY_ON" && action.storeName) {
+        engine.exitLookMode();
+        const slug = storeSlug(action.storeName);
+        const params = new URLSearchParams({ toko: action.storeId });
+        if (action.productId) params.set("wear", action.productId);
+        const targetMode = action.productId ? "camera" : "photo";
+        router.push(`/simulation/${slug}/tryon/${targetMode}?${params.toString()}`);
+        return true;
+      }
+      return false;
+    }
+    if (!storeId || action.storeId !== storeId) return false;
     if (action.type === "REFRESH_3D_STORE") {
       void refreshRack(action.focusCategory);
       return true;
@@ -760,31 +814,50 @@ export function BoutiqueExperience({
           })
           .catch(() => undefined);
       };
-      if (action.focusCategory) engine.walkToCategory(action.focusCategory, openDetail);
-      else openDetail();
+      if (action.focusCategory) {
+        setAutoAnimLabel(`Berjalan menuju ${action.productName ?? "produk"}…`);
+        engine.walkToCategory(action.focusCategory, openDetail);
+      } else {
+        openDetail();
+      }
       return true;
     }
     if (action.type === "WALK_TO") {
       // Virty mengantar avatar berjalan; tutup panel detail agar pemandangan jelas.
       setSelected(null);
-      if (action.destination === "cashier") engine.walkToCashier();
-      else if (action.destination === "fitting_room") engine.walkToFittingRoom();
-      else if (action.destination === "entrance") engine.walkToMain();
-      else if (action.focusCategory) engine.walkToCategory(action.focusCategory);
+      if (action.destination === "cashier") {
+        setAutoAnimLabel("Berjalan menuju meja kasir…");
+        engine.walkToCashier();
+      } else if (action.destination === "fitting_room") {
+        setAutoAnimLabel("Berjalan menuju ruang coba…");
+        engine.walkToFittingRoom();
+      } else if (action.destination === "entrance") {
+        setAutoAnimLabel("Berjalan menuju pintu masuk…");
+        engine.walkToMain();
+      } else if (action.focusCategory) {
+        setAutoAnimLabel(`Berjalan menuju rak ${CATEGORY_BY_ID[action.focusCategory]?.label ?? ""}…`);
+        engine.walkToCategory(action.focusCategory);
+      }
       return true;
     }
     if (action.type === "ADD_TO_CART") {
       if (!action.productId) return true;
       const productId = action.productId;
       const quantity = Math.max(1, Math.min(action.quantity ?? 1, MAX_UNITS_PER_LINE));
+      setSelected(null);
+      setCartOpen(false);
+      setStudioOpen(false);
+      setDesignerOpen(false);
+      setCheckoutOpen(false);
       void loadProducts(storeId)
-        .then((items) => {
+        .then(async (items) => {
           const product = items.find((item) => item.id === productId);
           if (!product) {
             setNotice("Produk itu sudah tidak ada di rak.");
             return;
           }
-          const inCart = cartItems.filter((item) => item.id === product.id).length;
+          const currentCart = cartItemsRef.current;
+          const inCart = currentCart.filter((item) => item.id === product.id).length;
           const available = Math.max(0, product.stock - inCart);
           if (available <= 0) {
             setNotice(`Stok ${product.name} sudah habis di keranjang.`);
@@ -792,11 +865,30 @@ export function BoutiqueExperience({
           }
           const count = Math.min(quantity, available);
           const item: BoutiqueProduct = { ...product, selectedSize: action.size || undefined };
-          const nextCart = [...cartItems, ...Array.from({ length: count }, () => item)];
-          persistCart(nextCart);
-          engine.syncCart(nextCart);
-          if (action.focusCategory) engine.walkToCategory(action.focusCategory);
-          setNotice(`${count > 1 ? `${count}× ` : ""}${product.name}${action.size ? ` (${action.size})` : ""} masuk keranjang.`);
+          await engine.restoreUploadedProducts([product]);
+          setAutoAnimLabel(`Mengambil ${product.name} ke keranjang…`);
+          const started = engine.walkAndTakeProductToCart(product.id, count, {
+            onItemTaken: () => {
+              const nextCart = [...cartItemsRef.current, item];
+              cartItemsRef.current = nextCart;
+              persistCart(nextCart);
+            },
+            onComplete: () => {
+              setNotice(
+                `${count > 1 ? `${count}× ` : ""}${product.name}${action.size ? ` (${action.size})` : ""} masuk keranjang.`,
+              );
+            },
+          });
+          if (!started) {
+            const nextCart = [...cartItemsRef.current, ...Array.from({ length: count }, () => item)];
+            cartItemsRef.current = nextCart;
+            persistCart(nextCart);
+            engine.syncCart(nextCart);
+            if (action.focusCategory) engine.walkToCategory(action.focusCategory);
+            setNotice(
+              `${count > 1 ? `${count}× ` : ""}${product.name}${action.size ? ` (${action.size})` : ""} masuk keranjang.`,
+            );
+          }
         })
         .catch(() => setNotice("Keranjang belum bisa diisi. Coba lagi."));
       return true;
@@ -988,7 +1080,11 @@ export function BoutiqueExperience({
         </div>
       ) : null}
 
-      <header className="boutique-header">
+      <header
+        className={`boutique-header${autoAnimating ? " boutique-header--locked" : ""}`}
+        inert={autoAnimating}
+        aria-disabled={autoAnimating || undefined}
+      >
         {store ? (
           <div className="boutique-brand boutique-brand--store">
             <Link
@@ -1001,6 +1097,18 @@ export function BoutiqueExperience({
               <span className="action-button__label">Peta</span>
             </Link>
             <StoreSwitcher storeId={store.id} storeName={store.name} ratingLabel={store.ratingLabel} />
+          </div>
+        ) : !embedded ? (
+          <div className="boutique-brand boutique-brand--store">
+            <Link
+              href="/dashboard"
+              className="boutique-back"
+              aria-label="Kembali ke peta dashboard"
+            >
+              <ArrowLeft aria-hidden="true" />
+              <span className="action-button__label">Peta</span>
+            </Link>
+            <StoreSwitcher storeId="" storeName="Butik Danau" ratingLabel="Simulasi contoh" />
           </div>
         ) : (
           <div className="boutique-brand">
@@ -1021,7 +1129,7 @@ export function BoutiqueExperience({
           </div>
         )}
         <div className="boutique-actions">
-          {store ? null : (
+          {store || !embedded ? null : (
             <span className="boutique-store">
               <MapPin aria-hidden="true" />
               <span>Butik Danau</span>
@@ -1400,7 +1508,14 @@ export function BoutiqueExperience({
         </aside>
       ) : null}
 
-      {fittingRoomNearby ? (
+      {autoAnimating ? (
+        <div className="boutique-autowalk-pill" role="status" aria-live="polite">
+          <Navigation aria-hidden="true" />
+          <span>{autoAnimLabel}</span>
+        </div>
+      ) : null}
+
+      {fittingRoomNearby && !autoAnimating ? (
         <button className="fitting-room-action" type="button" onClick={enterFittingRoom}>
           <DoorOpen aria-hidden="true" />
           <span>
@@ -1410,7 +1525,7 @@ export function BoutiqueExperience({
         </button>
       ) : null}
 
-      {cashierNearby && cartItems.length > 0 && !checkoutOpen ? (
+      {!autoAnimating && cashierNearby && cartItems.length > 0 && !checkoutOpen ? (
         <button className="fitting-room-action cashier-action" type="button" onClick={openCheckout}>
           <ScanLine aria-hidden="true" />
           <span>
@@ -1418,7 +1533,7 @@ export function BoutiqueExperience({
             <small>Tekan Enter atau klik meja kasir · {formatRupiah(cartTotal)}</small>
           </span>
         </button>
-      ) : !cashierNearby && cartItems.length > 0 && !fittingRoomNearby && !checkoutOpen && !cartOpen && !selected ? (
+      ) : !autoAnimating && !cashierNearby && cartItems.length > 0 && !fittingRoomNearby && !checkoutOpen && !cartOpen && !selected ? (
         <button className="fitting-room-action cashier-action cashier-action--goto" type="button" onClick={goToCashier}>
           <Navigation aria-hidden="true" />
           <span>
@@ -1429,7 +1544,7 @@ export function BoutiqueExperience({
       ) : null}
 
       <TouchJoystick
-        hidden={Boolean(selected) || cartOpen || studioOpen || checkoutOpen || designerOpen || tour.open || isPortraitBlocked || loadingSamples}
+        hidden={Boolean(selected) || cartOpen || studioOpen || checkoutOpen || designerOpen || tour.open || isPortraitBlocked || loadingSamples || autoAnimating}
         onMove={moveWithStick}
       />
 
@@ -1492,6 +1607,7 @@ export function BoutiqueExperience({
           getContext={virtyContext}
           canManageProducts={Boolean(store?.isOwner) && isRemoteStore(storeId)}
           anchorClassName="bottom-4 right-4"
+          interactionLocked={autoAnimating}
         />
       ) : null}
 

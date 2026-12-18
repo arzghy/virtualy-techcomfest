@@ -322,6 +322,35 @@ export class DisplayRacks {
     return { position, target };
   }
 
+  /** Titik berdiri & arah pandang tepat di depan satu produk tertentu pada raknya. */
+  getProductStandingView(productId: string): { position: THREE.Vector3; target: THREE.Vector3 } | null {
+    const slot = this.productSlots.get(productId);
+    if (!slot) return null;
+    const unit = this.units.get(slot.category);
+    if (!unit) return null;
+    this.group.updateMatrixWorld(true);
+    const object = slot.anchor.children[0];
+    const target = object
+      ? new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3())
+      : slot.anchor.getWorldPosition(new THREE.Vector3());
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(
+      unit.group.getWorldQuaternion(new THREE.Quaternion()),
+    );
+    const rackDepth = slot.category === "sepatu" ? SHOE_RACK_DEPTH : RACK_DEPTH;
+    const unitPos = unit.group.getWorldPosition(new THREE.Vector3());
+    // Sejajarkan posisi berdiri sedikit mengikuti posisi horizontal produk, tetap di sisi depan rak.
+    const lateral = target.clone().sub(unitPos);
+    lateral.y = 0;
+    const forwardOffset = lateral.dot(forward);
+    lateral.addScaledVector(forward, -forwardOffset);
+    const position = unitPos
+      .clone()
+      .add(lateral)
+      .addScaledVector(forward, rackDepth * 0.5 + STANDING_CLEARANCE);
+    position.y = 1.65;
+    return { position, target };
+  }
+
   /** Warna rangka rak mengikuti tema toko. */
   setFrameColor(color: string): void {
     this.frameMaterial?.color.set(color);
