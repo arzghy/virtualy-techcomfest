@@ -47,9 +47,11 @@ interface TryOnPhotoRequest {
 }
 
 /** Foto produk hanya diunduh dari storage milik aplikasi (Supabase atau Cloudinary). */
-function isTrustedImageHost(url: URL): boolean {
+function isTrustedImageHost(url: URL, siteHost: string): boolean {
   if (url.protocol !== "https:") return false;
   if (url.hostname === "res.cloudinary.com") return true;
+  // Aset statis situs ini sendiri (foto katalog contoh), hanya folder /images/.
+  if (url.hostname === siteHost && url.pathname.startsWith("/images/")) return true;
   try {
     const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
     return Boolean(supabase) && url.hostname === new URL(supabase as string).hostname;
@@ -63,7 +65,7 @@ function isDataImage(value: string): boolean {
 }
 
 /** Ubah data URL atau URL http(s) menjadi Blob untuk multipart OpenAI. */
-async function sourceToBlob(source: string, label: string): Promise<Blob> {
+async function sourceToBlob(source: string, label: string, siteHost: string): Promise<Blob> {
   if (isDataImage(source)) {
     const mime = source.slice(5, source.indexOf(";"));
     const buffer = Buffer.from(source.slice(source.indexOf(",") + 1), "base64");
@@ -73,7 +75,7 @@ async function sourceToBlob(source: string, label: string): Promise<Blob> {
     return new Blob([new Uint8Array(buffer)], { type: mime });
   }
   if (/^https:\/\//i.test(source)) {
-    if (!isTrustedImageHost(new URL(source))) throw new Error(`Gambar ${label} harus dari storage Virtualy.`);
+    if (!isTrustedImageHost(new URL(source), siteHost)) throw new Error(`Gambar ${label} harus dari storage Virtualy.`);
     const res = await fetch(source, { redirect: "error", signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`Gambar ${label} tidak dapat diunduh (${res.status}).`);
     const type = res.headers.get("content-type") ?? "";
@@ -94,6 +96,7 @@ export function GET() {
 }
 
 export async function POST(request: Request) {
+  const siteHost = new URL(request.url).hostname;
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -166,13 +169,13 @@ export async function POST(request: Request) {
     // Keluarga gpt-image-2.x otomatis memproses input di high fidelity —
     // parameter input_fidelity tidak dipakai lagi.
     form.append("n", "1");
-    form.append("image[]", await sourceToBlob(personImage, "badan"), "person.png");
+    form.append("image[]", await sourceToBlob(personImage, "badan", siteHost), "person.png");
     for (let index = 0; index < garments.length; index += 1) {
       const garment = garments[index];
       if (!garment.image) continue;
       form.append(
         "image[]",
-        await sourceToBlob(garment.image, `produk ${garment.name}`),
+        await sourceToBlob(garment.image, `produk ${garment.name}`, siteHost),
         `garment-${index + 1}.png`,
       );
     }
