@@ -28,7 +28,7 @@ import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { loadStoredProducts } from "@/store3d/storage";
+import { loadProducts } from "@/store3d/product-repository";
 import {
   detectRegionFromAddress,
   resolveRegionCoordinates,
@@ -168,18 +168,30 @@ export function DashboardApp({
     };
   }, []);
 
-  const meta = useMemo(() => {
-    const result = new Map<string, StoreMeta>();
-    for (const store of stores) {
-      const products = loadStoredProducts(store.id);
-      result.set(store.id, {
-        colors: products.map((product) => product.appearance.primaryColor),
-        productCount: products.length,
-      });
-    }
-    return result;
-    // metaVersion memaksa hitung ulang setelah produk berubah di toko 3D.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const [meta, setMeta] = useState<Map<string, StoreMeta>>(() => new Map());
+  useEffect(() => {
+    // Produk diambil dari sumber yang sama dengan toko 3D (API bila aktif), agar
+    // jumlah produk di kartu toko sesuai isi rak. metaVersion memaksa muat ulang
+    // setelah produk berubah di toko 3D.
+    let active = true;
+    Promise.all(
+      stores.map(async (store): Promise<[string, StoreMeta]> => {
+        try {
+          const products = await loadProducts(store.id);
+          return [
+            store.id,
+            { colors: products.map((product) => product.appearance.primaryColor), productCount: products.length },
+          ];
+        } catch {
+          return [store.id, { colors: [], productCount: 0 }];
+        }
+      }),
+    ).then((entries) => {
+      if (active) setMeta(new Map(entries));
+    });
+    return () => {
+      active = false;
+    };
   }, [stores, metaVersion]);
 
   const ownStores = useMemo(() => stores.filter((store) => store.owner_id === user.id), [stores, user.id]);
