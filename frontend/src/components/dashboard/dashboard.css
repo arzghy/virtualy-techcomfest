@@ -266,10 +266,32 @@
     visibility 0s linear 220ms;
 }
 
+/* Kunci scroll halaman pada dashboard peta agar gestur geser hanya menggerakkan peta. */
+html.dashboard-viewport-lock,
+body.dashboard-viewport-lock {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.dashboard-map-stage .maplibregl-map,
+.dashboard-map-stage .maplibregl-canvas-container {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
 /* Kontrol zoom, kompas, dan atribusi peta disejajarkan tepat di bawah tombol profil. */
 .dashboard-map-stage .maplibregl-ctrl-top-right {
-  top: 56px;
-  right: 5px;
+  top: 48px;
+  right: 3.5px;
+}
+
+@media (min-width: 640px) {
+  .dashboard-map-stage .maplibregl-ctrl-top-right {
+    top: 56px;
+    right: 5px;
+  }
 }
 
 @media (min-width: 1024px) {

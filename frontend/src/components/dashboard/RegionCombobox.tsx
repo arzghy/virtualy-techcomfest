@@ -118,7 +118,7 @@ export function RegionCombobox({
         className={cn(
           "flex w-full items-center transition-colors",
           isMap
-            ? "h-11 rounded-full border border-line bg-surface shadow-[0_6px_22px_rgba(29,53,87,0.16)] focus-within:border-cornflower hover:border-cornflower"
+            ? "h-9 rounded-full border border-line bg-surface shadow-[0_6px_22px_rgba(29,53,87,0.16)] focus-within:border-cornflower hover:border-cornflower sm:h-11"
             : "h-9 rounded-lg border border-white/25 bg-white/15 focus-within:border-white hover:bg-white/20",
         )}
       >
@@ -129,25 +129,27 @@ export function RegionCombobox({
           aria-haspopup="listbox"
           aria-expanded={open}
           className={cn(
-            "flex h-full min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none",
-            isMap ? "pl-3.5 pr-1.5 text-sm text-ink" : "pl-2.5 pr-1 text-xs text-white",
+            "flex h-full min-w-0 flex-1 items-center text-left focus-visible:outline-none",
+            isMap
+              ? "gap-1.5 pl-2.5 pr-0.5 text-xs text-ink sm:gap-2 sm:pl-3.5 sm:pr-1.5 sm:text-sm"
+              : "gap-2 pl-2.5 pr-1 text-xs text-white",
           )}
         >
           {loading ? (
             <Loader2
-              className={cn("size-4 shrink-0 animate-spin", isMap ? "text-primary" : "text-white")}
+              className={cn("size-3.5 shrink-0 animate-spin sm:size-4", isMap ? "text-primary" : "text-white")}
               aria-hidden="true"
             />
           ) : (
             <MapPin
-              className={cn("size-4 shrink-0", isMap ? "text-primary" : "text-white/90")}
+              className={cn("size-3.5 shrink-0 sm:size-4", isMap ? "text-primary" : "text-white/90")}
               strokeWidth={1.7}
               aria-hidden="true"
             />
           )}
           <span
             className={cn(
-              isMap ? "whitespace-nowrap" : "min-w-0 flex-1 truncate",
+              isMap ? "min-w-0 flex-1 truncate sm:flex-none sm:whitespace-nowrap" : "min-w-0 flex-1 truncate",
               !value && (isMap ? "text-muted" : "text-white/85"),
             )}
           >
@@ -161,11 +163,11 @@ export function RegionCombobox({
             aria-label="Hapus filter kota/kabupaten"
             onClick={() => selectRegion(null)}
             className={cn(
-              "grid size-6 shrink-0 place-items-center rounded-full transition-colors",
+              "grid size-5 shrink-0 place-items-center rounded-full transition-colors sm:size-6",
               isMap ? "text-muted hover:bg-canvas-soft hover:text-ink" : "text-white/85 hover:bg-white/20 hover:text-white",
             )}
           >
-            <X className="size-3.5" aria-hidden="true" />
+            <X className="size-3 sm:size-3.5" aria-hidden="true" />
           </button>
         ) : null}
 
@@ -176,11 +178,11 @@ export function RegionCombobox({
           onClick={() => setOpen((current) => !current)}
           className={cn(
             "grid h-full shrink-0 place-items-center",
-            isMap ? "pl-0.5 pr-3 text-muted" : "pl-0.5 pr-2 text-white/80",
+            isMap ? "pl-0.5 pr-2 text-muted sm:pr-3" : "pl-0.5 pr-2 text-white/80",
           )}
         >
           <ChevronDown
-            className={cn("size-4 transition-transform duration-150", open && "rotate-180")}
+            className={cn("size-3.5 transition-transform duration-150 sm:size-4", open && "rotate-180")}
             aria-hidden="true"
           />
         </button>
@@ -191,9 +193,9 @@ export function RegionCombobox({
           className={cn(
             "account-menu absolute z-40 overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-[0_18px_44px_rgba(9,20,38,0.26)]",
             isMap
-              ? "top-[calc(100%+8px)] w-[min(320px,calc(100vw-4.5rem))] sm:w-[min(320px,calc(100vw-2rem))]"
+              ? "top-[calc(100%+8px)] w-[min(300px,calc(100vw-4.25rem))] sm:w-[min(320px,calc(100vw-2rem))]"
               : "inset-x-0 top-[calc(100%+8px)]",
-            isMap && align === "right" ? "left-0 sm:left-auto sm:right-0" : align === "right" ? "right-0" : "left-0",
+            align === "right" ? "right-0" : "left-0",
           )}
         >
           <div className="border-b border-line p-2">
